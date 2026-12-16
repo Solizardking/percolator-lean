@@ -6,9 +6,9 @@ namespace Percolator.Verify.AbstractReduceOnlySpread
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
-open Percolator.Verify.AbstractLiqMode1HelpersA Percolator.Verify.AbstractLiqMode1HelpersB
-open Percolator.Verify.AbstractLiqMode1StackFrame
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractLiqMode1HelpersA
+open Percolator.Verify.AbstractLiqMode1HelpersB Percolator.Verify.AbstractLiqMode1StackFrame
 open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractReduceOnlyGuard AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
 

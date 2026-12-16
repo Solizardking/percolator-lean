@@ -15,14 +15,14 @@ namespace Percolator.Verify.AbstractWindDownDynProbe
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward
-  LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.TxCommitFrame
-  LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedWindDownTrace
-  TypedOutageExit TypedWindDownComplete TypedWindDownMulti TypedGeneralLiveness TypedWindDownLosingLeg
-  TypedWindDownLosingComplete TypedWindDownClearClaim AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownPlan
-  TypedWindDownReachableAux AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownBookExtractAux
-  AbstractWindDownBookExtract TypedLiveRefresh AbstractLiqMultiExistsA AbstractLiqMultiFinalA
-  AbstractWindDownDynActive AbstractWindDownDynMarked AbstractWindDownDynRefresh
+  LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto
+  LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedChainComposition
+  TypedChainSums AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete
+  AbstractWindDownMulti TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete
+  AbstractWindDownClearClaim AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownPlan
+  AbstractWindDownReachableAux AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownBookExtractAux
+  AbstractWindDownBookExtract TypedLiveRefresh AbstractLiqMultiExistsA AbstractLiqMultiFinalA AbstractWindDownDynActive
+  AbstractWindDownDynMarked AbstractWindDownDynRefresh
 
 /-- Per-slot state-independent raw margin cap for an open leg in `c` (0 if inactive or flat). -/
 def slotCap (c : AccountDb) (f : ChainAcct) (bpsOf : Market → UInt64) (i : Nat) : Nat :=

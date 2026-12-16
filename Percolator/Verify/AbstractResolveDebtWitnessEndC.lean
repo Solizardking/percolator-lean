@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWindDownZeroPnlResolve
+import Percolator.Verify.AbstractWindDownZeroPnlResolve
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -14,9 +14,9 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto.CpiBufAuto
 open ChainLiveness TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts
 open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
-open Percolator.Verify.TypedOutageExit Percolator.Verify.TypedWindDownComplete
-open Percolator.Verify.TypedWindDownZeroPnlSweep Percolator.Verify.TypedGeneralLiveness
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
+open Percolator.Verify.TypedOutageExit Percolator.Verify.AbstractWindDownComplete
+open Percolator.Verify.AbstractWindDownZeroPnlSweep Percolator.Verify.TypedGeneralLiveness
 
 private theorem read_pre_c {c metas sg ix pid n} {α : Type} (codec : TypedStructCodec α)
     (b : TxSlotBundle c metas sg ix pid n) {i : Fin n} (nd : b.nonDup i = true) {a : ChainAcct}

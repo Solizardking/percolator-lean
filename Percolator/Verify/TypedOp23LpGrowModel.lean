@@ -14,7 +14,7 @@ namespace Percolator.Verify.TypedOp23LpGrowModel
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Verify.AbstractReduceOnlyCoreHelpers
-open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedWindDownLosingLeg
+open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractWindDownLosingLeg
 open Percolator.Verify.TypedGeneralLiveness (kSideOf SyncFits)
 open Percolator.Verify.AbstractLiqMode1HelpersB (allocLeg)
 open Percolator.Verify.AbstractLiqMode1HelpersA (creditedLeg)

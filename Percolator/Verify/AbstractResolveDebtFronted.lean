@@ -11,9 +11,9 @@ open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto Percolator TypedAccounts Core.Kernels
 open Core.Kernels.Specs TypedChainComposition TypedGenesisReachable TypedResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtSteps AbstractResolveDebtTrace AbstractResolveDebtRally AbstractResolveDebtWitFix
-open AbstractResolveDebtWitKit AbstractResolveDebtWitSetup TypedLiveRefresh
-open TypedLiveWinnerRealize TypedWindDownTrace TypedWindDownAndLiveness TypedLiqChainCommit
-open AbstractLiqMultiFinalA AbstractLiqMultiExistsA AbstractLiqMultiExistsJ TypedWindDownLosingLeg TypedGeneralLiveness
+open AbstractResolveDebtWitKit AbstractResolveDebtWitSetup TypedLiveRefresh TypedLiveWinnerRealize AbstractWindDownTrace
+open AbstractWindDownAndLiveness TypedLiqChainCommit AbstractLiqMultiFinalA AbstractLiqMultiExistsA
+open AbstractLiqMultiExistsJ AbstractWindDownLosingLeg TypedGeneralLiveness
 open TypedMultiMarketOutageExit (refreshIx)
 
 theorem recUncoveredDebt_slot0 {o : LiveOp} {c post : AccountDb} {metas : List TxAccMeta} {ix : ByteArray} {fKey :

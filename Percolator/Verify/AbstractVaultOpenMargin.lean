@@ -10,7 +10,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
   getClockSlot
 open LeanSVM.Verify TxBuilderAuto TxForward WireAuto TxCommitFrame FrameAuto ConstructiveChainAuto
 open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.ChainLiveness
-open LeanSVM.Input Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
+open LeanSVM.Input Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedOutageExit Percolator.TypedAccounts Percolator.Core.Kernels.Specs
 open LeanSVM.Verify.DispatchFrameTactic Percolator.Verify.TypedWithdrawOpenMultiLeg
 open Percolator.Verify.TypedCoreCpiDischarge Percolator.Verify.TypedVaultWithdrawFull Percolator

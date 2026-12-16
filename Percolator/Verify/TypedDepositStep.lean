@@ -14,7 +14,7 @@ open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAut
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedOutageExit
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedOutageExit
 
 /-- Valid data-span proof for any non-dup slot of a `TxSlotBundle`. -/
 theorem slot_dataSpan {c metas sg ix pid n} (b : TxSlotBundle c metas sg ix pid n) {i : Fin n}
@@ -191,10 +191,10 @@ theorem deposit_transfer_inputs {c : Chain}
   · intro a ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl | rfl | rfl
-    · exact Percolator.Verify.TypedWindDownTrace.op7_callerAccount b (i := 3) (nd 3)
-    · exact Percolator.Verify.TypedWindDownTrace.op7_callerAccount b (i := 4) (nd 4)
-    · exact Percolator.Verify.TypedWindDownTrace.op7_callerAccount b (i := 5) (nd 5)
-    · exact Percolator.Verify.TypedWindDownTrace.op7_callerAccount b (i := 2) (nd 2)
+    · exact Percolator.Verify.AbstractWindDownTrace.op7_callerAccount b (i := 3) (nd 3)
+    · exact Percolator.Verify.AbstractWindDownTrace.op7_callerAccount b (i := 4) (nd 4)
+    · exact Percolator.Verify.AbstractWindDownTrace.op7_callerAccount b (i := 5) (nd 5)
+    · exact Percolator.Verify.AbstractWindDownTrace.op7_callerAccount b (i := 2) (nd 2)
 
 theorem deposit_post_cpi {dPtr fPtr : Ptr} {amount : UInt64} {sCpi : SvmState}
     {D : Dex} {H : PortfolioHeader}

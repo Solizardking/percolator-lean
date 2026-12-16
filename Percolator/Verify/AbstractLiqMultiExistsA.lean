@@ -7,7 +7,7 @@ import LeanSVM.Verify.WitnessAuto
 /- Issue #103: constructive multi-leg liquidation existence tied to Core's own `equity < totalMm` check (8 slots). -/
 namespace Percolator.Verify.AbstractLiqMultiExistsA
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedWindDownAndLiveness TypedGeneralLiveness AbstractLiqMode1ExistsA
+  Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqMode1ExistsA
   AbstractLiqMode1ExistsB TypedKernelInvPfl LeanSVM.Verify.HandlerAuto
 /-- A leg slot holds an active open position with strictly positive raw basis. -/
 def legIsOpen (l : Leg) : Bool :=

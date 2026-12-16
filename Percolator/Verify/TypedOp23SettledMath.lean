@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedAdlReduceMath
-import Percolator.Verify.TypedWindDownLosingLeg
+import Percolator.Verify.AbstractWindDownLosingLeg
 
 /-!
 Pure deterministic settlement, realization, bilateral reduction, spread, and post-close leg
@@ -14,7 +14,7 @@ namespace Percolator.Verify.TypedOp23SettledMath
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.AbstractReduceOnlySpread
-open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedWindDownLosingLeg
+open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractWindDownLosingLeg
 open Percolator.Verify.TypedGeneralLiveness (kSideOf winRawGain winGain SyncFits)
 
 /-- Exact saturated gain credited during `settleAndRefreshLeg` (`0` unless `kSide > entryK`). -/

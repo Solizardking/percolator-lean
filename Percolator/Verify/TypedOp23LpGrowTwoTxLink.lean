@@ -20,7 +20,7 @@ open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlyMultiFresh
 open Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedEntrypointDispatch
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedOp23BatchDispatch Percolator.Verify.TypedOp23OracleAmmQuote

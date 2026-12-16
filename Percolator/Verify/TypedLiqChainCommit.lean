@@ -2,7 +2,7 @@ import Percolator.Verify.TypedLiquidationExists
 namespace Percolator.Verify.TypedLiqChainCommit
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
 /-- Canonical liquidation account table, with optional read-only sibling markets. -/
 def liqMetas (dexKey mktKey pflKey liqTokKey mintKey vaultKey tokProgKey : Pubkey)

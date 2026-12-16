@@ -14,7 +14,7 @@ open LeanSVM.Verify.WireAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.Constru
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness
 open AbstractLiqMultiFinalA AbstractLiqMultiExistsA
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 
@@ -65,7 +65,7 @@ private theorem settle_open_winner_funded_exists {d m p : Ptr} (pf : PFrame d m 
   have hEntM : (markedL H L M).entryK = kSideOf L M := by simp [markedL, hNotLt]
   have hLck : ({ markedL H L M with posPnl := 0 }).lockedMm = L.lockedMm := by
     simp [markedL, hNotLt]
-  obtain ⟨t, nM, nI, tr, hNmVal, -, ct, -, hLF⟩ := TypedWindDownLosingLeg.syncLegMargins_act_exists
+  obtain ⟨t, nM, nI, tr, hNmVal, -, ct, -, hLF⟩ := AbstractWindDownLosingLeg.syncLegMargins_act_exists
     pf hi curSlot cu ((stepR.room_after roomA).of_sp_eq usp) (hSideM ▸ side) (hRawM ▸ risk)
     (hPp ▸ hSync)
   have hSettle : settleAndRefreshLeg d m p i curSlot false s0 = .ok 0 t := by
@@ -77,7 +77,7 @@ private theorem settle_open_winner_funded_exists {d m p : Ptr} (pf : PFrame d m 
   · have hLF1 := hLF.1
     rw [hLck] at hLF1
     dsimp only [realizeH] at hLF1
-    dsimp only [TypedWindDownLosingLeg.syncH, realizeH]
+    dsimp only [AbstractWindDownLosingLeg.syncH, realizeH]
     rw [hLck, hLF1, hCapAdd]
     dsimp only [pp]
     omega
@@ -86,7 +86,7 @@ private theorem settle_open_winner_funded_exists {d m p : Ptr} (pf : PFrame d m 
         (realizeM M1 pp).mmBps = newMarginNat L M M.mmBps := by
       simp [M1, newMarginNat, effNat, marginAdlFloorNat, markedL, markedM, realizeM, hNotLt]
     have hEqNm : nM = L.lockedMm := UInt64.toNat_inj.mp (hNmVal.trans (hNmM.trans hSame))
-    dsimp only [TypedWindDownLosingLeg.syncH, realizeH]
+    dsimp only [AbstractWindDownLosingLeg.syncH, realizeH]
     rw [hLck, hEqNm]
     simp [lockRebal, pp]
   · exact hSideM

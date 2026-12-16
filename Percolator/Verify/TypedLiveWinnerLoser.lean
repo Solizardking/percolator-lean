@@ -15,7 +15,7 @@ open LeanSVM.Verify.WireAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.Constru
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiCoverA
 open AbstractLiqMultiFinalA AbstractLiqMultiExistsA
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 
@@ -52,7 +52,7 @@ private theorem settle_loser_solvent_exists {d m p : Ptr} (pf : PFrame d m p) {i
   have hSyncF : SyncFits { markedL H L M with posPnl := 0 } (markedM H L M) (markedH H L M) := by
     have := fits.margins _ _ _ _ Payout.deferred
     rwa [hPnl0] at this
-  obtain ⟨t, nM, nI, tr, -, -, ct, -, -⟩ := TypedWindDownLosingLeg.syncLegMargins_act_exists pf hi
+  obtain ⟨t, nM, nI, tr, -, -, ct, -, -⟩ := AbstractWindDownLosingLeg.syncLegMargins_act_exists pf hi
     curSlot cu ((roomA.mono (by omega)).of_sp_eq usp) (hSideM ▸ side) (hRawM ▸ risk) hSyncF
   have hReal0 : realizeWinnerPnl d m p (markedPnl L M) a = .ok 0 a := by
     rw [hPnl0]

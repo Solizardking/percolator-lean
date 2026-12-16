@@ -17,7 +17,7 @@ open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAut
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedOutageExit
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedDepositByteFrame
 
 private theorem deposit_cpi_and_post {s : SvmState} {p0 p1 p2 p3 p4 p5 p6 : Ptr}
@@ -205,7 +205,7 @@ theorem op6_depositCollateral_constructive (c : Chain)
       rcases hi with rfl | rfl
       · exact (hw 3 (by decide)).2
       · exact (hw 5 (by decide)).2
-    exact Percolator.Verify.TypedWindDownTrace.op7_callerWritable b (nd i) hW
+    exact Percolator.Verify.AbstractWindDownTrace.op7_callerWritable b (nd i) hW
   obtain ⟨sCpi, s1, s2, t, hXferRun, hAdd1, hAdd2, hAdd3, hXferMem, hW12, hW23,
       hD_t, hH_t, hL_t, hSrc_t, hVlt_t⟩ :=
     deposit_cpi_and_post (slot_dataSpan b (nd 0) g0) (slot_dataSpan b (nd 1) g1)

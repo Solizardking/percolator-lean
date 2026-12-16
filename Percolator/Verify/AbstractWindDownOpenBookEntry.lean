@@ -1,18 +1,16 @@
-import Percolator.Verify.TypedWindDownBookStep
+import Percolator.Verify.AbstractWindDownOpenBookStep
+import LeanSVM.Verify.Hygiene
 
 /-! Per-entry predicates, frame preservation, and `FullPre` synthesis from `GenesisInv` (Issue #135 Part 3). -/
 
-namespace Percolator.Verify.TypedWindDownBookEntry
-
+namespace Percolator.Verify.AbstractWindDownOpenBookEntry
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
-open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
-open TypedWindDownReachableAux TypedWindDownBookBase TypedWindDownBookStep
-
+open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
+open AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete AbstractWindDownMulti
+open TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim
+open AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownZeroOiDrain AbstractWindDownPlan
+open AbstractWindDownReachableAux AbstractWindDownOpenBookBase AbstractWindDownOpenBookStep
 def trailKeys : OpenEntry → List Pubkey
   | .bankrupt _ _ _ tr => tr
   | _ => []
@@ -138,7 +136,6 @@ theorem entryOk_step {w : TypedWorld} {mk : Pubkey} {c c₂ : AccountDb} {d m d�
     exact htar
   · cases e₂ with
     | deadPostAdl j =>
-      dsimp only at hcls ⊢
       refine ⟨(kSideOf_congr eff.static).symm ▸ hcls.1, ?_⟩
       by_cases hs : j.leg.side = SIDE_LONG
       · simp only [hs, ↓reduceIte] at hcls ⊢
@@ -149,10 +146,8 @@ theorem entryOk_step {w : TypedWorld} {mk : Pubkey} {c c₂ : AccountDb} {d m d�
       dsimp only at hcls ⊢
       exact (kSideOf_congr eff.static).symm ▸ hcls
     | solventLoss j =>
-      dsimp only at hcls ⊢
       exact ⟨(kSideOf_congr eff.static).symm ▸ hcls.1, (shortfallOf_congr eff.static).trans hcls.2⟩
     | bankrupt j bs sols tr =>
-      dsimp only at hcls ⊢
       have htrNe : ∀ k ∈ tr, k ≠ w.dexKey ∧ k ≠ mk := by
         intro k hk
         have nd1 := List.nodup_cons.mp hcls.ndTrail
@@ -228,11 +223,9 @@ theorem entry_to_fullPre {w : TypedWorld} {mk : Pubkey} {c : AccountDb} {d m : C
     exact Nat.succ_pos _
   have hPnl : e.j.leg.posPnl.toNat ≤ (mktOf m).totalPosPnl.toNat := by
     have h0 : e.j.leg.posPnl.toNat ≤ sumPosPnl (e :: es) := by
-      simp only [sumPosPnl, List.map_cons, List.sum_cons]
       exact Nat.le_add_right ..
     exact Nat.le_trans h0 book.pnl
   have hIn : e.inflowCap (mktOf m) ≤ sumInflow (mktOf m) (e :: es) := by
-    simp only [sumInflow, List.map_cons, List.sum_cons]
     exact Nat.le_add_right ..
   have hLock := lockFits_of_genesisInv gi hp hilt htar.1
   have hCap := capFits_of_genesisInv gi en.hd hp
@@ -286,13 +279,7 @@ theorem entry_to_fullPre {w : TypedWorld} {mk : Pubkey} {c : AccountDb} {d m : C
         hBd _ book.headroom.ins, hBd _ book.headroom.tins, hBd _ book.headroom.pool, hBd _ book.headroom.res,
         hmf1.1, hmf1.2.1, hmf1.2.2.1, hmf1.2.2.2.1,
         hmf1.2.2.2.2.1, hmf1.2.2.2.2.2.1, hmf1.2.2.2.2.2.2⟩⟩
-
-#print axioms foldSolH_conserves_credit
-#print axioms entryOk_step
-#print axioms entry_to_fullPre
-
-end Percolator.Verify.TypedWindDownBookEntry
-
+end Percolator.Verify.AbstractWindDownOpenBookEntry
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownBookEntry."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownOpenBookEntry."

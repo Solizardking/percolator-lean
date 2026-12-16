@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractResolveDebtWitFix
 import Percolator.Verify.AbstractCpiWitnessKit
 import Percolator.Verify.TypedDepositStep
-import Percolator.Verify.TypedWindDownTrace
+import Percolator.Verify.AbstractWindDownTrace
 import Percolator.Verify.TypedKernelSpecs
 import LeanSVM.Verify.Hygiene
 
@@ -21,7 +21,7 @@ namespace Percolator.Verify.AbstractResolveDebtWitRun
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.TypedAccounts
 open Percolator.Verify.AbstractCpiWitnessKit Percolator.Verify.AbstractResolveDebtWitFix
-open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedWindDownTrace
+open Percolator.Verify.TypedDepositStep Percolator.Verify.AbstractWindDownTrace
 
 /-- Dex account image: next market id, vault balance, total capital, total insurance. -/
 def dexP (nm vb tc ti : UInt64) : List BufPiece :=

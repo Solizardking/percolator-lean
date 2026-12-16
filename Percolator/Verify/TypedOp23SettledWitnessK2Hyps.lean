@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verif
 open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.OracleAmmMatcher
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedGeneralLiveness
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedOp23BatchTypes Percolator.Verify.TypedOp23SettledMath
 open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledBatchModel
 open Percolator.Verify.TypedOp23SettledBatchMktFrame Percolator.Verify.TypedOp23SettledBatchHyps

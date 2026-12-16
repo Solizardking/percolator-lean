@@ -11,13 +11,14 @@ namespace Percolator.Verify.AbstractReduceOnlyCoreHelpers
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
-open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.AbstractLiqMode1HelpersA
-open Percolator.Verify.AbstractLiqMode1HelpersB Percolator.Verify.AbstractLiqMode1ExistsA
-open Percolator.Verify.AbstractLiqMode1ExistsB Percolator.Verify.AbstractLiqMode1ExistsC
-open Percolator.Verify.AbstractLiqMode1StackFrame Percolator.Verify.TypedTradeWire3
-open Percolator.Verify.TypedMultiMarketOutageExit Percolator.Verify.AbstractReduceOnlyGuard
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedGeneralLiveness
+open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.AbstractLiqMode1Base
+open Percolator.Verify.AbstractLiqMode1HelpersA Percolator.Verify.AbstractLiqMode1HelpersB
+open Percolator.Verify.AbstractLiqMode1ExistsA Percolator.Verify.AbstractLiqMode1ExistsB
+open Percolator.Verify.AbstractLiqMode1ExistsC Percolator.Verify.AbstractLiqMode1StackFrame
+open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedMultiMarketOutageExit
+open Percolator.Verify.AbstractReduceOnlyGuard
 
 private theorem u64_ofNat_eq {a : UInt64} {n : Nat} (ha : a.toNat = n) : UInt64.ofNat n = a :=
   UInt64.toNat_inj.mp (by rw [← ha, UInt64.ofNat_toNat])

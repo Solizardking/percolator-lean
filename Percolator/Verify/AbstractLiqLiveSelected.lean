@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractLiqLiveSelected
 
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiExistsA AbstractLiqMultiExistsD AbstractLiqMultiExistsF
 open Percolator.Verify.TypedKernelInvPfl AbstractLiqMultiCoverA AbstractLiqMultiCoverC AbstractLiqMultiFinalA
 open AbstractLiqMultiFinalB AbstractLiqMultiFinalD AbstractLiqMultiFinalE AbstractLiqMultiFinalF

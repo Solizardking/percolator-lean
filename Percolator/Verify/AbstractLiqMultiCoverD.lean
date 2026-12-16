@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractLiqMultiCoverC
 namespace Percolator.Verify.AbstractLiqMultiCoverD
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedWindDownAndLiveness AbstractLiqMode1HelpersA AbstractLiqMode1HelpersB
+  Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness AbstractLiqMode1HelpersA AbstractLiqMode1HelpersB
   AbstractLiqMode1ExistsA AbstractLiqMode1ExistsB AbstractLiqMultiExistsA AbstractLiqMultiMode1A LeanSVM.Input
   LeanSVM.Verify.HandlerAuto AbstractLiqMultiCoverA AbstractLiqMultiCoverC
 /-- Exact generalized multi-leg Mode 1 outcome: the target leg is cleared (its `rawBasis` and the

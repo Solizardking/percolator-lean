@@ -14,7 +14,7 @@ open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.T
 open LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedLiqForwardHelpers Percolator.Verify.TypedLiveRefresh
 open Percolator.Verify.TypedTradeChainHelpers
 

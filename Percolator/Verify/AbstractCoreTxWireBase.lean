@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWindDownLosingComplete
+import Percolator.Verify.AbstractWindDownLosingComplete
 import Percolator.Verify.TypedPoolBucketBase
 import Percolator.Verify.TypedTradeWire1
 import LeanSVM.Verify.Hygiene

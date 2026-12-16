@@ -10,7 +10,7 @@ partition lemmas backing `AbstractWindDownBookExtract`.
 namespace Percolator.Verify.AbstractWindDownBookExtractAux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  TypedWindDownComplete AbstractWindDownBookBase Classical
+  AbstractWindDownComplete AbstractWindDownBookBase Classical
 
 /-- Predicate checking if slot `j` in portfolio `p` is an active leg on market `mk`. -/
 def slotMatchesMkt (mk : Pubkey) (p : ChainAcct) (j : Nat) : Bool :=

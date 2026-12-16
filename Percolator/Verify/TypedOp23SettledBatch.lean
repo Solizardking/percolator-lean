@@ -24,7 +24,7 @@ open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAnd
 open Percolator.OracleAmmMatcher
 open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.AbstractReduceOnlyMultiFresh Percolator.Verify.AbstractReduceOnlySeq
-open Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedEntrypointDispatch
 open Percolator.Verify.TypedOp23BatchTypes Percolator.Verify.TypedOp23BatchDispatch
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps

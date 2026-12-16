@@ -2,9 +2,9 @@ import Percolator.Verify.AbstractLiqMultiExistsJ
 
 namespace Percolator.Verify.AbstractLiqMultiExistsK
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxForward Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  TypedWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA AbstractLiqMode1ExistsB
-  LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.ConstructiveChainAuto AbstractLiqMultiExistsB AbstractLiqMultiExistsI
-  AbstractLiqMultiExistsJ
+  AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA
+  AbstractLiqMode1ExistsB LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.ConstructiveChainAuto AbstractLiqMultiExistsB
+  AbstractLiqMultiExistsI AbstractLiqMultiExistsJ
 open LeanSVM.Verify.FrameAuto (slotSize)
 
 /-- Generic `SiblingMarketAt` for a 2-leg witness whose sibling leg 1 lives on trailing slot `sIdx`. -/

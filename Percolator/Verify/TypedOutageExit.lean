@@ -3,12 +3,12 @@
   over the compiled `Core.dispatch`: StartWindDown -> ClearDeadLeg -> ResolveMarket -> Withdraw,
   StartWindDown -> ResolveMarket -> ClaimResolved -> Withdraw, and a two-portfolio 5-step exit.
 -/
-import Percolator.Verify.TypedWindDownTrace
+import Percolator.Verify.AbstractWindDownTrace
 import LeanSVM.Verify.TxForward
 namespace Percolator.Verify.TypedOutageExit
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
-open LeanSVM.Verify ChainLiveness TxBuilderAuto TxForward WireAuto TxCommitFrame FrameAuto TypedWindDownAndLiveness
-open TypedWindDownTrace
+open LeanSVM.Verify ChainLiveness TxBuilderAuto TxForward WireAuto TxCommitFrame FrameAuto AbstractWindDownAndLiveness
+open AbstractWindDownTrace
 private abbrev dexOf (a : ChainAcct) := Dex.readBytes a.data
 private abbrev marketOf (a : ChainAcct) := Market.readBytes a.data
 private abbrev headerOf (a : ChainAcct) := PortfolioHeader.readBytes a.data

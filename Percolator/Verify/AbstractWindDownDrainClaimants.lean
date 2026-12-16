@@ -1,5 +1,6 @@
-import Percolator.Verify.TypedWindDownDrainStepPnl
-import Percolator.Verify.TypedWindDownZeroPnlResolve
+import Percolator.Verify.AbstractWindDownDrainStepPnl
+import Percolator.Verify.AbstractWindDownZeroPnlResolve
+import LeanSVM.Verify.Hygiene
 
 /-!
 # Post-Drain Claimant Extraction & `ClaimReady` Derivation (Issue #135 Follow-Up)
@@ -13,18 +14,16 @@ any `FullDrainTrace`, proving:
    valid `COk` claimant account summing to `(mktOf m₁).totalPosPnl`.
 -/
 
-namespace Percolator.Verify.TypedWindDownDrainClaimants
-
+namespace Percolator.Verify.AbstractWindDownDrainClaimants
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
-open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
-open TypedWindDownReachableAux TypedWindDownBookBase TypedWindDownBookStep TypedWindDownBookEntry
-open TypedWindDownDrainPnlMath TypedWindDownDrainStepPnl TypedWindDownZeroPnlSweep
-
+open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
+open AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete AbstractWindDownMulti
+open TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim
+open AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownZeroOiDrain AbstractWindDownPlan
+open AbstractWindDownReachableAux AbstractWindDownOpenBookBase AbstractWindDownOpenBookStep
+open AbstractWindDownOpenBookEntry AbstractWindDownDrainPnlMath AbstractWindDownDrainStepPnl
+open AbstractWindDownZeroPnlSweep
 /-- Post-drain claimant templates: open-book legs holding positive `posPnl` after drain. -/
 def claimTemplates (c : AccountDb) (es : List OpenEntry) : List Jb :=
   (es.map OpenEntry.j).filter fun j => decide (0 < (rebuild c j).leg.posPnl.toNat)
@@ -52,7 +51,6 @@ theorem book_step {w : TypedWorld} {mk : Pubkey} {c c₂ : AccountDb} {d m d₂ 
     exact Nat.succ_pos _
   have hPnl : e.j.leg.posPnl.toNat ≤ (mktOf m).totalPosPnl.toNat := by
     have h0 : e.j.leg.posPnl.toNat ≤ sumPosPnl (e :: es) := by
-      simp only [sumPosPnl, List.map_cons, List.sum_cons]
       exact Nat.le_add_right ..
     exact Nat.le_trans h0 book.pnl
   have eff := fullStep_effects pre step hRaw hLegs hPnl book.headroom
@@ -131,7 +129,6 @@ private theorem cok_transport {pid dk mk : Pubkey} {M₁ M₂ : Market} {j : Jb}
     (hCap : j.hdr.capital.toNat + M₂.realizedPool.toNat < 2 ^ 64) :
     COk pid dk mk (resolvedM M₂) j := by
   have hmid : (resolvedM M₂).marketId = (resolvedM M₁).marketId := by
-    rw [resolvedM_marketId, resolvedM_marketId]
     exact hSt.1
   have hfirst : ∀ i < j.idx.toNat, (portfolioLayout.readSlotBytes j.acct.data i).active = 0 ∨
       (portfolioLayout.readSlotBytes j.acct.data i).marketId ≠ (resolvedM M₂).marketId := by
@@ -211,7 +208,6 @@ private theorem drainTrace_ind {w : TypedWorld} {mk : Pubkey} (es : List OpenEnt
           have hCap₁ : f.data.size = portfolioLayout.totalSize.toNat ∧
               (pflOf f).capital.toNat + (mktOf m₁).realizedPool.toNat < 2 ^ 64 := by
             have hcp := hr₁.capPool
-            simp only [sumInflow, List.map_nil, List.sum_nil, Nat.add_zero] at hcp
             exact ⟨hPat.2.1.2.1, by omega⟩
           exact cok_transport hSt' (hCok hpos) hCap₁.2
         · exact hClms' e₂ he₂'
@@ -233,7 +229,6 @@ theorem drainTrace_claimReady_and_zeroPnl {w : TypedWorld} {mk : Pubkey} (es : L
   have hcp := hr₁.capPool
   have hip := hr₁.insPool
   have htip := hr₁.tinsPool
-  simp only [sumInflow, List.map_nil, List.sum_nil, Nat.add_zero] at hcp hip htip
   refine ⟨Or.inl ⟨hr₁.insAuth, hr₁.bufAuth, hr₁.poolLe, hip, htip⟩, fun hPnlNz => ?_⟩
   have hKeyEq : ((claimTemplates c₁ es).map (rebuild c₁)).map Jb.key =
       (claimTemplates c₁ es).map Jb.key := by
@@ -273,12 +268,7 @@ theorem drainTrace_claimReady_and_zeroPnl {w : TypedWorld} {mk : Pubkey} (es : L
     change (es.map fun e => (rebuild c₁ e.j).leg.posPnl.toNat).sum = _
     omega
   exact ⟨hAccts, hDist, hClaims, hPnlNz, hr₁.poolLe, hcp, hFull, hr₁.insAuth, hr₁.bufAuth, hip, htip⟩
-
-#print axioms book_step
-#print axioms drainTrace_claimReady_and_zeroPnl
-
-end Percolator.Verify.TypedWindDownDrainClaimants
-
+end Percolator.Verify.AbstractWindDownDrainClaimants
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownDrainClaimants."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownDrainClaimants."

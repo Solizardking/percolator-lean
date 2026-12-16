@@ -1,18 +1,16 @@
-import Percolator.Verify.TypedWindDownReachableAux
+import Percolator.Verify.AbstractWindDownReachableAux
+import LeanSVM.Verify.Hygiene
 
 /-! Open-leg book definitions, accounting sums, and pure waterfall bounds (Issue #135 Part 3). -/
 
-namespace Percolator.Verify.TypedWindDownBookBase
-
+namespace Percolator.Verify.AbstractWindDownOpenBookBase
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
-open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
-open TypedWindDownReachableAux
-
+open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
+open AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete AbstractWindDownMulti
+open TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim
+open AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownZeroOiDrain AbstractWindDownPlan
+open AbstractWindDownReachableAux
 /-- One open leg in an arbitrary wind-down market book, tagged with its static drain class. -/
 inductive OpenEntry where
   | deadPostAdl (j : Jb)
@@ -91,8 +89,6 @@ theorem sumInflow_congr {A B : Market} (h : StepStatic A B) (es : List OpenEntry
 
 private theorem satAddGain_le_add (g p t : UInt64) :
     t.toNat ≤ (t + Percolator.Core.Kernels.satAddGain g p t).toNat := by
-  unfold Percolator.Core.Kernels.satAddGain
-  dsimp only
   have hlt := t.toNat_lt
   have hmax : (0xFFFFFFFFFFFFFFFF : UInt64).toNat = 2 ^ 64 - 1 := by decide
   have hrt : (0xFFFFFFFFFFFFFFFF - t).toNat = 2 ^ 64 - 1 - t.toNat := by
@@ -125,17 +121,9 @@ theorem totPnl_le_add_winGain (L : Leg) (M : Market) :
   · simp only [hc, ↓reduceIte, UInt64.add_zero]
     exact Nat.le_refl _
 
-theorem minU_le_left_nat (a b : UInt64) : (minU a b).toNat ≤ a.toNat := by
-  unfold minU
-  split
-  · exact Nat.le_refl _
-  · exact Nat.le_of_not_lt fun h => ‹¬ a < b› (UInt64.lt_iff_toNat_lt.mpr h)
+theorem minU_le_left_nat (a b : UInt64) : (minU a b).toNat ≤ a.toNat := minU_toNat a b ▸ Nat.min_le_left _ _
 
-theorem minU_le_right_nat' (a b : UInt64) : (minU a b).toNat ≤ b.toNat := by
-  unfold minU
-  split
-  · exact Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp ‹_›)
-  · exact Nat.le_refl _
+theorem minU_le_right_nat' (a b : UInt64) : (minU a b).toNat ≤ b.toNat := ld_le a b
 
 private theorem creditedM_bounds (M : Market) (amt : UInt64)
     (hi : M.insurance.toNat + amt.toNat < 2 ^ 64) (hp : M.realizedPool.toNat + amt.toNat < 2 ^ 64) :
@@ -221,7 +209,6 @@ theorem waterfall_bounds (D : Dex) (M : Market) (pb buf deb : UInt64)
   rw [hM1.1, hM1.2.1] at m1
   rw [hD1.1, hD1.2] at d1
   refine ⟨by omega, by omega, by omega, by omega, ?_⟩
-  rw [m2.2.2, m1.2.2, hM1.2.2]
   exact u64_sub_toNat hpb
 
 theorem closeWdM_static_zero (M : Market) (side : UInt8) (raw : UInt64) :
@@ -284,12 +271,7 @@ structure StepEffects (dk mk : Pubkey) (c c₂ : AccountDb) (d m d₂ m₂ : Cha
   pnlLo : (mktOf m).totalPosPnl.toNat - e.j.leg.posPnl.toNat ≤ (mktOf m₂).totalPosPnl.toNat
   slotEq : c₂.slot = c.slot
   frame : ∀ k, k ≠ dk → k ≠ mk → k ≠ e.j.key → k ∉ e.auxKeys → c₂.accts k = c.accts k
-
-#print axioms waterfall_bounds
-#print axioms exactTx_op17_frame
-
-end Percolator.Verify.TypedWindDownBookBase
-
+end Percolator.Verify.AbstractWindDownOpenBookBase
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownBookBase."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownOpenBookBase."

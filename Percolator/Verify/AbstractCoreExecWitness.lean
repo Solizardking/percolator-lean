@@ -15,7 +15,7 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOutageExit
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedResolvedOp1617General
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedResolvedOp1617General
 open Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreStep
 

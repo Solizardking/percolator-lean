@@ -14,7 +14,7 @@ open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Co
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.AbstractReduceOnlyGuard
 open Percolator.Verify.AbstractReduceOnlySpread
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeStep
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownLosingLeg
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownLosingLeg
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg)
 open Percolator.Verify.AbstractLiqMode1HelpersA (creditLegRaw_exists)

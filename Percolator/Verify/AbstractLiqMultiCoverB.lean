@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractLiqMultiCoverA
 namespace Percolator.Verify.AbstractLiqMultiCoverB
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedWindDownAndLiveness TypedGeneralLiveness AbstractLiqMultiExistsA
+  Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness TypedGeneralLiveness AbstractLiqMultiExistsA
   AbstractLiqMultiCoverA
 /-- Saturating gain multiplication always succeeds (stack-only success). -/
 theorem coverMulDiv64Sat_ok (a b d : UInt64) (s : SvmState) (hd : d ≠ 0) (hSp : StackRoom s 8) :
@@ -52,10 +52,10 @@ theorem settleFirewallLoss_absorbed {d m p lp : Ptr} (f : Frame d m p lp) {s0 s 
         .ok (L.posPnl - lossV, 0) s' ∧ s'.stackSp = s.stackSp ∧
       Ctx s0 s' d m p lp D { M with totalPosPnl := M.totalPosPnl - lossV } H L := by
   have hpb : minU lossV L.posPnl = lossV := UInt64.toNat_inj.mp ((minU_toNat _ _).trans (Nat.min_eq_left hLePos))
-  have h := Percolator.Verify.TypedWindDownLosingLeg.settleFirewallLoss_exists f c lossV false
+  have h := Percolator.Verify.AbstractWindDownLosingLeg.settleFirewallLoss_exists f c lossV false
   simp only [hpb, UInt64.sub_self, AbstractLiqMultiCoverA.minU_zero_left, UInt64.add_zero, UInt64.sub_zero,
-    Percolator.Verify.TypedWindDownLosingLeg.waterfallD, Percolator.Verify.TypedWindDownLosingLeg.creditedD,
-    Percolator.Verify.TypedWindDownLosingLeg.waterfallM, Percolator.Verify.TypedWindDownLosingLeg.creditedM] at h
+    Percolator.Verify.AbstractWindDownLosingLeg.waterfallD, Percolator.Verify.AbstractWindDownLosingLeg.creditedD,
+    Percolator.Verify.AbstractWindDownLosingLeg.waterfallM, Percolator.Verify.AbstractWindDownLosingLeg.creditedM] at h
   obtain ⟨s', hSfl, sp', c'⟩ := h (fun h => absurd rfl h) hLeTot (Nat.zero_le _) (by decide) (Nat.zero_le _)
     (Nat.zero_le _) (UInt64.toNat_lt _) (UInt64.toNat_lt _) (UInt64.toNat_lt _) (UInt64.toNat_lt _)
   exact ⟨s', hSfl, sp', c'.cc rfl rfl rfl rfl⟩

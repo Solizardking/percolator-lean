@@ -1,18 +1,16 @@
-import Percolator.Verify.TypedWindDownBookBase
+import Percolator.Verify.AbstractWindDownOpenBookBase
+import LeanSVM.Verify.Hygiene
 
 /-! Step-effect theorem `fullStep_effects` for all four wind-down drain classes (Issue #135 Part 3). -/
 
-namespace Percolator.Verify.TypedWindDownBookStep
-
+namespace Percolator.Verify.AbstractWindDownOpenBookStep
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
-open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
-open TypedWindDownReachableAux TypedWindDownBookBase
-
+open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
+open AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete AbstractWindDownMulti
+open TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim
+open AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownZeroOiDrain AbstractWindDownPlan
+open AbstractWindDownReachableAux AbstractWindDownOpenBookBase
 private theorem withTotPnl_props (M : Market) (tp : UInt64) :
     let M' := { M with totalPosPnl := tp }
     StepStatic M M' ∧ ZeroOiPres M M' ∧ M'.rawBasisLong = M.rawBasisLong ∧ M'.rawBasisShort = M.rawBasisShort ∧
@@ -43,10 +41,6 @@ private theorem solventM_props (M : Market) (L : Leg)
   have wa := withActive_props (closeWdM (solventPre M L) L.side L.rawBasis) (M.activeLegs - 1)
   have hRawP : L.rawBasis.toNat ≤
       (if L.side = SIDE_LONG then (solventPre M L).rawBasisLong else (solventPre M L).rawBasisShort).toNat := by
-    change L.rawBasis.toNat ≤ (if L.side = SIDE_LONG then
-      { M with totalPosPnl := M.totalPosPnl + winGain L M }.rawBasisLong
-      else { M with totalPosPnl := M.totalPosPnl + winGain L M }.rawBasisShort).toNat
-    rw [wp.2.2.1, wp.2.2.2.1]
     exact hRaw
   have cr := closeWdM_raw (solventPre M L) L hRawP
   have hsm : solventM M L = { closeWdM (solventPre M L) L.side L.rawBasis with activeLegs := M.activeLegs - 1 } := rfl
@@ -56,10 +50,8 @@ private theorem solventM_props (M : Market) (L : Leg)
   · rw [hsm]
     exact wp.2.1.trans (cz.2.1.trans wa.2.1)
   · rw [hsm, wa.2.2.1, cr.1]
-    change (solventPre M L).rawBasisLong.toNat - _ = _
     rw [show (solventPre M L).rawBasisLong = M.rawBasisLong from wp.2.2.1]
   · rw [hsm, wa.2.2.2.1, cr.2]
-    change (solventPre M L).rawBasisShort.toNat - _ = _
     rw [show (solventPre M L).rawBasisShort = M.rawBasisShort from wp.2.2.2.1]
   · rw [hsm, wa.2.2.2.2.2.2.2]
     exact u64_sub_toNat hLegs
@@ -152,7 +144,6 @@ private theorem solventLoss_effects_core {dk mk : Pubkey} {c c₂ : AccountDb}
     omega
   · dsimp only [OpenEntry.j]
     rw [hrm2]
-    have htp := hsp.2.2.2.2.2.2.2
     have htp1 : (mktOf m₁).totalPosPnl.toNat = (mktOf m).totalPosPnl.toNat - pb.toNat := hrm1 ▸ wb.2.2.2.2
     omega
 
@@ -181,7 +172,6 @@ private theorem bankrupt_effects_core {dk mk : Pubkey} {c c₂ : AccountDb} {d m
     ((mktOf m).activeLegs - 1)
   have hRawWf : j.leg.rawBasis.toNat ≤ (if j.leg.side = SIDE_LONG then
       (waterfallM (mktOf m) pb buf deb).rawBasisLong else (waterfallM (mktOf m) pb buf deb).rawBasisShort).toNat := by
-    rw [wz.2.2.1, wz.2.2.2.1]
     exact hRaw
   have cr := closeWdM_raw (waterfallM (mktOf m) pb buf deb) j.leg hRawWf
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hsl, fun k h1 h2 h3 haux => by
@@ -221,7 +211,6 @@ theorem fullStep_effects {w : TypedWorld} {mk : Pubkey} {c c₂ : AccountDb} {d 
     (hHead : BookHeadroom (dexOf d) (mktOf m) (e :: es)) :
     StepEffects w.dexKey mk c c₂ d m d₂ m₂ e := by
   have hIn : e.inflowCap (mktOf m) ≤ sumInflow (mktOf m) (e :: es) := by
-    simp only [sumInflow, List.map_cons, List.sum_cons]
     exact Nat.le_add_right ..
   cases e with
   | deadPostAdl j =>
@@ -287,11 +276,7 @@ theorem fullStep_effects {w : TypedWorld} {mk : Pubkey} {c c₂ : AccountDb} {d 
         (Nat.lt_of_le_of_lt (by omega) hHead.pool)
         (Nat.lt_of_le_of_lt (by omega) hHead.res)
         hRaw hLegs post.2.1 post.2.2.1 post.2.2.2.2.1 post.2.2.2.2.2
-
-#print axioms fullStep_effects
-
-end Percolator.Verify.TypedWindDownBookStep
-
+end Percolator.Verify.AbstractWindDownOpenBookStep
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownBookStep."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownOpenBookStep."

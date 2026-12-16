@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractWindDownDynActive
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedWindDownAndLiveness TypedGeneralLiveness TypedLiveRefresh
+  Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiveRefresh
 
 /-- Exact `effNat`-based `syncLegMargins` non-overflow bound for leg `L` on market `M` with
     portfolio header `H`. -/

@@ -13,11 +13,11 @@ namespace Percolator.Verify.AbstractWindDownDynStep
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedChainComposition
-  TypedChainSums TypedWindDownAndLiveness TypedWindDownTrace TypedWindDownComplete TypedWindDownMulti
-  TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim TypedWindDownPlan
-  TypedWindDownReachableAux AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownBookExtractAux
-  AbstractWindDownBookExtract AbstractLiqMultiExistsA AbstractLiqMultiFinalA AbstractWindDownDynActive
-  AbstractWindDownDynProbe AbstractWindDownDynPrep
+  TypedChainSums AbstractWindDownAndLiveness AbstractWindDownTrace AbstractWindDownComplete AbstractWindDownMulti
+  TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim
+  AbstractWindDownPlan AbstractWindDownReachableAux AbstractWindDownBookBase AbstractWindDownBookTrace
+  AbstractWindDownBookExtractAux AbstractWindDownBookExtract AbstractLiqMultiExistsA AbstractLiqMultiFinalA
+  AbstractWindDownDynActive AbstractWindDownDynProbe AbstractWindDownDynPrep
 
 theorem wdEnv_of_gb {w : TypedWorld} {c : AccountDb} {d m : ChainAcct} {mk : Pubkey}
     (gb : GenesisBookInv w c) (hcdb : ChainDataBounded c) (hd : c.accts w.dexKey = some d)

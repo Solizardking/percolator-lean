@@ -14,8 +14,8 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers hiding settledLeg
 open Percolator.Verify.TypedAdlReduceMath
-open Percolator.Verify.TypedAdlReducePrims Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedGeneralLiveness
+open Percolator.Verify.TypedAdlReducePrims Percolator.Verify.AbstractWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.TypedLiqForwardHelpers
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)

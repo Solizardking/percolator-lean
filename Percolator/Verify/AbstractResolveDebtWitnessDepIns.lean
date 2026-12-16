@@ -13,7 +13,7 @@ open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAut
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedOutageExit
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedDepositByteFrame
 open Percolator.Verify.AbstractResolveDebtWitnessDepInsA
 
@@ -145,7 +145,7 @@ theorem op8_depositInsurance_constructive (c : Chain)
       rfl (by simp [metas, depositMetas]) (b.hNonDup 2 (nd 2))).mpr (by simp [metas, depositMetas])
   have hCallerW (i : Fin 7) (hi : i ∈ ([3, 5] : List (Fin 7))) :
       SplTokenSpecs.accCallerWritable b.sPre (b.slotPtr i) = true :=
-    Percolator.Verify.TypedWindDownTrace.op7_callerWritable b (nd i) (by
+    Percolator.Verify.AbstractWindDownTrace.op7_callerWritable b (nd i) (by
       simp at hi
       rcases hi with rfl | rfl
       · exact (hw 3 (by decide)).2

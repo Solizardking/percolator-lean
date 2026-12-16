@@ -17,7 +17,7 @@ open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.AbstractR
 open Percolator.Verify.AbstractReduceOnlySpread
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlReducePrims
 open Percolator.Verify.TypedAdlBilateralReduce Percolator.Verify.TypedAdlTradeStep
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)

@@ -10,7 +10,7 @@ namespace Percolator.Verify.AbstractResolvedExitFixtureInv
 
 open LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedChainSums TypedGenesisNonFlatBacking TypedPoolBucketBase
-open TypedWindDownComplete TypedOutageExit AbstractOiLeRawBase AbstractWindDownBookBase
+open AbstractWindDownComplete TypedOutageExit AbstractOiLeRawBase AbstractWindDownBookBase
 open AbstractWindDownBookTrace AbstractResolvedExitStep AbstractResolvedExitGame
 open AbstractResolvedExitFixture
 

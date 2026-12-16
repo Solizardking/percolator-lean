@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward
 open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedOutageExit
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedDepositStep (slot_dataSpan)
 
 /-- Canonical Op 4 (`UpdateOracle`) instruction bytes: `[4, newPrice:u64, 0, 0:u64]`. -/

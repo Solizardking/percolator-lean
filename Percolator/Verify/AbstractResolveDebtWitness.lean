@@ -10,8 +10,8 @@ open LeanSVM.Verify.TxForward LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAu
 open LeanSVM.Verify.ConstructiveChainAuto TypedAccounts Core.Kernels Core.Kernels.Specs TypedChainComposition
 open TypedGenesisReachable TypedResolveFrontedDebt AbstractResolveDebtBase AbstractResolveDebtSteps
 open AbstractResolveDebtTrace TypedGeneralLiveness AbstractResolveDebtWitFix AbstractResolveDebtWitKit
-open AbstractResolveDebtRally AbstractResolveDebtFronted AbstractResolveDebtWitnessEndC TypedWindDownTrace
-open TypedWindDownAndLiveness AbstractLiqMultiFinalA AbstractLiqMultiExistsA AbstractLiqMultiExistsB
+open AbstractResolveDebtRally AbstractResolveDebtFronted AbstractResolveDebtWitnessEndC AbstractWindDownTrace
+open AbstractWindDownAndLiveness AbstractLiqMultiFinalA AbstractLiqMultiExistsA AbstractLiqMultiExistsB
   AbstractLiqMultiExistsD AbstractLiqMultiExistsF AbstractLiqMultiCompleteA
 open TypedLiqChainCommit TypedLiqForwardHelpers TypedInsuranceSpecs TypedQueueNiMath
 
@@ -241,8 +241,8 @@ theorem wInsPool_trace : InsPoolTrace 5000 (2000, 0, 2000, false) (1949, 51, 200
   InsPoolTrace.trans (InsPoolTrace.single (InsPoolStep.fronting 2000 0 2000 771 (by decide) (by decide)))
     (InsPoolTrace.single (InsPoolStep.repay 1229 771 2000 720 false (by decide)))
 
-private abbrev wResMetas : List TxAccMeta := TypedWindDownAndLiveness.resolveMetas wDex wMkt
-private abbrev wResIx : ByteArray := TypedWindDownAndLiveness.resolveIx
+private abbrev wResMetas : List TxAccMeta := AbstractWindDownAndLiveness.resolveMetas wDex wMkt
+private abbrev wResIx : ByteArray := AbstractWindDownAndLiveness.resolveIx
 
 /-- Closed compiled witness from `InitDex` genesis through Op 16 `ResolveMarket` (`U = 51`). -/
 theorem concrete_genesis_resolve_debt_witness : ∃ (c1 c17 : AccountDb) (log : List DebtStepRec) (t : SvmState)

@@ -1,19 +1,17 @@
-import Percolator.Verify.TypedWindDownDrainPnlMath
+import Percolator.Verify.AbstractWindDownDrainPnlMath
+import LeanSVM.Verify.Hygiene
 
 /-! Per-step `StepPnlClaim` and `ResolveHeadroom` preservation across all 4 drain classes (Issue #135). -/
 
-namespace Percolator.Verify.TypedWindDownDrainStepPnl
-
+namespace Percolator.Verify.AbstractWindDownDrainStepPnl
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
-open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
-open TypedWindDownReachableAux TypedWindDownBookBase TypedWindDownBookStep TypedWindDownBookEntry
-open TypedWindDownDrainPnlMath
-
+open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
+open AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete AbstractWindDownMulti
+open TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim
+open AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownZeroOiDrain AbstractWindDownPlan
+open AbstractWindDownReachableAux AbstractWindDownOpenBookBase AbstractWindDownOpenBookStep
+open AbstractWindDownOpenBookEntry AbstractWindDownDrainPnlMath
 private theorem syncL_posPnl (L : Leg) (ek pb ld los : UInt64) (H : PortfolioHeader) (cur nM nI : UInt64) :
     (syncL { { { L with entryK := ek } with posPnl := L.posPnl - pb } with lockedMm := L.lockedMm - ld }
       los H cur nM nI).posPnl = L.posPnl - pb := rfl
@@ -27,7 +25,7 @@ private theorem foldSolH_magic_dex (f : ChainAcct) (sols : List RefreshSol) (H :
 private theorem nonLosing_headroom_step {w : TypedWorld} {mk : Pubkey} {c c₂ : AccountDb}
     {d m d₂ m₂ : ChainAcct} {j : Jb} (e : OpenEntry) (es : List OpenEntry) (hj : e.j = j)
     (pre : NPreAny (worldPr w) w.dexKey mk c d m j)
-    (post : TypedWindDownClearClaim.NPost (worldPr w) w.dexKey mk c d m j c₂ d₂ m₂)
+    (post : AbstractWindDownClearClaim.NPost (worldPr w) w.dexKey mk c d m j c₂ d₂ m₂)
     (hr : ResolveHeadroom (dexOf d) (mktOf m) (e :: es))
     (hCred : j.hdr.capital.toNat + j.hdr.totalLockedMm.toNat ≤ (dexOf d).totalCapital.toNat)
     (hClaim : (solventH j.hdr j.leg).capital.toNat + (mktOf m₂).realizedPool.toNat < 2 ^ 64 →
@@ -91,7 +89,6 @@ private theorem bankrupt_headroom_core {w : TypedWorld} {mk : Pubkey} {c₂ : Ac
     StepPnlClaim w mk c₂ m m₂ (.bankrupt j bs sols tr) ∧ ResolveHeadroom (dexOf d₂) (mktOf m₂) es := by
   have hIn : (OpenEntry.bankrupt j bs sols tr).inflowCap (mktOf m) ≤
       sumInflow (mktOf m) (.bankrupt j bs sols tr :: es) := by
-    simp only [sumInflow, List.map_cons, List.sum_cons]
     exact Nat.le_add_right ..
   have hwc := waterfall_pool_cons (dexOf d) (mktOf m) pb buf deb hdebCap hr.poolLe
     (by omega)
@@ -146,7 +143,6 @@ theorem fullStep_pnl_and_headroom {w : TypedWorld} {mk : Pubkey} {c c₂ : Accou
     (hr : ResolveHeadroom (dexOf d) (mktOf m) (e :: es)) :
     StepPnlClaim w mk c₂ m m₂ e ∧ ResolveHeadroom (dexOf d₂) (mktOf m₂) es := by
   have hIn : e.inflowCap (mktOf m) ≤ sumInflow (mktOf m) (e :: es) := by
-    simp only [sumInflow, List.map_cons, List.sum_cons]
     exact Nat.le_add_right ..
   have hok := book.entries e (List.mem_cons_self ..)
   have hCred := credit_le_totalCapital_of_genesisInv gi en.hd hok.1
@@ -284,11 +280,7 @@ theorem fullStep_pnl_and_headroom {w : TypedWorld} {mk : Pubkey} {c c₂ : Accou
         (Nat.lt_of_le_of_lt (Nat.add_le_add_left hDebLe _) pre.hPostBounds.2.2.2.2.2.2.2.2.2.2.2.1)
         (Nat.lt_of_le_of_lt (Nat.add_le_add_left hDebLe _) pre.hPostBounds.2.2.2.2.2.2.2.2.2.2.2.2.1)
         hr post.2.1 post.2.2.1
-
-#print axioms fullStep_pnl_and_headroom
-
-end Percolator.Verify.TypedWindDownDrainStepPnl
-
+end Percolator.Verify.AbstractWindDownDrainStepPnl
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownDrainStepPnl."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownDrainStepPnl."

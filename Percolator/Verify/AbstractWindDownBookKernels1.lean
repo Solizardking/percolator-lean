@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractWindDownBookTransport3
 import Percolator.Verify.TypedPoolBucketKernels
-import Percolator.Verify.TypedWindDownDrainPnlMath
+import Percolator.Verify.AbstractWindDownDrainPnlMath
 
 /-!
 # Shared Kernel Specs Part 1 for `MarketBookInv` (Issue #146)

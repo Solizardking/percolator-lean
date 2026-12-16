@@ -3,9 +3,9 @@ import Percolator.Verify.AbstractLiqMultiExistsG
 namespace Percolator.Verify.AbstractLiqMultiExistsH
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  TypedWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA AbstractLiqMode1ExistsB
-  LeanSVM.Input LeanSVM.Verify.WireAuto AbstractLiqMultiExistsA AbstractLiqMultiExistsB AbstractLiqMultiExistsD
-  AbstractLiqMultiExistsF LeanSVM.Math
+  AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA
+  AbstractLiqMode1ExistsB LeanSVM.Input LeanSVM.Verify.WireAuto AbstractLiqMultiExistsA AbstractLiqMultiExistsB
+  AbstractLiqMultiExistsD AbstractLiqMultiExistsF LeanSVM.Math
 theorem multiLeg_sibTrailFit_of_settled {d m p : Ptr} {mkt : AccountView} {pid slot trailStart trailCnt i j : UInt64}
     {sIn : SvmState} {H' : PortfolioHeader} (hsib : SiblingMarketAt d m p mkt pid slot trailStart trailCnt i j sIn)
     (hMmB : (Leg.read sIn (legPtrAt p j)).cachedMm.toNat ≤ H'.totalMm.toNat)

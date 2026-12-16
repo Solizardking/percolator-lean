@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedWindDownAndLiveness (bind_step guard fieldRun)
+open Percolator.Verify.AbstractWindDownAndLiveness (bind_step guard fieldRun)
 
 private theorem ne0_of_pos {x : UInt64} (h : 0 < x.toNat) : x ≠ 0 := fun e =>
   Nat.ne_of_gt h (congrArg UInt64.toNat e)

@@ -10,7 +10,7 @@ namespace Percolator.Verify.TypedTradeStackArgs
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.TxForward LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
-open Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownAndLiveness
 
 /-- Stack allocation and initialization of `(mktArr, freshCtx, args)` matching `handleTrade`. -/
 def buildTradeArgs (p1 progIdPtr k1 : Ptr) (mode : UInt8) (qty execPrice : UInt64) :

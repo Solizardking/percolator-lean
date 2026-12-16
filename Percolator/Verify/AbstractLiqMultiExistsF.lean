@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractLiqMultiExistsE
 namespace Percolator.Verify.AbstractLiqMultiExistsF
 
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedWindDownTrace TypedWindDownAndLiveness TypedGeneralLiveness
+  Percolator.Core.Kernels.Specs AbstractWindDownTrace AbstractWindDownAndLiveness TypedGeneralLiveness
 /-- Generalized `debitFreeK` allowing arbitrary `L.lockedMm ≤ H.totalLockedMm`. Flattens leg `i`,
 decrements `activeLegs`, releases `L.lockedMm` back to `H.capital`, frees leg `i` to `zeroLeg`,
 and preserves all 7 sibling leg slots `j ≠ i` identically. -/

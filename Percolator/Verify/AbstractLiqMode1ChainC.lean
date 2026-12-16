@@ -1,13 +1,13 @@
 import Percolator.Verify.AbstractLiqMode1ChainB
 namespace Percolator.Verify.AbstractLiqMode1ChainC
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward Percolator
-  Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.TypedWindDownAndLiveness
+  Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.AbstractWindDownAndLiveness
   Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
   Percolator.Verify.AbstractLiqMode1ExistsA Percolator.Verify.AbstractLiqMode1ExistsB
   Percolator.Verify.AbstractLiqMode1ExistsC Percolator.Verify.TypedLiqChainCommit LeanSVM.Verify.TxBuilderAuto
   LeanSVM.Verify.TxCommitFrame Percolator.Verify.TypedGovernanceSpecs LeanSVM.Verify.WireAuto
   LeanSVM.Verify.WireAuto.CpiBufAuto Percolator.Verify.AbstractLiqMode1HelpersA
-  Percolator.Verify.AbstractLiqMode1HelpersB Percolator.Verify.TypedWindDownTrace
+  Percolator.Verify.AbstractLiqMode1HelpersB Percolator.Verify.AbstractWindDownTrace
   Percolator.Verify.TypedLiquidationExists Percolator.Verify.AbstractLiqMode1ChainA
   Percolator.Verify.AbstractLiqMode1ChainB
 attribute [local irreducible] serializeTx

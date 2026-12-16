@@ -111,7 +111,7 @@ theorem hoPost_meta_eq (kind : LpStartKind) (D : Dex) (M : Market) (HSell HBuy :
   have hSD (D' : Dex) (M' : Market) (H' : PortfolioHeader) (L' : Leg) :
       dexMeta (settleFullD D' M' H' L') = dexMeta D' := by
     unfold dexMeta settleFullD TypedOp23SettledMath.realizeD settleMidD
-      TypedWindDownLosingLeg.waterfallD TypedWindDownLosingLeg.creditedD
+      AbstractWindDownLosingLeg.waterfallD AbstractWindDownLosingLeg.creditedD
     repeat (first | rfl | split)
   have hRD (D' : Dex) (M' : Market) (pp : UInt64) :
       dexMeta (TypedOp23SettledMath.realizeD D' M' pp) = dexMeta D' := by
@@ -123,7 +123,7 @@ theorem hoPost_meta_eq (kind : LpStartKind) (D : Dex) (M : Market) (HSell HBuy :
   have hSM (M' : Market) (H' : PortfolioHeader) (L' : Leg) :
       mktMeta (settleFullM M' H' L') = mktMeta M' := by
     unfold mktMeta settleFullM TypedOp23SettledMath.realizeM settleMidM
-      TypedWindDownLosingLeg.waterfallM TypedWindDownLosingLeg.creditedM
+      AbstractWindDownLosingLeg.waterfallM AbstractWindDownLosingLeg.creditedM
     repeat (first | rfl | split)
   have hRM (M' : Market) (pp : UInt64) :
       mktMeta (TypedOp23SettledMath.realizeM M' pp) = mktMeta M' := by

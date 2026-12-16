@@ -3,11 +3,11 @@ import Percolator.Verify.AbstractLiqMultiCompleteA
 namespace Percolator.Verify.AbstractLiqMultiCompleteB
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  TypedWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA AbstractLiqMode1ExistsB
-  TypedChainComposition AbstractLiqMultiExistsA AbstractLiqMultiExistsC AbstractLiqMultiExistsD
-  AbstractLiqMultiExistsF AbstractLiqMultiExistsG AbstractLiqMultiExistsH AbstractLiqMultiExistsJ
-  AbstractLiqMultiCoverA AbstractLiqMultiFinalA AbstractLiqMultiFinalB AbstractLiqMultiFinalD AbstractLiqMultiFinalE
-  AbstractLiqMultiFinalF AbstractLiqMultiMode1A AbstractLiqMultiCompleteA TypedLiqChainCommit
+  AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA
+  AbstractLiqMode1ExistsB TypedChainComposition AbstractLiqMultiExistsA AbstractLiqMultiExistsC AbstractLiqMultiExistsD
+  AbstractLiqMultiExistsF AbstractLiqMultiExistsG AbstractLiqMultiExistsH AbstractLiqMultiExistsJ AbstractLiqMultiCoverA
+  AbstractLiqMultiFinalA AbstractLiqMultiFinalB AbstractLiqMultiFinalD AbstractLiqMultiFinalE AbstractLiqMultiFinalF
+  AbstractLiqMultiMode1A AbstractLiqMultiCompleteA TypedLiqChainCommit
 
 /-- Construct the compiled fee arithmetic, real SPL transfer, and takeover tail. -/
 theorem mode1_postFresh_constructive {input : Ptr} {s : SvmState} (h : Mode1MtmWire input s)

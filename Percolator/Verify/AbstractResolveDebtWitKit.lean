@@ -19,7 +19,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedGenesisReach
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.AbstractResolveDebtWitFix
 open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedDepositChain
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedToken2022Guard
 
 /-- Every account except the fee payer fits the Agave data-length limit. -/

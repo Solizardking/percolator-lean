@@ -7,8 +7,8 @@ namespace Percolator.Verify.AbstractReduceOnlyMultiFresh
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto Percolator Percolator.OracleAmmMatcher Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedGeneralLiveness
+open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractLiqMultiExistsA Percolator.Verify.AbstractLiqMultiExistsB
 open Percolator.Verify.AbstractLiqMultiExistsL Percolator.Verify.TypedMultiMarketOutageExit
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers

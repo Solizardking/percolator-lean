@@ -171,8 +171,8 @@ theorem solvent_firewall_exists {d m p lp : Ptr} (f : Frame d m p lp) {s0 s : Sv
     (resFit : D.totalResidual.toNat + (solventDebit H L M).toNat < 2 ^ 64) :
     ∃ t, settleFirewallLoss d m p lp L.posPnl (coverLossU L M) false s = .ok (L.posPnl - solventBurn L M, 0) t ∧
       t.stackSp = s.stackSp ∧
-      Ctx s0 t d m p lp (TypedWindDownLosingLeg.waterfallD D M (solventBurn L M) 0 (solventDebit H L M))
-        (TypedWindDownLosingLeg.waterfallM M (solventBurn L M) 0 (solventDebit H L M))
+      Ctx s0 t d m p lp (AbstractWindDownLosingLeg.waterfallD D M (solventBurn L M) 0 (solventDebit H L M))
+        (AbstractWindDownLosingLeg.waterfallM M (solventBurn L M) 0 (solventDebit H L M))
         { H with capital := H.capital - solventFree H L M, totalLockedMm := H.totalLockedMm - solventLock H L M }
         { L with lockedMm := L.lockedMm - solventLock H L M } := by
   have sf : coverLossU L M - solventBurn L M - solventFree H L M - solventLock H L M = 0 := by
@@ -186,7 +186,7 @@ theorem solvent_firewall_exists {d m p lp : Ptr} (f : Frame d m p lp) {s0 s : Sv
   have pbLe : (solventBurn L M).toNat ≤ M.totalPosPnl.toNat := by omega
   have ldLe : (solventLock H L M).toNat ≤ H.totalLockedMm.toNat := by omega
   simp only [solventDebit, solventLock, solventFree, solventBurn] at sf buf pbLe ldLe insFit totalInsFit poolFit resFit
-  obtain ⟨t, run, sameSp, ct⟩ := TypedWindDownLosingLeg.settleFirewallLoss_exists f c (coverLossU L M) false
+  obtain ⟨t, run, sameSp, ct⟩ := AbstractWindDownLosingLeg.settleFirewallLoss_exists f c (coverLossU L M) false
     (fun hn => (hn sf).elim) pbLe ldLe (solvent_debit_fit H L M) debitLe
     (by
       change (minU _ M.buffer).toNat ≤ D.totalBuffer.toNat
@@ -200,9 +200,9 @@ theorem solvent_firewall_exists {d m p lp : Ptr} (f : Frame d m p lp) {s0 s : Sv
     by simpa only [solventDebit, solventLock, solventFree, solventBurn, buf] using ct⟩
 /-- Records immediately after a solvent losing-leg firewall. -/
 def solventD (D : Dex) (H : PortfolioHeader) (L : Leg) (M : Market) : Dex :=
-  TypedWindDownLosingLeg.waterfallD D M (solventBurn L M) 0 (solventDebit H L M)
+  AbstractWindDownLosingLeg.waterfallD D M (solventBurn L M) 0 (solventDebit H L M)
 def solventM (H : PortfolioHeader) (L : Leg) (M : Market) : Market :=
-  TypedWindDownLosingLeg.waterfallM M (solventBurn L M) 0 (solventDebit H L M)
+  AbstractWindDownLosingLeg.waterfallM M (solventBurn L M) 0 (solventDebit H L M)
 def solventH (H : PortfolioHeader) (L : Leg) (M : Market) : PortfolioHeader :=
   { H with capital := H.capital - solventFree H L M, totalLockedMm := H.totalLockedMm - solventLock H L M }
 def solventL (H : PortfolioHeader) (L : Leg) (M : Market) : Leg :=

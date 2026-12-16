@@ -1,5 +1,6 @@
-import Percolator.Verify.TypedWindDownZeroPnlSweep
-import Percolator.Verify.TypedWindDownLosingComplete
+import Percolator.Verify.AbstractWindDownZeroPnlSweep
+import Percolator.Verify.AbstractWindDownLosingComplete
+import LeanSVM.Verify.Hygiene
 
 /-!
 # Zero-PnL `ResolveMarket` Constructive Step (Issue #135 Follow-Up)
@@ -10,17 +11,14 @@ and nonzero-dust zero-PnL markets whose dust sweeps to insurance), yielding `Don
 with zero `ClaimResolved` transactions required.
 -/
 
-namespace Percolator.Verify.TypedWindDownZeroPnlResolve
-
+namespace Percolator.Verify.AbstractWindDownZeroPnlResolve
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto.CpiBufAuto
-open ChainLiveness TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts
-open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete
-open TypedWindDownMulti TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete
-open TypedWindDownZeroPnlSweep
-
+open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto.CpiBufAuto ChainLiveness
+open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
+open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
+open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness AbstractWindDownLosingLeg
+open AbstractWindDownLosingComplete AbstractWindDownZeroPnlSweep
 private theorem read_pre_z {c metas sg ix pid n} {α : Type} (codec : TypedStructCodec α)
     (b : TxSlotBundle c metas sg ix pid n) {i : Fin n} (nd : b.nonDup i = true) {a : ChainAcct}
     (ha : c.accts (b.key i) = some a) (le : codec.size.toNat ≤ (b.acct i).data.size) :
@@ -134,7 +132,6 @@ theorem op16_resolveMarket_zero_pnl_constructive (c : Chain) (pid dexKey mktKey 
       · exact in_dirtyData_base (b := b) (dirty := [(0 : Fin 2), (1 : Fin 2)]) (i := (1 : Fin 2)) (by simp) rfl
           (Nat.le_trans msLe (Nat.le_add_right ..)) hx
   have hRun : Core.SimpleOps.handleResolveMarket ACC_MEM_LO b.sPre = .ok () s5 := by
-    unfold Core.SimpleOps.handleResolveMarket
     refine bind_step (bind_step (fwd_unpack2 b _ (by decide) (fun _ _ => rfl)).run <|
       bind_step (writable b (i := 0) rfl (wk 0)) (bind_step (writable b (i := 1) rfl (wk 1)) rfl)) <|
       bind_step ownD <| bind_step ownM <| bind_step ((Market.require_dex_ok_iff ..).mpr
@@ -204,17 +201,11 @@ theorem resolve_step_zero_pnl (E : Pr) {dexKey mktKey : Pubkey} {c : Chain} {d m
   · rw [rm', hrm0]
     generalize Market.readBytes m.data = M at pnl0 ⊢
     cases M
-    dsimp only at pnl0 ⊢
     subst pnl0
     rfl
   · rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr hRes)]
     omega
-
-#print axioms op16_resolveMarket_zero_pnl_constructive
-#print axioms resolve_step_zero_pnl
-
-end Percolator.Verify.TypedWindDownZeroPnlResolve
-
+end Percolator.Verify.AbstractWindDownZeroPnlResolve
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownZeroPnlResolve."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownZeroPnlResolve."

@@ -15,7 +15,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.AbstractReduceOnlyMatcherCpi
 open Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.TypedOp23BatchTypes Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.TypedOp23BatchTypes Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps

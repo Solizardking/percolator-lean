@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownGenesisStep
-import Percolator.Verify.TypedWindDownZeroPnlResolve
+import Percolator.Verify.AbstractWindDownZeroPnlResolve
 
 /-!
 # Genesis-Constructed Wind-Down Book & Flat-Claimant Composed Exit (Issue #146 Items 1–3)
@@ -20,12 +20,12 @@ namespace Percolator.Verify.AbstractWindDownGenesisBook
 
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedOutageExit
-  TypedWindDownComplete TypedWindDownMulti TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete
-  AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownPlan TypedWindDownReachableAux TypedWindDownBookBase
-  TypedWindDownBookEntry AbstractWindDownBookTrace AbstractWindDownBookExtractAux AbstractWindDownBookExtract
-  AbstractWindDownClaimInv AbstractWindDownClaimDrain AbstractWindDownGenesisBookAux AbstractWindDownGenesisStep
-  TypedResolvedOp1617General Classical
+open LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractWindDownAndLiveness TypedOutageExit
+  AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness AbstractWindDownLosingLeg
+  AbstractWindDownLosingComplete AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownPlan
+  AbstractWindDownReachableAux AbstractWindDownOpenBookBase AbstractWindDownOpenBookEntry AbstractWindDownBookTrace
+  AbstractWindDownBookExtractAux AbstractWindDownBookExtract AbstractWindDownClaimInv AbstractWindDownClaimDrain
+  AbstractWindDownGenesisBookAux AbstractWindDownGenesisStep TypedResolvedOp1617General Classical
 
 theorem resolveMarket_nonOut :
     IxOp.resolveMarket ≠ 7 ∧ IxOp.resolveMarket ≠ 9 ∧ IxOp.resolveMarket ≠ 12 ∧

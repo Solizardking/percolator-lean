@@ -12,7 +12,7 @@ and proves it implies `MarginFits` on every open slot and is preserved across `R
 namespace Percolator.Verify.AbstractWindDownMarginFits
 
 open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums AbstractOiLeRawBase
-  TypedWindDownZeroOiMath TypedWindDownReachableAux AbstractWindDownBookTrace AbstractWindDownDynActive
+  AbstractWindDownZeroOiMath AbstractWindDownReachableAux AbstractWindDownBookTrace AbstractWindDownDynActive
   AbstractWindDownDynProbe
 
 private theorem sum_range_congr {f g : Nat → Nat} (h : ∀ i < 8, f i = g i) :

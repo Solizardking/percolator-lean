@@ -3,7 +3,7 @@ import Percolator.Verify.TypedLiqForwardHelpers
 namespace Percolator.Verify.TypedLiquidationExists
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedLiqForwardHelpers
 
 /-- The exact positive bad debt returned by the constructed settlement. -/

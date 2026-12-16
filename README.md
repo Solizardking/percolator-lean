@@ -209,7 +209,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** The opposite-side guarantee needs remaining position basis on the liquidated side. A tiny reduced position can still require margin while being too small to close by ordinary trading until wind-down or a size change.
 
-**Proofs:** [Bankruptcy guard](Percolator/Verify/TypedLiqAdlExports.lean#L36) · [Reduction limits](Percolator/Verify/TypedLiqAdlExports.lean#L92) · [Close quantity](Percolator/Verify/TypedKernelSpecs.lean#L577) · [Active-market clearing condition](Percolator/Verify/TypedWindDownAndLiveness.lean#L569).
+**Proofs:** [Bankruptcy guard](Percolator/Verify/TypedLiqAdlExports.lean#L36) · [Reduction limits](Percolator/Verify/TypedLiqAdlExports.lean#L92) · [Close quantity](Percolator/Verify/TypedKernelSpecs.lean#L577) · [Active-market clearing condition](Percolator/Verify/AbstractWindDownAndLivenessB.lean#L202).
 
 ### 10. What happens if the oracle stops?
 
@@ -217,7 +217,7 @@ The build script defines **13 ELF targets: Core, ten companions and two test fix
 
 **Limits:** The complete sequences require their stated settlement, sibling-freshness, distinct-account, positive-claim and accounting conditions. The composed genesis-to-exit theorem [`winddown_composed_exit_from_genesis_book`](Percolator/Verify/AbstractWindDownGenesisFull.lean#L47) also takes an initial single-state [`BookMarginFits`](Percolator/Verify/AbstractWindDownDynProbe.lean#L49) premise (ensuring `u64` margin sums do not overflow on open portfolios holding legs on that market), rather than being unconditional across arbitrary 64-bit margin overflows. The final sweep needs both pool authorities (or falls back to the modeled dust routing). Multiple bankrupt siblings may require same-slot bankruptcy probes before clearing. Only the owner signs the final cash withdrawal.
 
-**Proofs:** [Start wind-down](Percolator/Verify/TypedWindDownTrace.lean#L1359) · [Clear through final claim](Percolator/Verify/TypedWindDownMulti.lean#L452) · [Composed genesis wind-down exit](Percolator/Verify/AbstractWindDownGenesisFull.lean#L47) · [Mixed losing/solvent sequence (#102)](Percolator/Verify/TypedWindDownLosingComplete.lean#L413) · [Multiple bankruptcy probes](Percolator/Verify/TypedWindDownMulti.lean#L209) · [Two-market exit](Percolator/Verify/TypedMultiMarketOutageExit.lean#L847).
+**Proofs:** [Start wind-down](Percolator/Verify/AbstractWindDownTrace.lean#L185) · [Clear through final claim](Percolator/Verify/AbstractWindDownMulti.lean#L14) · [Composed genesis wind-down exit](Percolator/Verify/AbstractWindDownGenesisFull.lean#L47) · [Mixed losing/solvent sequence (#102)](Percolator/Verify/AbstractWindDownLosingCompleteB.lean#L153) · [Multiple bankruptcy probes](Percolator/Verify/AbstractWindDownMultiB.lean#L13) · [Two-market exit](Percolator/Verify/TypedMultiMarketOutageExit.lean#L847).
 
 ### 11. Can I withdraw my cash?
 
@@ -372,7 +372,7 @@ The newly closed user-story obligations #100–#104, #106, #108, #112 and #114/#
 |---|---|
 | #100 | [Genesis accounting sums](Percolator/Verify/AbstractMarketSumsTrace.lean#L100) and [full flat exit](Percolator/Verify/TypedGenesisFlatExit.lean#L95) remove the old endpoint-sums gap for covered histories. |
 | #101 | [Insurance Core discharge](Percolator/Verify/TypedCoreCpiDischarge.lean#L3599), [vault/Core composition](Percolator/Verify/TypedVaultCpiDischarge.lean#L937) and [payment witness](Percolator/Verify/TypedVaultCpiDischarge.lean#L1472) retain concrete wire, balance and deployment conditions. |
-| #102 | [Mixed wind-down exit](Percolator/Verify/TypedWindDownLosingComplete.lean#L413) and [all-claimant sequence](Percolator/Verify/TypedWindDownMulti.lean#L452) cover their specified settlement/claim states. |
+| #102 | [Mixed wind-down exit](Percolator/Verify/AbstractWindDownLosingCompleteB.lean#L153) and [all-claimant sequence](Percolator/Verify/AbstractWindDownMulti.lean#L14) cover their specified settlement/claim states. |
 | #103 | [Multi-leg liquidation completeness](Percolator/Verify/AbstractLiqMultiCompleteB.lean#L126) requires synced coherent portfolios and supplied per-leg resources. |
 | #104 | [Off-mark matcher/Core reducing execution](Percolator/Verify/AbstractReduceOnlyOffMark.lean#L204) retains explicit price, inventory and paying-side admission conditions. |
 | #105 | **Wired (conditional):** [`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean), 12 conditional `TypedCertified*` `ProgramMachine` refinement leaves, and [`TypedCertifiedElfNonVacuity`](Percolator/Verify/TypedCertifiedElfNonVacuity.lean). Discharging concrete `StrictElfArtifact` (`art`) and per-input `CursorScratchRuntimeObligations` / `AbiRuntimeObligations` (`obs`) is tracked by **#169** and **`lean-svm#73`**. |

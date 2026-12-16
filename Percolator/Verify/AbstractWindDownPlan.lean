@@ -1,21 +1,18 @@
-import Percolator.Verify.TypedWindDownZeroOiDrain
+import Percolator.Verify.AbstractWindDownZeroOiDrain
 import Percolator.Verify.AbstractOiLeRawTrace
+import LeanSVM.Verify.Hygiene
 
 /-! Four-class wind-down drain plan (including zero-OI dead post-ADL legs) and
     `VaultScopedTrace` bridge for non-outflow permissionless ops (Issue #135). -/
 
-namespace Percolator.Verify.TypedWindDownPlan
-
+namespace Percolator.Verify.AbstractWindDownPlan
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify ChainLiveness TxBuilderAuto TxForward WireAuto TxCommitFrame FrameAuto
-open Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
-open TypedGeneralLiveness TypedMultiMarketOutageExit TypedWindDownLosingLeg
-open TypedWindDownLosingComplete TypedWindDownClearClaim
-open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain
-
+open LeanSVM.Verify ChainLiveness TxBuilderAuto TxForward WireAuto TxCommitFrame FrameAuto Percolator
+open Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums AbstractWindDownAndLiveness
+open AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness
+open TypedMultiMarketOutageExit AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim
+open AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownZeroOiDrain
 /-- All four wind-down drain classes, including zero-OI dead post-ADL legs (`deadPostAdl`). -/
 inductive FullDrainStep where
   | bankrupt (j : Jb) (bs : List Pb) (sols : List RefreshSol) (trailing : List Pubkey)
@@ -45,17 +42,17 @@ inductive FullStep (E : Pr) (dk mk : Pubkey) (c : Chain) (d m : ChainAcct) :
       c₁.accts j.key = some f₁ → SRead c d m j nM nI d₁ m₁ f₁ →
       NPreAny E dk mk c₁ d₁ m₁ { j with acct := f₁ } →
       (StpOp E IxOp.clearDeadLeg c₁ c₂ ∧ ExactTx E (op17Metas dk mk j.key) clearDeadIx c₁ c₂) →
-      TypedWindDownClearClaim.NPost E dk mk c₁ d₁ m₁ { j with acct := f₁ } c₂ d₂ m₂ →
+      AbstractWindDownClearClaim.NPost E dk mk c₁ d₁ m₁ { j with acct := f₁ } c₂ d₂ m₂ →
       Progress (Market.readBytes m.data) (Market.readBytes m₂.data) →
       FullStep E dk mk c d m (.solventLoss j) c₂ d₂ m₂
   | notLosing (j c₂ d₂ m₂) :
       (StpOp E IxOp.clearDeadLeg c c₂ ∧ ExactTx E (op17Metas dk mk j.key) clearDeadIx c c₂) →
-      TypedWindDownClearClaim.NPost E dk mk c d m j c₂ d₂ m₂ →
+      AbstractWindDownClearClaim.NPost E dk mk c d m j c₂ d₂ m₂ →
       Progress (Market.readBytes m.data) (Market.readBytes m₂.data) →
       FullStep E dk mk c d m (.notLosing j) c₂ d₂ m₂
   | deadPostAdl (j c₂ d₂ m₂) :
       (StpOp E IxOp.clearDeadLeg c c₂ ∧ ExactTx E (op17Metas dk mk j.key) clearDeadIx c c₂) →
-      TypedWindDownClearClaim.NPost E dk mk c d m j c₂ d₂ m₂ →
+      AbstractWindDownClearClaim.NPost E dk mk c d m j c₂ d₂ m₂ →
       Progress (Market.readBytes m.data) (Market.readBytes m₂.data) →
       (if j.leg.side = SIDE_LONG then (Market.readBytes m₂.data).oiLong
         else (Market.readBytes m₂.data).oiShort) = 0 →
@@ -184,7 +181,7 @@ theorem full_winddown_drain_resolve_claim (E : Pr) {dk mk : Pubkey} (ds : List F
     rw [full, Nat.mul_div_cancel_left _ denPos] at h
     exact h
   obtain ⟨c₃, d₃, m₃, claims, en₃, paid, -, -, done⟩ :=
-    TypedWindDownMulti.claims_all E (M1 := R) (D1 := Dex.readBytes d₂.data) rfl en₁.mdex den rfl
+    AbstractWindDownMulti.claims_all E (M1 := R) (D1 := Dex.readBytes d₂.data) rfl en₁.mdex den rfl
       (UInt64.le_iff_toNat_le.mp (Std.min_le_left ..)) (rd ▸ ready.pool) (rd ▸ ready.cap) cs
       (env_self en₂) nd
       (fun j hj' => ⟨(fr _ (hk j hj').1 (hk j hj').2).trans (hj j hj'), ready.claims j hj'⟩)
@@ -207,16 +204,12 @@ theorem stpOp_to_vaultScopedStep (w : TypedWorld) {op : UInt8}
   obtain ⟨_, metas, ix, t, bd, hsize, hop, ok, rfl⟩ := stp
   have hExec : executeChainTxn c w.progId Percolator.Core.dispatch metas [] ix = commitTx c metas [] t := by
     dsimp only [worldPr] at ok
-    unfold executeChainTxn
     change (match Percolator.Core.dispatch ACC_MEM_LO (serializeTx c metas [] ix w.progId) with
       | .ok () s' => commitTx c metas [] s' | .err _ _ => c) = commitTx c metas [] t
     rw [ok]
   have hScope : w.TxVaultScope c metas [] ix defaultCpiHandler := by
     intro o _ hcode _ hout
-    have h0 : 0 < ix.data.size := hsize
     have hget : byteArrayRead ix 0 = ix.get! 0 := by
-      unfold byteArrayRead ByteArray.get!
-      simp only [show (0 : Nat) < ix.size from h0, ↓reduceDIte, getElem!_pos ix.data 0 h0]
       rfl
     have hOut := (LiveOp.isOutflow_iff o).mp hout
     rw [hcode.symm.trans (hget.trans hop)] at hOut
@@ -280,14 +273,7 @@ theorem fullDrainTrace_extend_vaultScopedTrace (w : TypedWorld) {dk mk : Pubkey}
   | cons st _ ih =>
     obtain ⟨tr1, sc1⟩ := fullStep_extend_vaultScopedTrace w sc st
     exact ih sc1
-
-#print axioms full_drain_with_slot_readback
-#print axioms full_winddown_drain_resolve_claim
-#print axioms stpOp_to_vaultScopedStep
-#print axioms fullDrainTrace_extend_vaultScopedTrace
-
-end Percolator.Verify.TypedWindDownPlan
-
+end Percolator.Verify.AbstractWindDownPlan
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownPlan."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownPlan."

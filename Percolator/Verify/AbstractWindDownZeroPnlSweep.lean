@@ -1,17 +1,15 @@
-import Percolator.Verify.TypedWindDownMulti
+import Percolator.Verify.AbstractWindDownMulti
+import LeanSVM.Verify.Hygiene
 
 /-! `sweepResolvedDust` constructive lemmas for zero-PnL `ResolveMarket` (Issue #135). -/
 
-namespace Percolator.Verify.TypedWindDownZeroPnlSweep
-
+namespace Percolator.Verify.AbstractWindDownZeroPnlSweep
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto.CpiBufAuto
-open ChainLiveness TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts
-open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete
-open TypedWindDownMulti TypedGeneralLiveness
-
+open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto.CpiBufAuto ChainLiveness
+open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
+open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
+open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness
 /-- Preconditions for `sweepResolvedDust` when `ResolveMarket` runs with `totalPosPnl = 0`:
     either authorities are set and dust fits in insurance, or all sweepable pools are zero
     (e.g. an empty wind-down market, needing no authority or headroom assumptions at all). -/
@@ -55,7 +53,6 @@ theorem sweep_zero_pnl_empty {d m : Ptr} {s : SvmState} {D : Dex} {M : Market}
     (Dex.read_eq_of_memStackOr dspan mf1 (fun _ hx hy => disj _ hx hy)).trans hD
   have hM1 : Market.read s1 m = { M with insFronted := 0 } := rd1.trans (hM ▸ rfl)
   refine ⟨s1, ?_, hD1, hM1, mf1⟩
-  unfold Core.Kernels.sweepResolvedDust
   refine bind_step (fieldRun Market.totalPosPnl hM) ?_
   rw [hP, ite_eq_left (by decide)]
   refine bind_step (pubkeyIsZero_eq _ _) (bind_step (pubkeyIsZero_eq _ _)
@@ -93,7 +90,6 @@ theorem sweep_zero_pnl_empty {d m : Ptr} {s : SvmState} {D : Dex} {M : Market}
     · simp
     · simp only [Bool.not_true, Bool.not_false, ↓reduceIte]
       refine bind_step (fieldRun Market.buffer hM1) ?_
-      dsimp only
       rw [hBuf, ite_eq_right (by decide)]
       rfl
   cases b1
@@ -102,7 +98,6 @@ theorem sweep_zero_pnl_empty {d m : Ptr} {s : SvmState} {D : Dex} {M : Market}
   · cases b2
     · simp only [Bool.not_true, Bool.not_false, Bool.and_self, ↓reduceIte]
       refine bind_step (fieldRun Market.insurance hM1) ?_
-      dsimp only
       rw [hIns, ite_eq_right (by decide)]
       exact hBufStep
     · simp only [Bool.not_true, Bool.and_false]
@@ -193,21 +188,16 @@ theorem sweep_zero_pnl_auth {d m : Ptr} {s : SvmState} {D : Dex} {M : Market}
           insurance := M.insurance + M.realizedPool
           insFronted := 0 } := rd5.trans (hM4 ▸ rfl)
     refine ⟨s5, ?_, hD5, hM5, ((mf1.trans_same mf2).trans_same mf3).trans_same (mf4.trans_same mf5)⟩
-    unfold Core.Kernels.sweepResolvedDust
     refine bind_step (fieldRun Market.totalPosPnl hM) ?_
     rw [hP, ite_eq_left (by decide)]
     refine bind_step (pz_false fun h => hIA ((congrArg Market.insuranceAuth hM).symm.trans h))
       (bind_step (pubkeyIsZero_eq _ _) (bind_step (fieldRun Market.realizedPool hM) ?_))
     rw [ite_eq_left hpos]
     refine bind_step rfl (bind_step hk2 ?_)
-    simp only [Bool.not_false, ↓reduceIte]
     refine bind_step hk3 (bind_step hk4 (bind_step (fieldRun Market.status hM4) ?_))
-    dsimp only
     rw [hSt, ite_eq_left (by decide)]
     refine bind_step rfl ?_
-    rw [ite_eq_right (by simp)]
     refine bind_step (pz_false fun h => hBA ((congrArg Market.bufferAuth hM5).symm.trans h)) ?_
-    rw [ite_eq_right (by simp)]
     rfl
   · have h0 : M.realizedPool = 0 := u64_zero_of_not_pos hpos
     let s1 := s.writeU64 (m + Market.insFrontedOff) 0
@@ -228,21 +218,14 @@ theorem sweep_zero_pnl_auth {d m : Ptr} {s : SvmState} {D : Dex} {M : Market}
       refine bind_step (fieldRun Market.status hM) ?_
       rw [hSt, ite_eq_left (by decide)]
       refine bind_step rfl ?_
-      rw [ite_eq_right (by simp)]
       refine bind_step (pz_false fun h => hBA ((congrArg Market.bufferAuth hM1).symm.trans h)) ?_
-      rw [ite_eq_right (by simp)]
       rfl
     · rw [hD1, h0]
       simp
     · rw [hM1, h0]
       cases M
       simp
-
-#print axioms sweep_zero_pnl_empty
-#print axioms sweep_zero_pnl_auth
-
-end Percolator.Verify.TypedWindDownZeroPnlSweep
-
+end Percolator.Verify.AbstractWindDownZeroPnlSweep
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownZeroPnlSweep."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownZeroPnlSweep."

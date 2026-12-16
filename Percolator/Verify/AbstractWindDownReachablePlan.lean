@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWindDownDrainClaimants
+import Percolator.Verify.AbstractWindDownDrainClaimants
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -11,11 +11,12 @@ namespace Percolator.Verify.AbstractWindDownReachablePlan
 
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
-open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan TypedWindDownReachableAux
-open TypedWindDownBookBase TypedWindDownBookStep TypedWindDownBookEntry TypedWindDownDrainPnlMath
-open TypedWindDownDrainStepPnl TypedWindDownZeroPnlSweep TypedWindDownZeroPnlResolve TypedWindDownDrainClaimants
+open AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete AbstractWindDownMulti
+open TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim
+open AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownZeroOiDrain AbstractWindDownPlan
+open AbstractWindDownReachableAux AbstractWindDownOpenBookBase AbstractWindDownOpenBookStep
+open AbstractWindDownOpenBookEntry AbstractWindDownDrainPnlMath AbstractWindDownDrainStepPnl
+open AbstractWindDownZeroPnlSweep AbstractWindDownZeroPnlResolve AbstractWindDownDrainClaimants
 
 /-- Synthesizes a valid `FullPlan` for any `ReachableWindDownBook` from `GenesisInv`. -/
 theorem synthesize_fullPlan {w : TypedWorld} {mk : Pubkey} {Q : Chain → ChainAcct → ChainAcct → Prop}
@@ -99,7 +100,7 @@ private theorem resolve_and_claim_of_ready {E : Pr} {dk mk : Pubkey} {templates 
       Nat.mul_div_cancel_left _ denPos] at h
     exact h
   obtain ⟨c₃, d₃, m₃, claims, en₃, paid, -, -, done⟩ :=
-    TypedWindDownMulti.claims_all E (M1 := R) (D1 := Dex.readBytes d₂.data) rfl en₁.mdex ready.pnl rfl
+    AbstractWindDownMulti.claims_all E (M1 := R) (D1 := Dex.readBytes d₂.data) rfl en₁.mdex ready.pnl rfl
       (UInt64.le_iff_toNat_le.mp (Std.min_le_left ..)) (rd ▸ ready.pool) (rd ▸ ready.cap) cs (env_self en₂) nd
       (fun j hj' => ⟨(fr _ (hk j hj').1 (hk j hj').2).trans (hj j hj'), ready.claims j hj'⟩)
       (cur_init rm rfl) payBound (Nat.le_of_eq ready.full)

@@ -9,8 +9,8 @@ namespace Percolator.Verify.AbstractWindDownDynMarked
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedWindDownAndLiveness TypedWindDownTrace TypedGeneralLiveness
-  TypedWindDownLosingLeg AbstractLiqMultiCoverA AbstractLiqMultiFinalA TypedLiveRefresh AbstractWindDownDynActive
+  Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness AbstractWindDownTrace TypedGeneralLiveness
+  AbstractWindDownLosingLeg AbstractLiqMultiCoverA AbstractLiqMultiFinalA TypedLiveRefresh AbstractWindDownDynActive
 
 theorem winner_or_wd_exists {d m p : Ptr} {i : UInt64} (f : Frame d m p (legPtrAt p i))
     {s0 s : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
@@ -225,7 +225,7 @@ theorem settle_dyn_nonbankrupt_exists {d m p : Ptr} (pf : PFrame d m p) {i : UIn
   have hMS := marked_static H L M
   have hPS := payout_static pay
   have hSyncF := syncFits_of_marginFits hMF pay hMB.2.2.2.2.2.2.2 hCap1
-  obtain ⟨t, nM, nI, tr, hnM, hnI, ct, -, -⟩ := TypedWindDownLosingLeg.syncLegMargins_act_exists pf hi
+  obtain ⟨t, nM, nI, tr, hnM, hnI, ct, -, -⟩ := AbstractWindDownLosingLeg.syncLegMargins_act_exists pf hi
     curSlot cu ((step.room_after roomA).of_sp_eq usp)
     (hMS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.symm ▸ hSide)
     (hMS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.symm ▸ hRawPos) hSyncF

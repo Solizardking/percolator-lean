@@ -9,8 +9,8 @@ exit games (Issue #193).
 namespace Percolator.Verify.AbstractResolvedExitGameBase
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedOutageExit
-open TypedWindDownComplete TypedWindDownPlan TypedWindDownReachableAux
+open TypedChainComposition TypedChainSums AbstractWindDownAndLiveness TypedOutageExit
+open AbstractWindDownComplete AbstractWindDownPlan AbstractWindDownReachableAux
 open AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownClaimInv
 open AbstractExitGame AbstractResolvedExitStep
 

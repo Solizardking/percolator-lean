@@ -1,8 +1,8 @@
 import Percolator.Verify.AbstractLiqMultiExistsB
 namespace Percolator.Verify.AbstractLiqMultiExistsC
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  TypedWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA AbstractLiqMode1ExistsB
-  LeanSVM.Verify.HandlerAuto AbstractLiqMultiExistsA AbstractLiqMultiExistsB
+  AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1ExistsA
+  AbstractLiqMode1ExistsB LeanSVM.Verify.HandlerAuto AbstractLiqMultiExistsA AbstractLiqMultiExistsB
 /-- Any `SiblingMarketAt` from entry `sIn` stays valid and yields a `SuppliedLiveLeg` at `u` whenever `u` differs from
 `sIn` by an `Op17Wall` mutation on `(d, m, p, leg_i)` followed by `freshSetup` and pure-stack checks. -/
 theorem sibling_supplied_at {d m p : Ptr} (pf : PFrame d m p) {mkt : AccountView}

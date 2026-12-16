@@ -15,7 +15,7 @@ open Percolator.Verify.AbstractReduceOnlyCoreHelpers
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedAdlReduceMath
-open Percolator.Verify.TypedWindDownLosingLeg Percolator.Verify.AbstractLiqMode1HelpersA
+open Percolator.Verify.AbstractWindDownLosingLeg Percolator.Verify.AbstractLiqMode1HelpersA
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState
 open Percolator.Verify.AbstractExactCoreSpecTradeModel
 

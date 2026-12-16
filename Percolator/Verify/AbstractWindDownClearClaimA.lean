@@ -1,75 +1,14 @@
 /- Wind-down drain with slot readback and post-drain claimant accounts. -/
-import Percolator.Verify.TypedWindDownLosingComplete
+import Percolator.Verify.AbstractWindDownLosingComplete
 import LeanSVM.Verify.Hygiene
 
-namespace Percolator.Verify.TypedWindDownClearClaim
-
+namespace Percolator.Verify.AbstractWindDownClearClaim
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto.CpiBufAuto ChainLiveness
-open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts
-open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
-open TypedGeneralLiveness TypedMultiMarketOutageExit TypedLiqForwardHelpers Percolator.Core.Kernels.Specs
-open TypedWindDownLosingLeg
-
-open TypedWindDownLosingComplete
-
-/-- Post-state of one solvent `ClearDeadLeg`. -/
-def NPost (E : Pr) (dexKey mktKey : Pubkey) (c : Chain) (d m : ChainAcct) (j : Jb) (c₂ : Chain)
-    (d₂ m₂ : ChainAcct) : Prop :=
-  WdEnv E.pid dexKey mktKey c₂ d₂ m₂ ∧ Dex.readBytes d₂.data = Dex.readBytes d.data ∧
-  Market.readBytes m₂.data = solventM (Market.readBytes m.data) j.leg ∧
-  (∃ f', c₂.accts j.key = some f' ∧ f'.owner = E.pid ∧ f'.data.size = j.acct.data.size ∧
-    PortfolioHeader.readBytes f'.data = solventH j.hdr j.leg ∧
-    (j.leg.posPnl + winGain j.leg (Market.readBytes m.data) = 0 →
-      portfolioLayout.readSlotBytes f'.data j.idx.toNat = Core.Kernels.Specs.zeroLeg) ∧
-    (j.leg.posPnl + winGain j.leg (Market.readBytes m.data) ≠ 0 →
-      portfolioLayout.readSlotBytes f'.data j.idx.toNat =
-        flatLeg { { j.leg with entryK := kSideOf j.leg (Market.readBytes m.data) } with
-          posPnl := j.leg.posPnl + winGain j.leg (Market.readBytes m.data) } c.slot
-          (Market.readBytes m.data) 0) ∧
-    ∀ i, i < 8 → i ≠ j.idx.toNat →
-      portfolioLayout.readSlotBytes f'.data i = portfolioLayout.readSlotBytes j.acct.data i) ∧ c₂.slot = c.slot ∧
-  ∀ k, k ≠ dexKey → k ≠ mktKey → k ≠ j.key → c₂.accts k = c.accts k
-
-theorem solventM_fields (M : Market) (L : Leg) :
-    (solventM M L).magic = M.magic ∧ (solventM M L).status = M.status ∧ (solventM M L).dex = M.dex := by
-  have cw := closeWdM_unchanged_fields (solventPre M L) L.side L.rawBasis
-  exact ⟨cw.1, cw.2.1, cw.2.2.2.1⟩
-
-/-- Chain step for `ClearDeadLeg` on one solvent / winning leg with nonzero side OI. -/
-theorem solvent_step (E : Pr) {dexKey mktKey : Pubkey} {c : Chain} {d m : ChainAcct} (j : Jb)
-    (pre : NPre E dexKey mktKey c d m j) :
-    ∃ c₂ d₂ m₂, (StpOp E IxOp.clearDeadLeg c c₂ ∧
-      ExactTx E (op17Metas dexKey mktKey j.key) clearDeadIx c c₂) ∧ NPost E dexKey mktKey c d m j c₂ d₂ m₂ := by
-  have en := pre.en
-  have bd : AgaveTxBounds c (op17Metas dexKey mktKey j.key) [] clearDeadIx :=
-    bounds_of_cdb _ _ _ en.cdb (by simp [op17Metas]) (by decide)
-  obtain ⟨t, ok, okd, ⟨d', m', f', hd', hm', hf', od', om', of', sd', sm', sf', rd', rm', rh', rz, rf, sib⟩, fr⟩ :=
-    op13_clearDeadLeg_winddown_nonzero_oi c E.pid dexKey mktKey j.key d m j.acct bd pre.distinct en.hd en.hm
-      pre.hj ⟨en.od, en.om, pre.own⟩ ⟨en.sd, en.sm, pre.size⟩ ⟨en.dmagic, en.mmagic, pre.magic⟩
-      ⟨en.mdex, pre.linked⟩ en.winddown pre.stale j.idx pre.idxLt pre.first pre.target pre.liveOi
-      pre.notLosing pre.rawFits pre.legsLeft pre.marginFits pre.lockFits pre.capFits
-  have cw := solventM_fields (Market.readBytes m.data) j.leg
-  have rm2 : Market.readBytes m'.data = solventM (Market.readBytes m.data) j.leg := rm'
-  have e1 : (Market.readBytes m'.data).magic = (Market.readBytes m.data).magic := by
-    rw [rm2]
-    exact cw.1
-  have e2 : (Market.readBytes m'.data).dex = (Market.readBytes m.data).dex := by
-    rw [rm2]
-    exact cw.2.2
-  have e3 : (Market.readBytes m'.data).status = (Market.readBytes m.data).status := by
-    rw [rm2]
-    exact cw.2.1
-  have hcdb' : ChainDataBounded (commitTx c (op17Metas dexKey mktKey j.key) [] t) :=
-    cdb_update3 en.cdb en.hd en.hm pre.hj hd' hm' hf' sd' sm' sf' fr
-  refine ⟨commitTx c (op17Metas dexKey mktKey j.key) [] t, d', m',
-    ⟨⟨agaveStep_of_dispatch_ok bd okd (by simp), op17Metas dexKey mktKey j.key, clearDeadIx, t, bd,
-      by decide, by decide, okd, rfl⟩, ⟨t, bd, okd, rfl⟩⟩,
-    ⟨hcdb', hd', hm', od', om', sd'.trans en.sd, sm'.trans en.sm, rd' ▸ en.dmagic, e1.trans en.mmagic,
-      e2.trans en.mdex, e3.trans en.winddown⟩, rd', rm2, ⟨f', hf', of', sf', rh', rz, rf, sib⟩, rfl, fr⟩
-
-
+open TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts LeanSVM.Verify.DoStep
+open LeanSVM.Verify.MathSpecs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
+open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness TypedMultiMarketOutageExit
+open TypedLiqForwardHelpers Percolator.Core.Kernels.Specs AbstractWindDownLosingLeg AbstractWindDownLosingComplete
 /-- Pure flat-slot readback after a positive-PnL clear. -/
 theorem flat_claim_target (L : Leg) (M : Market) (mk : Pubkey) (slot : UInt64)
     (active : L.active ≠ 0) (mid : L.marketId = M.marketId) (key : L.market = mk)
@@ -79,45 +18,6 @@ theorem flat_claim_target (L : Leg) (M : Market) (mk : Pubkey) (slot : UInt64)
       F.rawBasis = 0 ∧ 0 < F.posPnl.toNat := ⟨active, mid, key, rfl, rfl, positive⟩
 
 theorem resolvedM_marketId (M : Market) : (resolvedM M).marketId = M.marketId := rfl
-
-/-- Positive-PnL clear readback supplies a claimant on the very same portfolio key.
-The zero-PnL branch in `NPost` instead frees the slot and requires no claim. -/
-theorem cleared_claimant {E : Pr} {dk mk : Pubkey} {c c₂ : Chain} {d m d₂ m₂ : ChainAcct}
-    {j : Jb} (pre : NPre E dk mk c d m j) (post : NPost E dk mk c d m j c₂ d₂ m₂)
-    (positive : 0 < (j.leg.posPnl + winGain j.leg (Market.readBytes m.data)).toNat)
-    (cap : (solventH j.hdr j.leg).capital.toNat + (Market.readBytes m₂.data).realizedPool.toNat < 2 ^ 64) :
-    ∃ f, c₂.accts j.key = some f ∧ COk E.pid dk mk (resolvedM (Market.readBytes m₂.data))
-      { j with acct := f } := by
-  obtain ⟨f, hf, own, size, hdr, -, flat, siblings⟩ := post.2.2.2.1
-  have nz : j.leg.posPnl + winGain j.leg (Market.readBytes m.data) ≠ 0 := by
-    intro h
-    rw [h] at positive
-    contradiction
-  have slot := flat nz
-  have mid : (Market.readBytes m₂.data).marketId = (Market.readBytes m.data).marketId := by
-    rw [post.2.2.1]
-    unfold solventM closeWdM
-    split
-    · rfl
-    · rfl
-  refine ⟨f, hf, own, size.trans pre.size, ?_, ?_, pre.idxLt, ?_, ?_, ?_⟩
-  · exact (congrArg PortfolioHeader.magic hdr).trans pre.magic
-  · exact (congrArg PortfolioHeader.dex hdr).trans pre.linked
-  · intro i hi
-    change (portfolioLayout.readSlotBytes f.data i).active = 0 ∨
-      (portfolioLayout.readSlotBytes f.data i).marketId ≠ (Market.readBytes m₂.data).marketId
-    rw [siblings i (Nat.lt_trans hi pre.idxLt) (Nat.ne_of_lt hi), mid]
-    exact pre.first i hi
-  · change let l := portfolioLayout.readSlotBytes f.data j.idx.toNat
-           l.active ≠ 0 ∧ l.marketId = (resolvedM (Market.readBytes m₂.data)).marketId ∧ l.market = mk ∧
-             l.side = SIDE_FLAT ∧ l.rawBasis = 0 ∧ 0 < l.posPnl.toNat
-    dsimp only
-    rw [slot, resolvedM_marketId, mid]
-    exact flat_claim_target j.leg (Market.readBytes m.data) mk c.slot
-      pre.target.1 pre.target.2.1 pre.target.2.2.1 positive
-  · change (PortfolioHeader.readBytes f.data).capital.toNat + _ < _
-    rw [hdr]
-    exact cap
 
 /-- Raw basis strictly decreases. Rounded OI never increases, including sub-atom reductions. -/
 def Progress (M M' : Market) : Prop :=
@@ -336,103 +236,7 @@ theorem step_invariant {E : Pr} {dk mk : Pubkey} {c c₂ : Chain} {d m d₂ m₂
     refine ⟨post.1, ?_⟩
     rw [post.2.2.1]
     exact rawOi_solventM pre.target.2.2.2.2 pre.rawFits hr
-
-/-- All three classes drain to zero OI, with slot readbacks retained in the trace and terminal assertion. -/
-theorem drain_with_slot_readback (E : Pr) {dk mk : Pubkey} {Q : Chain → ChainAcct → ChainAcct → Prop}
-    (ds : List DrainStep) {c : Chain} {d m : ChainAcct} (en : WdEnv E.pid dk mk c d m)
-    (hr : RawOi (Market.readBytes m.data)) (plan : Plan E dk mk Q ds c d m) :
-    ∃ c₁ d₁ m₁, DrainTrace E dk mk ds c d m c₁ d₁ m₁ ∧ WdEnv E.pid dk mk c₁ d₁ m₁ ∧
-      (Market.readBytes m₁.data).oiLong = 0 ∧ (Market.readBytes m₁.data).oiShort = 0 ∧
-      (Market.readBytes m₁.data).rawBasisLong = 0 ∧ (Market.readBytes m₁.data).rawBasisShort = 0 ∧
-      (Market.readBytes m₁.data).activeLegs = 0 ∧ Q c₁ d₁ m₁ := by
-  induction ds generalizing c d m with
-  | nil => exact ⟨c, d, m, .nil c d m, en, hr.1 plan.1, hr.2 plan.2.1, plan⟩
-  | cons s ss ih =>
-    obtain ⟨c₁, d₁, m₁, step⟩ := step_run E s plan.1
-    have inv := step_invariant plan.1 step hr
-    obtain ⟨c₂, d₂, m₂, tr, en₂, rest⟩ := ih inv.1 inv.2 (plan.2 c₁ d₁ m₁ step)
-    exact ⟨c₂, d₂, m₂, .cons step tr, en₂, rest⟩
-
-/-- Claimants are reconstructed from the final drain accounts. Zero-PnL freed slots are omitted
-from `templates`, since they need no claim. No disjointness from drain keys is required. -/
-structure ClaimReady (E : Pr) (dk mk : Pubkey) (templates : List Jb)
-    (c : Chain) (d m : ChainAcct) : Prop where
-  accounts : ∀ j ∈ templates, ∃ f, c.accts j.key = some f
-  distinct : (dk :: mk :: (templates.map (rebuild c)).map Jb.key).Nodup
-  claims : ∀ j ∈ templates.map (rebuild c), COk E.pid dk mk (resolvedM (Market.readBytes m.data)) j
-  pnl : (Market.readBytes m.data).totalPosPnl ≠ 0
-  pool : (Market.readBytes m.data).realizedPool.toNat ≤ (Dex.readBytes d.data).totalResidual.toNat
-  cap : (Dex.readBytes d.data).totalCapital.toNat + (Market.readBytes m.data).realizedPool.toNat < 2 ^ 64
-  full : ((templates.map (rebuild c)).map (·.leg.posPnl.toNat)).sum =
-    (Market.readBytes m.data).totalPosPnl.toNat
-  insuranceAuth : (Market.readBytes m.data).insuranceAuth ≠ Pubkey.zero
-  bufferAuth : (Market.readBytes m.data).bufferAuth ≠ Pubkey.zero
-  insurance : (Market.readBytes m.data).insurance.toNat + (Market.readBytes m.data).realizedPool.toNat < 2 ^ 64
-  totalInsurance : (Dex.readBytes d.data).totalInsurance.toNat +
-    (Market.readBytes m.data).realizedPool.toNat < 2 ^ 64
-
-/-- Complete same-portfolio composition. The claimant list uses post-drain headers and legs,
-including portfolios just cleared by op 13. Equality invokes the final all-claimants dust sweep. -/
-theorem winddown_drain_resolve_same_claimants (E : Pr) {dk mk : Pubkey} (ds : List DrainStep)
-    (templates : List Jb) {c : Chain} {d m : ChainAcct} (en : WdEnv E.pid dk mk c d m)
-    (hr : RawOi (Market.readBytes m.data))
-    (plan : Plan E dk mk (ClaimReady E dk mk templates) ds c d m) :
-    ∃ c₁ d₁ m₁ c₂ c₃ d₃ m₃,
-      DrainTrace E dk mk ds c d m c₁ d₁ m₁ ∧
-      (Market.readBytes m₁.data).oiLong = 0 ∧ (Market.readBytes m₁.data).oiShort = 0 ∧
-      StpOp E IxOp.resolveMarket c₁ c₂ ∧
-      StepsNOp E IxOp.claimResolved (templates.map (rebuild c₁)).length c₂ c₃ ∧
-      (∀ j ∈ templates.map (rebuild c₁), ∃ f, c₃.accts j.key = some f ∧
-        PortfolioHeader.readBytes f.data =
-          { j.hdr with capital := j.hdr.capital + UInt64.ofNat (j.pay (resolvedM (Market.readBytes m₁.data))) }) ∧
-      Env E.pid dk mk (Market.readBytes m₃.data) c₃ d₃ m₃ ∧
-      Done (resolvedM (Market.readBytes m₁.data)) (Dex.readBytes d₁.data)
-        ((templates.map (rebuild c₁)).map (Jb.pay (resolvedM (Market.readBytes m₁.data)))).sum
-        (Market.readBytes m₃.data) (Dex.readBytes d₃.data) := by
-  obtain ⟨c₁, d₁, m₁, tr, en₁, ol, os, rl, rs, al, ready⟩ :=
-    drain_with_slot_readback E ds en hr plan
-  let cs := templates.map (rebuild c₁)
-  let R := resolvedM (Market.readBytes m₁.data)
-  have nd := ready.distinct
-  have ne : dk ≠ mk := fun h => (List.nodup_cons.mp nd).1 (h ▸ List.mem_cons_self ..)
-  have hk : ∀ j ∈ cs, j.key ≠ dk ∧ j.key ≠ mk := by
-    intro j hj
-    have mem := List.mem_map_of_mem (f := Jb.key) hj
-    exact ⟨fun h => (List.nodup_cons.mp nd).1 (List.mem_cons_of_mem _ (h ▸ mem)),
-      fun h => (List.nodup_cons.mp (List.nodup_cons.mp nd).2).1 (h ▸ mem)⟩
-  have hj : ∀ j ∈ cs, c₁.accts j.key = some j.acct := by
-    intro j hj
-    obtain ⟨j₀, hj₀, rfl⟩ := List.mem_map.mp hj
-    obtain ⟨f, hf⟩ := ready.accounts j₀ hj₀
-    simp [rebuild, hf]
-  obtain ⟨c₂, d₂, m₂, resolve, en₂, rd, rm, fr⟩ :=
-    resolve_step E en₁.toEnv ne en₁.winddown en₁.mdex ol os rl rs al ready.pnl
-  have den : R.resolvedDen ≠ 0 := ready.pnl
-  have denPos : 0 < R.resolvedDen.toNat :=
-    Nat.pos_of_ne_zero fun h => den (UInt64.toNat_inj.mp (h.trans UInt64.toNat_zero.symm))
-  have payBound : (cs.map (Jb.pay R)).sum ≤ R.resolvedNum.toNat := by
-    have h := TypedSequentialShortfall.map_div_sum_le (cs.map (·.leg.posPnl.toNat)) R.resolvedNum.toNat _ denPos
-    rw [List.map_map] at h
-    have full : (cs.map (·.leg.posPnl.toNat)).sum = R.resolvedDen.toNat := ready.full
-    rw [full, Nat.mul_div_cancel_left _ denPos] at h
-    exact h
-  obtain ⟨c₃, d₃, m₃, claims, en₃, paid, -, -, done⟩ :=
-    TypedWindDownMulti.claims_all E (M1 := R) (D1 := Dex.readBytes d₂.data) rfl en₁.mdex den rfl
-      (UInt64.le_iff_toNat_le.mp (Std.min_le_left ..)) (rd ▸ ready.pool) (rd ▸ ready.cap) cs
-      (env_self en₂) nd
-      (fun j hj' => ⟨(fr _ (hk j hj').1 (hk j hj').2).trans (hj j hj'), ready.claims j hj'⟩)
-      (cur_init rm rfl) payBound (Nat.le_of_eq ready.full)
-      (fun _ => ⟨ready.insuranceAuth, ready.bufferAuth, ready.insurance, rd ▸ ready.totalInsurance⟩)
-  refine ⟨c₁, d₁, m₁, c₂, c₃, d₃, m₃, tr, ol, os, resolve, claims, paid, en₃, ?_⟩
-  have final := done ready.full
-  rwa [rd] at final
-
-#print axioms solvent_loss_clear_step
-#print axioms drain_with_slot_readback
-#print axioms winddown_drain_resolve_same_claimants
-
-end Percolator.Verify.TypedWindDownClearClaim
-
+end Percolator.Verify.AbstractWindDownClearClaim
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownClearClaim."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownClearClaim."

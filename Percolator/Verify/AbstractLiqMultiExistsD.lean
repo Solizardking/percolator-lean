@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractLiqMultiExistsC
 namespace Percolator.Verify.AbstractLiqMultiExistsD
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedWindDownTrace TypedWindDownAndLiveness TypedGeneralLiveness
+  Percolator.Core.Kernels.Specs AbstractWindDownTrace AbstractWindDownAndLiveness TypedGeneralLiveness
   AbstractLiqMode1HelpersA AbstractLiqMode1HelpersB AbstractLiqMultiExistsC
 theorem creditDex_zero (D : Dex) (M : Market) : creditDex D M 0 = D := by
   simp [creditDex, AbstractLiqMultiExistsC.minU_zero_left]

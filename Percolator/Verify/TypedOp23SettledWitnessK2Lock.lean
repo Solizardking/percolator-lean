@@ -15,7 +15,7 @@ open LeanSVM.Verify.HandlerAuto
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractReduceOnlyMultiFresh
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedOp23BatchTypes
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedOp23BatchTypes
 open Percolator.Verify.TypedLiqForwardHelpers (SuppliedLiveLeg)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledBatchModel
 open Percolator.Verify.TypedOp23SettledBatchHyps Percolator.Verify.TypedOp23SettledWitnessOffer

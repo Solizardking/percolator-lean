@@ -24,7 +24,7 @@ open Percolator.Verify.TypedResolveFrontedDebt Percolator.Verify.AbstractResolve
 open Percolator.Verify.AbstractResolveDebtSteps Percolator.Verify.AbstractResolveDebtTrace
 open Percolator.Verify.AbstractResolveDebtTraceNoSat
 open Percolator.Verify.TypedResolveWinnerHaircut Percolator.Verify.TypedResolveWinnerClaim
-open Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractResolveDebtWitFix Percolator.Verify.AbstractResolveDebtWitKit
 open Percolator.Verify.AbstractResolveDebtWitSetup Percolator.Verify.AbstractResolveDebtWitnessEndC
 

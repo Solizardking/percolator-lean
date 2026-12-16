@@ -14,7 +14,7 @@ open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAut
 open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ConstructiveAuto
 open LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedOutageExit
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedDepositByteFrame
 
 def depInsIxOf (amount : UInt64) : ByteArray :=
@@ -278,10 +278,10 @@ theorem depIns_transfer_inputs {c : Chain}
   · intro a ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl | rfl | rfl
-    · exact Percolator.Verify.TypedWindDownTrace.op7_callerAccount b (i := 3) (nd 3)
-    · exact Percolator.Verify.TypedWindDownTrace.op7_callerAccount b (i := 4) (nd 4)
-    · exact Percolator.Verify.TypedWindDownTrace.op7_callerAccount b (i := 5) (nd 5)
-    · exact Percolator.Verify.TypedWindDownTrace.op7_callerAccount b (i := 2) (nd 2)
+    · exact Percolator.Verify.AbstractWindDownTrace.op7_callerAccount b (i := 3) (nd 3)
+    · exact Percolator.Verify.AbstractWindDownTrace.op7_callerAccount b (i := 4) (nd 4)
+    · exact Percolator.Verify.AbstractWindDownTrace.op7_callerAccount b (i := 5) (nd 5)
+    · exact Percolator.Verify.AbstractWindDownTrace.op7_callerAccount b (i := 2) (nd 2)
 
 #print axioms depIns_cpi_and_post
 

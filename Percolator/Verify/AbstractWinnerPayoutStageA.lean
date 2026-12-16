@@ -16,7 +16,7 @@ open Percolator.Verify.TypedDepositStep Percolator.Verify.TypedDepositChain
 open Percolator.Verify.TypedOracleChain Percolator.Verify.TypedTradeChainHelpers
 open Percolator.Verify.TypedTradeOpenCore Percolator.Verify.TypedTradeOpenChain
 open Percolator.Verify.TypedTradeCloseStep Percolator.Verify.TypedTradeCloseChain
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedGeneralLiveness
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.TypedWinnerPayoutSetup Percolator.Verify.TypedWinnerPayoutBytes
 open Percolator.Verify.TypedExactTrace Percolator.Verify.AbstractWinnerPayoutData
 

@@ -1,4 +1,5 @@
-import Percolator.Verify.TypedWindDownZeroOiMath
+import Percolator.Verify.AbstractWindDownZeroOiMath
+import LeanSVM.Verify.Hygiene
 
 /-!
 # Zero-OI Dead Post-ADL Wind-Down Drain (Issue #135 Part 2)
@@ -14,16 +15,14 @@ Removes the artificial `stale` / `liveOi` restrictions on wind-down `ClearDeadLe
   `op10_refreshLeg_winddown_zero_shortfall_constructive` and then drain via `deadPostAdl_step`.
 -/
 
-namespace Percolator.Verify.TypedWindDownZeroOiDrain
-
+namespace Percolator.Verify.AbstractWindDownZeroOiDrain
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify ChainLiveness TxBuilderAuto TxForward WireAuto TxCommitFrame FrameAuto
-open Percolator.Core.Kernels.Specs
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
-open TypedGeneralLiveness TypedMultiMarketOutageExit TypedWindDownLosingLeg
-open TypedWindDownLosingComplete TypedWindDownClearClaim AbstractOiLeRawBase TypedWindDownZeroOiMath
-
+open Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
+open AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness TypedMultiMarketOutageExit
+open AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim AbstractOiLeRawBase
+open AbstractWindDownZeroOiMath
 /-- Non-losing wind-down `ClearDeadLeg` preconditions with NO `stale` and NO `liveOi` requirement. -/
 structure NPreAny (E : Pr) (dexKey mktKey : Pubkey) (c : Chain) (d m : ChainAcct) (j : Jb) : Prop where
   en : WdEnv E.pid dexKey mktKey c d m
@@ -105,7 +104,7 @@ theorem nonLosing_anyOi_step (E : Pr) {dexKey mktKey : Pubkey} {c : Chain} {d m 
     (pre : NPreAny E dexKey mktKey c d m j) :
     ∃ c₂ d₂ m₂, (StpOp E IxOp.clearDeadLeg c c₂ ∧
       ExactTx E (op17Metas dexKey mktKey j.key) clearDeadIx c c₂) ∧
-      TypedWindDownClearClaim.NPost E dexKey mktKey c d m j c₂ d₂ m₂ ∧
+      AbstractWindDownClearClaim.NPost E dexKey mktKey c d m j c₂ d₂ m₂ ∧
       Progress (Market.readBytes m.data) (Market.readBytes m₂.data) := by
   have en := pre.en
   have bd : AgaveTxBounds c (op17Metas dexKey mktKey j.key) [] clearDeadIx :=
@@ -115,7 +114,7 @@ theorem nonLosing_anyOi_step (E : Pr) {dexKey mktKey : Pubkey} {c : Chain} {d m 
       pre.hj ⟨en.od, en.om, pre.own⟩ ⟨en.sd, en.sm, pre.size⟩ ⟨en.dmagic, en.mmagic, pre.magic⟩
       ⟨en.mdex, pre.linked⟩ en.winddown j.idx pre.idxLt pre.first pre.target pre.notLosing
       pre.rawFits pre.legsLeft pre.marginFits pre.lockFits pre.capFits
-  have cw := TypedWindDownClearClaim.solventM_fields (Market.readBytes m.data) j.leg
+  have cw := solventM_fields (Market.readBytes m.data) j.leg
   have rm2 : Market.readBytes m'.data = solventM (Market.readBytes m.data) j.leg := rm'
   have hcdb' : ChainDataBounded (commitTx c (op17Metas dexKey mktKey j.key) [] t) :=
     cdb_update3 en.cdb en.hd en.hm pre.hj hd' hm' hf' sd' sm' sf' fr
@@ -144,7 +143,7 @@ theorem deadPostAdl_step (E : Pr) {dexKey mktKey : Pubkey} {c : Chain} {d m : Ch
     (pre : ZPre E dexKey mktKey c d m j) :
     ∃ c₂ d₂ m₂, (StpOp E IxOp.clearDeadLeg c c₂ ∧
       ExactTx E (op17Metas dexKey mktKey j.key) clearDeadIx c c₂) ∧
-      TypedWindDownClearClaim.NPost E dexKey mktKey c d m j c₂ d₂ m₂ ∧
+      AbstractWindDownClearClaim.NPost E dexKey mktKey c d m j c₂ d₂ m₂ ∧
       Progress (Market.readBytes m.data) (Market.readBytes m₂.data) ∧
       (if j.leg.side = SIDE_LONG then (Market.readBytes m₂.data).oiLong
         else (Market.readBytes m₂.data).oiShort) = 0 := by
@@ -164,7 +163,7 @@ theorem deadPostAdl_step (E : Pr) {dexKey mktKey : Pubkey} {c : Chain} {d m : Ch
 /-- Any drained non-losing (including zero-OI dead post-ADL) leg with `posPnl + winGain > 0`
     produces a valid `COk` claimant on the same portfolio key for `ClaimResolved`. -/
 theorem nonLosing_anyOi_claimant {E : Pr} {dk mk : Pubkey} {c c₂ : Chain} {d m d₂ m₂ : ChainAcct}
-    {j : Jb} (pre : NPreAny E dk mk c d m j) (post : TypedWindDownClearClaim.NPost E dk mk c d m j c₂ d₂ m₂)
+    {j : Jb} (pre : NPreAny E dk mk c d m j) (post : AbstractWindDownClearClaim.NPost E dk mk c d m j c₂ d₂ m₂)
     (positive : 0 < (j.leg.posPnl + winGain j.leg (Market.readBytes m.data)).toNat)
     (cap : (solventH j.hdr j.leg).capital.toNat + (Market.readBytes m₂.data).realizedPool.toNat < 2 ^ 64) :
     ∃ f, c₂.accts j.key = some f ∧ COk E.pid dk mk (resolvedM (Market.readBytes m₂.data))
@@ -191,7 +190,6 @@ theorem nonLosing_anyOi_claimant {E : Pr} {dk mk : Pubkey} {c c₂ : Chain} {d m
   · change let l := portfolioLayout.readSlotBytes f.data j.idx.toNat
            l.active ≠ 0 ∧ l.marketId = (resolvedM (Market.readBytes m₂.data)).marketId ∧ l.market = mk ∧
              l.side = SIDE_FLAT ∧ l.rawBasis = 0 ∧ 0 < l.posPnl.toNat
-    dsimp only
     rw [slot, resolvedM_marketId, mid]
     exact flat_claim_target j.leg (Market.readBytes m.data) mk c.slot
       pre.target.1 pre.target.2.1 pre.target.2.2.1 positive
@@ -199,8 +197,19 @@ theorem nonLosing_anyOi_claimant {E : Pr} {dk mk : Pubkey} {c c₂ : Chain} {d m
     rw [hdr]
     exact cap
 
+/-- Positive-PnL clear readback supplies a claimant on the very same portfolio key.
+The zero-PnL branch in `NPost` instead frees the slot and requires no claim. -/
+theorem _root_.Percolator.Verify.AbstractWindDownClearClaim.cleared_claimant {E : Pr} {dk mk : Pubkey}
+    {c c₂ : Chain} {d m d₂ m₂ : ChainAcct}
+    {j : Jb} (pre : NPre E dk mk c d m j) (post : AbstractWindDownClearClaim.NPost E dk mk c d m j c₂ d₂ m₂)
+    (positive : 0 < (j.leg.posPnl + winGain j.leg (Market.readBytes m.data)).toNat)
+    (cap : (solventH j.hdr j.leg).capital.toNat + (Market.readBytes m₂.data).realizedPool.toNat < 2 ^ 64) :
+    ∃ f, c₂.accts j.key = some f ∧ COk E.pid dk mk (resolvedM (Market.readBytes m₂.data))
+      { j with acct := f } :=
+  nonLosing_anyOi_claimant (NPre.toNPreAny pre) post positive cap
+
 theorem deadPostAdl_claimant {E : Pr} {dk mk : Pubkey} {c c₂ : Chain} {d m d₂ m₂ : ChainAcct}
-    {j : Jb} (pre : ZPre E dk mk c d m j) (post : TypedWindDownClearClaim.NPost E dk mk c d m j c₂ d₂ m₂)
+    {j : Jb} (pre : ZPre E dk mk c d m j) (post : AbstractWindDownClearClaim.NPost E dk mk c d m j c₂ d₂ m₂)
     (positive : 0 < (j.leg.posPnl + winGain j.leg (Market.readBytes m.data)).toNat)
     (cap : (solventH j.hdr j.leg).capital.toNat + (Market.readBytes m₂.data).realizedPool.toNat < 2 ^ 64) :
     ∃ f, c₂.accts j.key = some f ∧ COk E.pid dk mk (resolvedM (Market.readBytes m₂.data))
@@ -224,7 +233,7 @@ theorem solvent_loss_anyOi_step (E : Pr) {dexKey mktKey : Pubkey} {c : Chain} {d
       c₁.accts j.key = some f₁ ∧ SRead c d m j nM nI d₁ m₁ f₁ ∧
       NPreAny E dexKey mktKey c₁ d₁ m₁ { j with acct := f₁ } ∧
       (StpOp E IxOp.clearDeadLeg c₁ c₂ ∧ ExactTx E (op17Metas dexKey mktKey j.key) clearDeadIx c₁ c₂) ∧
-      TypedWindDownClearClaim.NPost E dexKey mktKey c₁ d₁ m₁ { j with acct := f₁ } c₂ d₂ m₂ ∧
+      AbstractWindDownClearClaim.NPost E dexKey mktKey c₁ d₁ m₁ { j with acct := f₁ } c₂ d₂ m₂ ∧
       Progress (Market.readBytes m.data) (Market.readBytes m₂.data) := by
   have en := pre.en
   have bd : AgaveTxBounds c (op17Metas dexKey mktKey j.key) [] refreshSolIx :=
@@ -251,14 +260,7 @@ theorem solvent_loss_anyOi_step (E : Pr) {dexKey mktKey : Pubkey} {c : Chain} {d
   exact ⟨c₁, c₂, d', m', f', d₂, m₂, nM, nI,
     ⟨⟨agaveStep_of_dispatch_ok bd ok (by simp), _, _, t, bd, by decide, by decide, ok, rfl⟩,
       ⟨t, bd, ok, rfl⟩⟩, hf, read, cp, step, post, prog0⟩
-
-#print axioms deadPostAdl_step
-#print axioms deadPostAdl_claimant
-#print axioms nonLosing_anyOi_step
-#print axioms solvent_loss_anyOi_step
-
-end Percolator.Verify.TypedWindDownZeroOiDrain
-
+end Percolator.Verify.AbstractWindDownZeroOiDrain
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownZeroOiDrain."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownZeroOiDrain."

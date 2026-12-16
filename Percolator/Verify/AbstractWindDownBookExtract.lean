@@ -11,7 +11,7 @@ directly from `GenesisBookInv` (via `MarketLegBookInv`), with exact `rawBasisLon
 namespace Percolator.Verify.AbstractWindDownBookExtract
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  TypedWindDownComplete AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownBookExtractAux Classical
+  AbstractWindDownComplete AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownBookExtractAux Classical
 
 /-- Extracts the complete open-leg + flat-claimant book on ANY live market directly from `GenesisBookInv`. -/
 theorem extract_book_of_genesisBookInv {w : TypedWorld} {c : AccountDb} {d m : ChainAcct}

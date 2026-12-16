@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.WitnessAuto Percolator Percolator.Cor
 open Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedResolveFrontedDebt
 open Percolator.Verify.TypedPnlSolvent Percolator.Verify.TypedOutageExit
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.AbstractCpiWitnessKit
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractCpiWitnessKit
 
 local notation "mRd" => Market.readBytes
 local notation "pRd" => PortfolioHeader.readBytes

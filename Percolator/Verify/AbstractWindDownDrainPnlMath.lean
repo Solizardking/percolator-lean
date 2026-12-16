@@ -1,18 +1,17 @@
-import Percolator.Verify.TypedWindDownBookEntry
+import Percolator.Verify.AbstractWindDownOpenBookEntry
+import LeanSVM.Verify.Hygiene
 
 /-! Pure PnL-conservation & pool-headroom lemmas and non-losing / dead-post-ADL claimant wiring (Issue #135). -/
 
-namespace Percolator.Verify.TypedWindDownDrainPnlMath
-
+namespace Percolator.Verify.AbstractWindDownDrainPnlMath
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete TypedWindDownMulti
-open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
-open TypedWindDownReachableAux TypedWindDownBookBase TypedWindDownBookStep TypedWindDownBookEntry
-
+open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
+open AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete AbstractWindDownMulti
+open TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim
+open AbstractOiLeRawBase AbstractWindDownZeroOiMath AbstractWindDownZeroOiDrain AbstractWindDownPlan
+open AbstractWindDownReachableAux AbstractWindDownOpenBookBase AbstractWindDownOpenBookStep
+open AbstractWindDownOpenBookEntry
 /-- Pre-drain resolution headroom sufficient for both `totalPosPnl = 0` dust sweep and
     `0 < totalPosPnl` `ClaimResolved` settlement after draining `es`. -/
 structure ResolveHeadroom (D : Dex) (M : Market) (es : List OpenEntry) : Prop where
@@ -26,8 +25,6 @@ structure ResolveHeadroom (D : Dex) (M : Market) (es : List OpenEntry) : Prop wh
 private theorem satAddGain_no_wrap (g p t : UInt64) :
     t.toNat + (Percolator.Core.Kernels.satAddGain g p t).toNat < 2 ^ 64 ∧
     p.toNat + (Percolator.Core.Kernels.satAddGain g p t).toNat < 2 ^ 64 := by
-  unfold Percolator.Core.Kernels.satAddGain
-  dsimp only
   have hlt := t.toNat_lt
   have hlp := p.toNat_lt
   have hmax : (0xFFFFFFFFFFFFFFFF : UInt64).toNat = 2 ^ 64 - 1 := by decide
@@ -112,7 +109,6 @@ theorem waterfall_pool_cons (D : Dex) (M : Market) (pb buf deb : UInt64)
   have hD1 : D1.totalInsurance = D.totalInsurance ∧ D1.totalResidual = D.totalResidual := ⟨rfl, rfl⟩
   have c1 := credited_pool_cons D1 M1 buf
     (by
-      rw [hM1.2, hD1.2]
       exact hpl)
     (by
       rw [hD1.2]
@@ -125,7 +121,6 @@ theorem waterfall_pool_cons (D : Dex) (M : Market) (pb buf deb : UInt64)
       omega)
   rw [hM1.1, hM1.2, hD1.1] at c1
   have hr1 : (creditedD D1 M1 buf).totalResidual.toNat ≤ D.totalResidual.toNat + buf.toNat := by
-    unfold creditedD
     have hrep := minU_le_left_nat buf M.insFronted
     have htr := u64_sub_toNat hrep
     change (D.totalResidual + (buf - minU buf M.insFronted)).toNat ≤ _
@@ -142,7 +137,6 @@ theorem waterfall_pool_cons (D : Dex) (M : Market) (pb buf deb : UInt64)
       (creditedM (creditedM M1 buf) deb).realizedPool.toNat = _
   refine ⟨c2.1, ?_, by omega, by omega, by omega⟩
   rw [c2.2.2.2.2, c1.2.2.2.2]
-  change (D.totalCapital - deb).toNat ≤ D.totalCapital.toNat
   rw [u64_sub_toNat hdeb]
   omega
 
@@ -176,7 +170,7 @@ private theorem flatLeg_posPnl (L : Leg) (ek pp sl : UInt64) (M : Market) (lm : 
 theorem nonLosing_step_pnl {w : TypedWorld} {mk : Pubkey} {c c₂ : AccountDb} {d m d₂ m₂ : ChainAcct}
     {j : Jb} (e : OpenEntry) (hj : e.j = j)
     (pre : NPreAny (worldPr w) w.dexKey mk c d m j)
-    (post : TypedWindDownClearClaim.NPost (worldPr w) w.dexKey mk c d m j c₂ d₂ m₂)
+    (post : AbstractWindDownClearClaim.NPost (worldPr w) w.dexKey mk c d m j c₂ d₂ m₂)
     (hClaim : 0 < (j.leg.posPnl + winGain j.leg (mktOf m)).toNat →
       ∃ f, c₂.accts j.key = some f ∧ COk w.progId w.dexKey mk (resolvedM (mktOf m₂)) { j with acct := f }) :
     StepPnlClaim w mk c₂ m m₂ e := by
@@ -230,13 +224,7 @@ theorem resolveHeadroom_tail {D D₂ : Dex} {M M₂ : Market} {e : OpenEntry} {e
   have h3 := hr.tinsPool
   exact ⟨hpl, by omega, by omega, by omega, hSt.2.2.2.2.2.2.2.2.2.1.symm ▸ hr.insAuth,
     hSt.2.2.2.2.2.2.2.2.2.2.symm ▸ hr.bufAuth⟩
-
-#print axioms winGain_no_wrap
-#print axioms waterfall_pool_cons
-#print axioms nonLosing_step_pnl
-
-end Percolator.Verify.TypedWindDownDrainPnlMath
-
+end Percolator.Verify.AbstractWindDownDrainPnlMath
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownDrainPnlMath."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownDrainPnlMath."

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWindDownTrace
+import Percolator.Verify.AbstractWindDownTrace
 import LeanSVM.Verify.Hygiene
 /-! # Constructive Op 1 (`CreateMarket` with `maxFrontBps`) (Issue #158) -/
 namespace Percolator.Verify.AbstractResolveDebtWitnessMktPfl
@@ -6,7 +6,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward
 open LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.WireAuto LeanSVM.Verify.TxCommitFrame
 open LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ChainLiveness LeanSVM.Math
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 private theorem mw {mp : Ptr} {s0 s s' : SvmState} {R : Market} {off w : UInt64} (g : Market → Market)
     (I : Market.read s mp = R ∧ MemStackOr s0 s (inSpan mp Market.size)) (hv : SpanValid mp Market.size)
     (fit : off.toNat + w.toNat ≤ Market.size.toNat)

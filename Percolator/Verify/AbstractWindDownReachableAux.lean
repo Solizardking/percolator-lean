@@ -1,25 +1,18 @@
-import Percolator.Verify.TypedWindDownPlan
+import Percolator.Verify.AbstractWindDownPlan
 import Percolator.Verify.TypedPortfolioSumsTrace
 import Percolator.Verify.TypedPoolBucketTrace
+import LeanSVM.Verify.Hygiene
 
 /-! Genesis-derived preconditions and `ClearFitsAny` for wind-down plan synthesis (Issue #135). -/
 
-namespace Percolator.Verify.TypedWindDownReachableAux
-
+namespace Percolator.Verify.AbstractWindDownReachableAux
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums TypedGenesisNonFlatBacking TypedPoolBucketBase
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete
-open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
-
-private theorem minU_le_right_nat (a b : UInt64) : (minU a b).toNat ≤ b.toNat := by
-  unfold minU
-  split
-  · exact Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp ‹_›)
-  · exact Nat.le_refl _
-
+open LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator Percolator.Core.Kernels.Specs TypedChainComposition
+open TypedChainSums TypedGenesisNonFlatBacking TypedPoolBucketBase AbstractWindDownAndLiveness AbstractWindDownTrace
+open TypedOutageExit AbstractWindDownComplete TypedGeneralLiveness AbstractWindDownLosingLeg
+open AbstractWindDownLosingComplete AbstractWindDownClearClaim AbstractOiLeRawBase AbstractWindDownZeroOiMath
+open AbstractWindDownZeroOiDrain AbstractWindDownPlan
 /-- Genesis-derived invariant package preserved at every state of a `VaultScopedTrace`. -/
 structure GenesisInv (w : TypedWorld) (c : AccountDb) : Prop where
   inv : w.Inv c
@@ -56,7 +49,6 @@ private theorem mem_le_sum {a : Nat} {xs : List Nat} (h : a ∈ xs) : a ≤ xs.s
   induction xs with
   | nil => cases h
   | cons x xs ih =>
-    simp only [List.sum_cons]
     rcases List.mem_cons.mp h with rfl | h'
     · exact Nat.le_add_right ..
     · exact Nat.le_trans (ih h') (Nat.le_add_left ..)
@@ -65,7 +57,6 @@ theorem lockFits_of_genesisInv {w : TypedWorld} {c : AccountDb} {pk : Pubkey} {p
     (hact : (legOf p idx).active ≠ 0) : (legOf p idx).lockedMm.toNat ≤ (pflOf p).totalLockedMm.toNat := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hpfl⟩ := gi.inv
   have hex := hpfl.2 pk p hp.1 hp.2.1 hp.2.2
-  rw [PflMmExact] at hex
   rw [hex]
   unfold TypedChainComposition.legSum
   have hmem : (if (legOf p idx).active = 0 then 0 else (legOf p idx).lockedMm.toNat) ∈
@@ -91,9 +82,9 @@ theorem capDeb_le_totalCapital_of_genesisInv {w : TypedWorld} {c : AccountDb} {d
   have hlock := lockFits_of_genesisInv gi hp hi hact
   have hcred := credit_le_totalCapital_of_genesisInv gi hd hp
   unfold capDebOf
-  have hfd := minU_le_right_nat
+  have hfd := ld_le
     (lossOf (legOf p idx) M - minU (lossOf (legOf p idx) M) (legOf p idx).posPnl) (pflOf p).capital
-  have hld := minU_le_right_nat
+  have hld := ld_le
     ((lossOf (legOf p idx) M - minU (lossOf (legOf p idx) M) (legOf p idx).posPnl) -
       minU (lossOf (legOf p idx) M - minU (lossOf (legOf p idx) M) (legOf p idx).posPnl) (pflOf p).capital)
     (legOf p idx).lockedMm
@@ -122,7 +113,7 @@ theorem bufCharge_le_totalBuffer_of_genesisInv {w : TypedWorld} {c : AccountDb} 
     {mk : Pubkey} {L : Leg} {H : PortfolioHeader} (gi : GenesisInv w c) (hd : c.accts w.dexKey = some d)
     (hm : MarketAt w.progId w.dexKey c mk m) :
     (bufChargeOf L (mktOf m) H).toNat ≤ (dexOf d).totalBuffer.toNat :=
-  Nat.le_trans (minU_le_right_nat _ (mktOf m).buffer) (buffer_le_totalBuffer_of_genesisInv gi hd hm)
+  Nat.le_trans (ld_le _ (mktOf m).buffer) (buffer_le_totalBuffer_of_genesisInv gi hd hm)
 
 /-- `lockRebal` preserves `locked ≤ totalLockedMm` and `capital + totalLockedMm`. -/
 theorem lockRebal_bounds {oldLock newMm cap tlm : UInt64}
@@ -141,7 +132,7 @@ theorem lockRebal_bounds {oldLock newMm cap tlm : UInt64}
     · simp only [h2, ↓reduceIte]
       by_cases h3 : minU (newMm - oldLock) cap > 0
       · simp only [h3, ↓reduceIte]
-        have hmc := minU_le_right_nat (newMm - oldLock) cap
+        have hmc := ld_le (newMm - oldLock) cap
         rw [u64_add_toNat (by omega), u64_sub_toNat hmc, u64_add_toNat (by omega)]
         omega
       · simp only [h3, ↓reduceIte]
@@ -241,8 +232,6 @@ private theorem clearFits_core {E : Pr} {dk mk : Pubkey} {c c₁ : Chain} {d m d
     (congrArg PortfolioHeader.dex rh₁).trans pre.linked, pre.idxLt, ?_, ?_, ?_, ?_, ?_,
     hrmf₁.toMarginFits hOi₁, ?_, ?_⟩
   · intro i hi
-    change (portfolioLayout.readSlotBytes f₁.data i).active = 0 ∨
-      (portfolioLayout.readSlotBytes f₁.data i).marketId ≠ (Market.readBytes m₁.data).marketId
     rw [sib₁ i (Nat.lt_trans hi pre.idxLt) (Nat.ne_of_lt hi), hmid₁]
     exact pre.first i hi
   · change let l := portfolioLayout.readSlotBytes f₁.data j.idx.toNat
@@ -280,15 +269,9 @@ theorem clearFitsAny_of_rawMarginFits {E : Pr} {dk mk : Pubkey} {c : Chain} {d m
     (hLegs : 0 < (Market.readBytes m.data).activeLegs.toNat)
     (hRMF : RawMarginFits j.leg (Market.readBytes m.data) j.hdr) :
     ClearFitsAny E dk mk c d m j := fun _ _ _ _ _ _ hf₁ own₁ size₁ _ hnM hnI en₁ read =>
-  clearFits_core pre hOi hRaw hLegs hRMF (minU_le_right_nat _ _) (minU_le_right_nat _ _) pre.locked
+  clearFits_core pre hOi hRaw hLegs hRMF (ld_le _ _) (ld_le _ _) pre.locked
     hf₁ own₁ size₁ hnM hnI en₁ read.2.1 read.2.2.1 read.2.2.2.1 read.2.2.2.2
-
-#print axioms genesisInv_from_genesis
-#print axioms genesisInv_step
-#print axioms clearFitsAny_of_rawMarginFits
-
-end Percolator.Verify.TypedWindDownReachableAux
-
+end Percolator.Verify.AbstractWindDownReachableAux
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownReachableAux."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownReachableAux."

@@ -575,7 +575,7 @@ theorem core_entrypoint_spl_collateral_safety_unchanged (w : TypedWorld) {c : Ac
   have ni := core_entrypoint_noninterference_token2022Policy flat absent bounds policy success
   exact ⟨proto.1, proto.2.1, proto.2.2, ni⟩
 
-open TypedOutageExit TypedWindDownTrace TypedChainComposition LeanSVM.Verify.ChainLiveness in
+open TypedOutageExit AbstractWindDownTrace TypedChainComposition LeanSVM.Verify.ChainLiveness in
 theorem core_entrypoint_exit_exists (c : Chain) (pid dexKey pflKey ownerKey destKey mintKey vaultKey tokKey : Pubkey)
     (d f dst mnt vlt : ChainAcct) (ix : ByteArray) (amount : UInt64)
     (bounds : AgaveTxBounds c (withdrawMetas dexKey pflKey ownerKey destKey mintKey vaultKey tokKey) [ownerKey] ix)

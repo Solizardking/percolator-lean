@@ -16,10 +16,10 @@ namespace Percolator.Verify.AbstractWindDownDynRefresh
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.TxForward LeanSVM.Verify.ConstructiveChainAuto Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedOutageExit
-  TypedWindDownComplete TypedGeneralLiveness TypedWindDownPlan TypedWindDownReachableAux AbstractWindDownBookTrace
-  AbstractWindDownBookExtractAux AbstractWindDownBookExtract TypedLiveRefresh AbstractLiqMultiCoverA
-  AbstractLiqMultiFinalA AbstractWindDownDynActive AbstractWindDownDynMarked
+  Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums AbstractWindDownAndLiveness TypedOutageExit
+  AbstractWindDownComplete TypedGeneralLiveness AbstractWindDownPlan AbstractWindDownReachableAux
+  AbstractWindDownBookTrace AbstractWindDownBookExtractAux AbstractWindDownBookExtract TypedLiveRefresh
+  AbstractLiqMultiCoverA AbstractLiqMultiFinalA AbstractWindDownDynActive AbstractWindDownDynMarked
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 
 theorem refreshLeg_nonOut :

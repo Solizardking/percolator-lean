@@ -19,11 +19,11 @@ namespace Percolator.Verify.AbstractWindDownGenesisFull
 
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedOutageExit
-  TypedWindDownComplete TypedWindDownLosingLeg TypedWindDownLosingComplete AbstractOiLeRawBase TypedWindDownPlan
-  TypedWindDownReachableAux AbstractWindDownBookTrace AbstractWindDownBookExtractAux AbstractWindDownBookExtract
-  AbstractWindDownClaimInv AbstractWindDownClaimDrain TypedResolvedOp1617General AbstractWindDownGenesisBook
-  AbstractWindDownDynProbe AbstractWindDownDynPrep AbstractWindDownDynDrain Classical
+open LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractWindDownAndLiveness TypedOutageExit
+  AbstractWindDownComplete AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractOiLeRawBase
+  AbstractWindDownPlan AbstractWindDownReachableAux AbstractWindDownBookTrace AbstractWindDownBookExtractAux
+  AbstractWindDownBookExtract AbstractWindDownClaimInv AbstractWindDownClaimDrain TypedResolvedOp1617General
+  AbstractWindDownGenesisBook AbstractWindDownDynProbe AbstractWindDownDynPrep AbstractWindDownDynDrain Classical
 
 private theorem dex_ne_mkt_of_gb {w : TypedWorld} {c : AccountDb} {d m : ChainAcct} {mk : Pubkey}
     (gb : GenesisBookInv w c) (hd : c.accts w.dexKey = some d)

@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWindDownClearClaim
+import Percolator.Verify.AbstractWindDownClearClaim
 import Percolator.Verify.AbstractOiLeRawBase
 import LeanSVM.Verify.Hygiene
 
@@ -10,16 +10,12 @@ state-independent `rawMarginCap` bounds under `OiLeRawMkt`, and preservation of 
 every wind-down drain transition (`closeWdM`, `solventM`, `waterfallM`, `losingClearedM`).
 -/
 
-namespace Percolator.Verify.TypedWindDownZeroOiMath
-
+namespace Percolator.Verify.AbstractWindDownZeroOiMath
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
-open LeanSVM.Verify
-open Percolator.Core.Kernels.Specs
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete
-open TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim
-open AbstractOiLeRawBase
-
+open LeanSVM.Verify Percolator.Core.Kernels.Specs AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit
+open AbstractWindDownComplete TypedGeneralLiveness AbstractWindDownLosingLeg AbstractWindDownLosingComplete
+open AbstractWindDownClearClaim AbstractOiLeRawBase
 /-- Pure arithmetic: `effNat` vanishes whenever the leg's side OI is zero. -/
 theorem effNat_of_oi_zero {L : Leg} {M : Market}
     (h0 : (if L.side = SIDE_LONG then M.oiLong else M.oiShort) = 0) :
@@ -260,9 +256,6 @@ theorem oiLeRaw_solventM {M : Market} {L : Leg}
 
 theorem oiLeRaw_waterfallM {M : Market} (pb buf deb : UInt64) (hOi : OiLeRawMkt M) :
     OiLeRawMkt (waterfallM M pb buf deb) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, a, b, c, d, -⟩ := waterfallM_unchanged_fields M pb buf deb
-  unfold OiLeRawMkt
-  rw [a, b, c, d]
   exact hOi
 
 theorem oiLeRaw_losingClearedM {M : Market} {L : Leg} {H : PortfolioHeader}
@@ -277,14 +270,7 @@ theorem oiLeRaw_losingClearedM {M : Market} {L : Leg} {H : PortfolioHeader}
     rw [a, b]
     exact hRaw
   exact oiLeRaw_with_activeLegs _ _ (oiLeRaw_closeWdM hf hw)
-
-#print axioms effNat_of_oi_zero
-#print axioms marginFits_of_oi_zero
-#print axioms RawMarginFits.toMarginFits
-#print axioms oiLeRaw_closeWdM
-
-end Percolator.Verify.TypedWindDownZeroOiMath
-
+end Percolator.Verify.AbstractWindDownZeroOiMath
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedWindDownZeroOiMath."
+  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractWindDownZeroOiMath."

@@ -23,7 +23,7 @@ open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinn
 open Percolator.Verify.AbstractLiqMultiFinalA (solventD solventM)
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.TypedLiveWinnerFlat Percolator.Verify.TypedLiveWinnerSeq
-open Percolator.Verify.TypedWindDownAndLiveness (op17Metas)
+open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 open Percolator.Verify.TypedOutageExit (AT withdrawIx)
 open Percolator.Verify.TypedWithdrawOpenMultiLeg (withdrawMultiMetas)
@@ -53,13 +53,13 @@ theorem solventLosers_meta_eq {pid dexKey mktKey : Pubkey} {c : Chain}
       let D' := solventD D0 H0 L0 M0
       D'.magic = D0.magic ∧ D'.quoteMint = D0.quoteMint ∧ D'.vaultPda = D0.vaultPda ∧
       D'.decimals = D0.decimals ∧ D'.vaultBump = D0.vaultBump := by
-    unfold solventD TypedWindDownLosingLeg.waterfallD TypedWindDownLosingLeg.creditedD
+    unfold solventD AbstractWindDownLosingLeg.waterfallD AbstractWindDownLosingLeg.creditedD
     refine ⟨?_, ?_, ?_, ?_, ?_⟩
     all_goals repeat (first | rfl | split)
   have stepM (H0 : PortfolioHeader) (L0 : Leg) (M0 : Market) :
       let M' := solventM H0 L0 M0
       M'.magic = M0.magic ∧ M'.dex = M0.dex ∧ M'.status = M0.status ∧ M'.marketId = M0.marketId := by
-    unfold solventM TypedWindDownLosingLeg.waterfallM TypedWindDownLosingLeg.creditedM
+    unfold solventM AbstractWindDownLosingLeg.waterfallM AbstractWindDownLosingLeg.creditedM
     refine ⟨?_, ?_, ?_, ?_⟩
     all_goals repeat (first | rfl | split)
   induction h with

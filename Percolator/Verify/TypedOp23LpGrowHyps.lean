@@ -16,7 +16,7 @@ open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Co
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.AbstractReduceOnlyGuard
 open Percolator.Verify.AbstractReduceOnlyMultiFresh Percolator.Verify.AbstractReduceOnlySpread
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeHyps
-open Percolator.Verify.TypedWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedTradeWire3 (QuadWall)

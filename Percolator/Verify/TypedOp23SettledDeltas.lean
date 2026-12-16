@@ -13,7 +13,7 @@ namespace Percolator.Verify.TypedOp23SettledDeltas
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.AbstractReduceOnlySpread
-open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedWindDownLosingLeg
+open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractWindDownLosingLeg
 open Percolator.Verify.TypedGeneralLiveness (kSideOf winRawGain winGain SyncFits)
 open Percolator.Verify.TypedOp23SettledMath
 

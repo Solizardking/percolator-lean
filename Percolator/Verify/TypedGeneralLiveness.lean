@@ -10,8 +10,8 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Verify.ChainLiveness LeanSVM.Input
 open AccountView (dataPtr keyPtr ownerPtr)
 open Core.Kernels (legPtrAt)
-open TxForward WireAuto TxCommitFrame HandlerAuto ConstructiveChainAuto
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedOutageExit
+open TxForward WireAuto TxCommitFrame HandlerAuto ConstructiveChainAuto Percolator.Verify.AbstractWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedMultiMarketOutageExit (load_sideSel findMktInTrailLoop_first)
 open Percolator.TypedAccounts Percolator.Core.Kernels.Specs
 theorem pubkeyIsZero_eq (p : Ptr) (s : SvmState) :

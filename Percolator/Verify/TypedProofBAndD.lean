@@ -2,7 +2,7 @@ import Percolator.Core.Dispatch
 import Percolator.InsuranceModule
 import Percolator.Layout
 import Percolator.Verify.TypedSimpleSpecs
-import Percolator.Verify.TypedWindDownAndLiveness
+import Percolator.Verify.AbstractWindDownAndLiveness
 import LeanSVM.Verify.World
 import LeanSVM.Verify.CalleeLink
 namespace Percolator.Verify.TypedProofBAndD
@@ -177,7 +177,7 @@ theorem typed_proofB_core_dispatch_rejects_unauthorized_user_mutation
     (run : Percolator.Core.dispatch ACC_MEM_LO (serializeTx c metas signers ix p) = .ok () t) :
     (commitTx c metas signers t).accts user = c.accts user ∨
       (PortfolioHeader.readBytes aU.data).owner ∈ signers := by
-  rw [TypedWindDownAndLiveness.route_serialized bounds hlen, hOp] at run
+  rw [AbstractWindDownAndLiveness.route_serialized bounds hlen, hOp] at run
   obtain ⟨b, o, ho, hO, hS, -, -, -, -, -, -, hF⟩ := TypedSimpleSpecs.handleSetPortfolioMatcher_spec bounds run
   grind
 structure LpPool where (I F S : Nat) (res : Bool) (vault : Nat)

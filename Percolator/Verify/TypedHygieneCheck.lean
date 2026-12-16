@@ -37,8 +37,8 @@ import Percolator.Verify.TypedKernelInvMkt
 import Percolator.Verify.TypedKernelInvPfl
 import Percolator.Verify.TypedCommitAndSplBridge
 import Percolator.Verify.TypedPnlSolvent
-import Percolator.Verify.TypedWindDownAndLiveness
-import Percolator.Verify.TypedWindDownTrace
+import Percolator.Verify.AbstractWindDownAndLiveness
+import Percolator.Verify.AbstractWindDownTrace
 import Percolator.Verify.TypedOutageExit
 import Percolator.Verify.TypedLiqPhases
 import Percolator.Verify.TypedLiqId
@@ -89,8 +89,8 @@ import Percolator.Verify.AbstractMarketSumsTransport
 import Percolator.Verify.TypedGovCpiDisjoint
 import Percolator.Verify.TypedGenesisFlatExit
 import Percolator.Verify.TypedVaultAmmExit
-import Percolator.Verify.TypedWindDownComplete
-import Percolator.Verify.TypedWindDownMulti
+import Percolator.Verify.AbstractWindDownComplete
+import Percolator.Verify.AbstractWindDownMulti
 import Percolator.Verify.TypedCoreOwnerScopedNi
 import Percolator.Verify.TypedPortfolioSumsT3
 import Percolator.Verify.AbstractMultiDexIsolation
@@ -159,10 +159,10 @@ import Percolator.Verify.AbstractToken2022Witness
 import Percolator.Verify.TypedToken2022InitFixture
 import Percolator.Verify.TypedEntrypointDispatch
 import Percolator.Verify.AbstractLiqMultiExistsL
-import Percolator.Verify.TypedWindDownLosingLeg
+import Percolator.Verify.AbstractWindDownLosingLeg
 import Percolator.Verify.AbstractLiqMultiMode1F
-import Percolator.Verify.TypedWindDownLosingComplete
-import Percolator.Verify.TypedWindDownClearClaim
+import Percolator.Verify.AbstractWindDownLosingComplete
+import Percolator.Verify.AbstractWindDownClearClaim
 import Percolator.Verify.TypedLiveRefresh
 import Percolator.Verify.TypedResolveFrontedDebt
 import Percolator.Verify.TypedCorePoolHistoryProjection

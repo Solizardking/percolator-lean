@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractCoreDustClear
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify MathSpecs DoStep WitnessAuto LeanSVM.Input HandlerAuto ExecAuto TxBuilderAuto WireAuto ChainLiveness
   TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator TypedAccounts Core Kernels Kernels.Specs
-  TradeAndLiqOps TypedWindDownAndLiveness TypedWindDownTrace TypedGeneralLiveness AbstractLiqMode1HelpersA
+  TradeAndLiqOps AbstractWindDownAndLiveness AbstractWindDownTrace TypedGeneralLiveness AbstractLiqMode1HelpersA
 open TypedMultiMarketOutageExit (load_sideSel)
 /-- A cap-0 leg (`legCloseCap rawB oi r = 0`) with `0 < oi ≤ r` satisfies `rawB * oi < r`. -/
 theorem dust_share_lt_one {rawB oi r : UInt64} {s t : SvmState} (hSp : StackRoom s 8) (hOi : 0 < oi.toNat)

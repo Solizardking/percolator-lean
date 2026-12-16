@@ -5,7 +5,7 @@
 -/
 import Percolator.Verify.TypedMultiMarketOutageExit
 import Percolator.Verify.AbstractLiqMultiExistsL
-import Percolator.Verify.TypedWindDownLosingLeg
+import Percolator.Verify.AbstractWindDownLosingLeg
 import LeanSVM.Verify.ConstructiveChainAuto
 import LeanSVM.Verify.MultiAccountFrameAuto
 import LeanSVM.Verify.StructFrameAuto
@@ -17,9 +17,9 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify TxBuilderAuto TxForward WireAuto TxCommitFrame FrameAuto ConstructiveChainAuto
 open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.ChainLiveness
 open LeanSVM.Verify.MultiAccountFrameAuto LeanSVM.Verify.StructFrameAuto LeanSVM.Verify.DispatchFrameTactic
-open LeanSVM.Input Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
+open LeanSVM.Input Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedOutageExit Percolator.TypedAccounts Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownLosingLeg (nextCursor_of_hdrUnchanged)
+open Percolator.Verify.AbstractWindDownLosingLeg (nextCursor_of_hdrUnchanged)
 open Percolator.Verify.TypedMultiMarketOutageExit (load_sideSel)
 open Percolator.Verify.AbstractLiqMultiExistsJ (witSparseBytes witSparseBytes_size witU32 witU64 witPubkey)
 

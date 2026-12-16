@@ -17,7 +17,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractResolvedExitCases
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedWindDownComplete TypedWindDownAndLiveness TypedOutageExit
+open TypedChainComposition AbstractWindDownComplete AbstractWindDownAndLiveness TypedOutageExit
 open AbstractWindDownBookBase AbstractExitGame AbstractResolvedExitStep AbstractResolvedExitGame
 open AbstractResolvedExitFixture AbstractResolvedExitFixtureInv
 

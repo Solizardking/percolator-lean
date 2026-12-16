@@ -13,7 +13,7 @@ or headroom premises.
 namespace Percolator.Verify.AbstractWindDownClaimDrain
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
-  TypedWindDownAndLiveness TypedOutageExit TypedWindDownComplete TypedWindDownPlan TypedWindDownReachableAux
+  AbstractWindDownAndLiveness TypedOutageExit AbstractWindDownComplete AbstractWindDownPlan AbstractWindDownReachableAux
   AbstractWindDownBookTrace AbstractWindDownClaimInv
 
 theorem claimResolved_nonOut :

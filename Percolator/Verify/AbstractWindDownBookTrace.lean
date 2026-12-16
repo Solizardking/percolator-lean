@@ -18,8 +18,8 @@ MarketLegBookInv`) and `0 < dex.nextMarketId`, and packages the full genesis-der
 namespace Percolator.Verify.AbstractWindDownBookTrace
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  TypedGenesisNonFlatBacking TypedPoolBucketBase TypedWindDownComplete TypedWindDownPlan TypedWindDownReachableAux
-  AbstractWindDownBookBase
+  TypedGenesisNonFlatBacking TypedPoolBucketBase AbstractWindDownComplete AbstractWindDownPlan
+  AbstractWindDownReachableAux AbstractWindDownBookBase
 
 /-- All 21 live Core opcodes preserve `MarketBookInv` and `0 < dex.nextMarketId`. -/
 theorem live_op_preserves_marketBookInv {w : TypedWorld} {o : LiveOp}

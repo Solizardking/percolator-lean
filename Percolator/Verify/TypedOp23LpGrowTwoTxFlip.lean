@@ -37,7 +37,7 @@ private theorem settleMidM_marketId (M : Market) (H : PortfolioHeader) (L : Leg)
   split
   · rfl
   · split
-    · unfold TypedWindDownLosingLeg.waterfallM
+    · unfold AbstractWindDownLosingLeg.waterfallM
       rfl
     · rfl
 

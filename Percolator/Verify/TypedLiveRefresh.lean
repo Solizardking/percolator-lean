@@ -7,9 +7,9 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input
 open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiCoverA AbstractLiqMultiCoverB
-open AbstractLiqMultiFinalA Percolator.Verify.TypedWindDownAndLiveness
+open AbstractLiqMultiFinalA Percolator.Verify.AbstractWindDownAndLiveness
 open AbstractLiqMultiExistsA
-open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedLiqForwardHelpers
 
 /-- Saturating insurance NAV, exactly as in the runtime. -/
 def frontNav (M : Market) : UInt64 :=
@@ -411,7 +411,7 @@ theorem settle_live_nonbankrupt_exists {d m p : Ptr} (pf : PFrame d m p) {i : UI
     split
     · rfl
     · rfl
-  obtain ⟨t, nM, nI, tr, -, -, ct, -, -⟩ := TypedWindDownLosingLeg.syncLegMargins_act_exists pf hi curSlot cu
+  obtain ⟨t, nM, nI, tr, -, -, ct, -, -⟩ := AbstractWindDownLosingLeg.syncLegMargins_act_exists pf hi curSlot cu
     (step.room_after roomA |>.of_sp_eq usp) (sideM ▸ side) (rawM ▸ risk) (fits.margins _ _ _ _ pay)
   refine ⟨t, _, _, _, _, ?_, ct, rfl, sideM, rawM, fun j hj ne => Ctx.other_leg pf hi hj ne.symm ct⟩
   rw [expand curSlot]

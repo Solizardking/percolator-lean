@@ -12,8 +12,8 @@ namespace Percolator.Verify.TypedBalancedHaircutClear
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedLiqChainCommit
+open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedLiqChainCommit
 open Percolator.Verify.TypedExactTrace
 open Percolator.Verify.TypedOutageExit (bounds_of_cdb cdb_update3)
 

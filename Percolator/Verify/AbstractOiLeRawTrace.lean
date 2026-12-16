@@ -74,7 +74,7 @@ theorem programAgaveTrace_rawOi_from_genesis (w : TypedWorld)
     (step : TypedGenesisReachable.InitDexStep w c0 signers mintKey payer c1)
     {trace : w.AgaveTrace c1 cN} (scope : VaultScopedTrace w trace)
     {k : Pubkey} {a : ChainAcct} (hm : MarketAt w.progId w.dexKey cN k a) :
-    TypedWindDownLosingComplete.RawOi (mktOf a) :=
+    AbstractWindDownLosingComplete.RawOi (mktOf a) :=
   (programAgaveTrace_oiLeRaw_from_genesis w genesis step scope k a hm).toRawOi
 
 end Percolator.Verify.AbstractOiLeRawTrace

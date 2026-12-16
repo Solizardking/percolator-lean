@@ -5,7 +5,7 @@ import Percolator.Verify.AbstractLiqMode1ChainA
   sibling legs on the target market and on trailing markets preserved, and a concrete two-market two-leg witness. -/
 namespace Percolator.Verify.AbstractLiqMultiMode1A
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  TypedWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1HelpersA
+  AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMode1HelpersA
   AbstractLiqMode1HelpersB AbstractLiqMode1ExistsA AbstractLiqMode1ExistsB AbstractLiqMultiExistsA
   AbstractLiqMultiExistsB LeanSVM.Input LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto
 /-! ### 1. Mode 1 Freshness Prefix With Trailing Markets After the Keeper Accounts -/

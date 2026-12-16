@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownClaimDrain
-import Percolator.Verify.TypedWindDownDrainClaimants
+import Percolator.Verify.AbstractWindDownDrainClaimants
 
 /-!
 # Generalized Wind-Down Book & Headroom-Free `FullPre` Synthesis (Issue #146 Items 1–2)
@@ -14,9 +14,10 @@ namespace Percolator.Verify.AbstractWindDownGenesisBookAux
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
-  TypedWindDownComplete TypedWindDownMulti TypedGeneralLiveness TypedWindDownLosingLeg TypedWindDownLosingComplete
-  TypedWindDownClearClaim AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownZeroOiDrain TypedWindDownPlan
-  TypedWindDownReachableAux TypedWindDownBookBase TypedWindDownBookEntry AbstractWindDownBookTrace
+  AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness AbstractWindDownLosingLeg
+  AbstractWindDownLosingComplete AbstractWindDownClearClaim AbstractOiLeRawBase AbstractWindDownZeroOiMath
+  AbstractWindDownZeroOiDrain AbstractWindDownPlan AbstractWindDownReachableAux AbstractWindDownOpenBookBase
+  AbstractWindDownOpenBookEntry AbstractWindDownBookTrace
 
 /-- Flat claimant (`side = SIDE_FLAT`, `rawBasis = 0`, `lockedMm = 0`, `0 < posPnl`) on a wind-down market. -/
 def FlatEntryOk (w : TypedWorld) (mk : Pubkey) (c : AccountDb) (m : ChainAcct) (j : Jb) : Prop :=

@@ -5,7 +5,7 @@ import LeanSVM.Verify.TxForward
 namespace Percolator.Verify.TypedLiqForwardHelpers
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownTrace
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownTrace
 open Percolator.Verify.TypedGeneralLiveness
 open LeanSVM.Verify.WireAuto.CpiBufAuto
 

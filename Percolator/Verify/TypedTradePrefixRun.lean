@@ -15,8 +15,8 @@ open LeanSVM.Verify.DoStep LeanSVM.Verify.TxForward LeanSVM.Verify.TxBuilderAuto
 open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.TxCommitFrame
 open LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedOutageExit
+open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedOutageExit
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeStackArgs
 
 private theorem trade_prefix_exec_abstract {input : Ptr} {s sArgs t : SvmState}

@@ -26,7 +26,7 @@ open Percolator.Verify.AbstractWinnerDeferredSuffix
 open Percolator.Verify.AbstractWinnerMode4Setup Percolator.Verify.AbstractWinnerMode4Op23
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.TypedLiveWinnerSeq
-open Percolator.Verify.TypedWindDownAndLiveness (op17Metas)
+open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 open Percolator.Verify.TypedOutageExit (AT withdrawIx)
 open Percolator.Verify.TypedWithdrawOpenMultiLeg (withdrawMultiMetas)

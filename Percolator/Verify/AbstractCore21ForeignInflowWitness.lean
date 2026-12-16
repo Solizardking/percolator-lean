@@ -88,7 +88,7 @@ theorem foreign_op7_inflow_to_dexA_vault_valid :
       (serializeTxWithCpi inflowDb inflowMetas [inflowOwnB] (withdrawIx 1) inflowPid defaultCpiHandler) =
       .ok () t := by
     rw [serializeTxWithCpi_default]
-    have hRt := TypedWindDownAndLiveness.route_serialized (pid := inflowPid) hB (withdrawIx_size 1 ▸ by decide)
+    have hRt := AbstractWindDownAndLiveness.route_serialized (pid := inflowPid) hB (withdrawIx_size 1 ▸ by decide)
     rw [withdrawIx_op 1] at hRt
     exact hRt.symm.trans hDisp
   obtain ⟨hR₀, hI₀⟩ := inflow_abs_tierA

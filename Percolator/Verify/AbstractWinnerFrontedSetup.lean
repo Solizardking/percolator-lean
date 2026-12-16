@@ -20,7 +20,7 @@ open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kern
 open Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedOp23
-open Percolator.Verify.TypedWindDownAndLiveness (op17Metas)
+open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 open Percolator.Verify.TypedOutageExit (withdrawMetas withdrawIx)
 open Percolator.Verify.TypedWithdrawOpenMultiLeg

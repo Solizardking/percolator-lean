@@ -14,8 +14,8 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto.CpiBufAuto
 open ChainLiveness TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts
 open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete
-open TypedWindDownMulti TypedGeneralLiveness TypedWindDownZeroPnlSweep TypedWindDownZeroPnlResolve
+open AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete
+open AbstractWindDownMulti TypedGeneralLiveness AbstractWindDownZeroPnlSweep AbstractWindDownZeroPnlResolve
 open TypedResolvedSweepHelpers TypedResolvedSweepDust
 
 private theorem not_and_false_of_not {a b : Bool} (h : ¬ (a = false ∧ b = true)) :

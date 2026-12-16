@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractLiqMultiFinalD
 namespace Percolator.Verify.AbstractLiqMultiFinalE
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.MathAuto Percolator Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs TypedGeneralLiveness AbstractLiqMultiExistsA AbstractLiqMultiExistsF
-  AbstractLiqMultiExistsG TypedLiqForwardHelpers TypedWindDownAndLiveness TypedKernelInvPfl AbstractLiqMode1ExistsA
+  AbstractLiqMultiExistsG TypedLiqForwardHelpers AbstractWindDownAndLiveness TypedKernelInvPfl AbstractLiqMode1ExistsA
   AbstractLiqMode1ExistsB AbstractLiqMode1HelpersA AbstractLiqMode1HelpersB AbstractLiqMode1StackFrame
   LeanSVM.Verify.HandlerAuto AbstractLiqMultiFinalD AbstractLiqMultiMode1A
 /-- Construct the actual Mode 1 tail from post-fee account resources, with exact post-`totalMm`. -/

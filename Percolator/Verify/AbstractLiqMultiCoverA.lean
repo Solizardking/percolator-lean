@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractLiqMultiMode1F
 import Percolator.Verify.AbstractReduceOnlySpread
 import Percolator.Verify.AbstractReduceOnlyCoreHelpers
-import Percolator.Verify.TypedWindDownLosingLeg
+import Percolator.Verify.AbstractWindDownLosingLeg
 /-
   Percolator.Verify.AbstractLiqMultiCoverA
   Closes Issue #103 (Part 3): generalized multi-leg Mode 1 keeper-takeover liquidation with no
@@ -11,7 +11,7 @@ import Percolator.Verify.TypedWindDownLosingLeg
 -/
 namespace Percolator.Verify.AbstractLiqMultiCoverA
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedWindDownTrace TypedWindDownAndLiveness TypedGeneralLiveness TypedKernelInvPfl
+  Percolator.Core.Kernels.Specs AbstractWindDownTrace AbstractWindDownAndLiveness TypedGeneralLiveness TypedKernelInvPfl
   AbstractLiqMultiExistsA AbstractLiqMultiExistsC AbstractReduceOnlySpread AbstractReduceOnlyCoreHelpers
 /-! ### 1. Pure Margin Arithmetic: A Breach Always Has A Live Open Leg -/
 private theorem list_sum_eq_zero : ∀ l : List Nat, (∀ x ∈ l, x = 0) → l.sum = 0

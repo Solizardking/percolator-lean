@@ -236,11 +236,11 @@ theorem postTrade_meta_eq (D : Dex) (M : Market) (HL HS : PortfolioHeader) (LL L
     H1S.magic = HS.magic ∧ H1S.dex = HS.dex ∧ H1S.owner = HS.owner := by
   have hMD (D' : Dex) (M' : Market) (H' : PortfolioHeader) (L' : Leg) :
       dexMeta (settleMidD D' M' H' L') = dexMeta D' := by
-    unfold dexMeta settleMidD TypedWindDownLosingLeg.waterfallD TypedWindDownLosingLeg.creditedD
+    unfold dexMeta settleMidD AbstractWindDownLosingLeg.waterfallD AbstractWindDownLosingLeg.creditedD
     repeat (first | rfl | split)
   have hMM (M' : Market) (H' : PortfolioHeader) (L' : Leg) :
       mktMeta (settleMidM M' H' L') = mktMeta M' := by
-    unfold mktMeta settleMidM TypedWindDownLosingLeg.waterfallM TypedWindDownLosingLeg.creditedM
+    unfold mktMeta settleMidM AbstractWindDownLosingLeg.waterfallM AbstractWindDownLosingLeg.creditedM
     repeat (first | rfl | split)
   have hRD (D' : Dex) (M' : Market) (pp : UInt64) :
       dexMeta (TypedOp23SettledMath.realizeD D' M' pp) = dexMeta D' := by

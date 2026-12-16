@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWindDownReachableAux
+import Percolator.Verify.AbstractWindDownReachableAux
 import Percolator.Verify.AbstractMarketSumsTransport
 
 /-!

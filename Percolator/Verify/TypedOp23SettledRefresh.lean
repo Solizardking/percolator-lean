@@ -13,7 +13,7 @@ namespace Percolator.Verify.TypedOp23SettledRefresh
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedWindDownAndLiveness Percolator.Verify.TypedWindDownLosingLeg
+open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWindDownLosingLeg
 open Percolator.Verify.TypedGeneralLiveness (kSideOf winRawGain winGain SyncFits)
 open Percolator.Verify.TypedLiqForwardHelpers (mulDiv64CeilSat_exists)
 open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledCtx

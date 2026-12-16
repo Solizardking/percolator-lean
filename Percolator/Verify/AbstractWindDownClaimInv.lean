@@ -15,7 +15,7 @@ remaining unpaid claimants sequentially via `StepsNOp ... IxOp.claimResolved`.
 namespace Percolator.Verify.AbstractWindDownClaimInv
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
-  TypedWindDownAndLiveness TypedOutageExit TypedWindDownComplete TypedWindDownPlan TypedWindDownReachableAux
+  AbstractWindDownAndLiveness TypedOutageExit AbstractWindDownComplete AbstractWindDownPlan AbstractWindDownReachableAux
   AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownBookExtractAux AbstractWindDownBookExtract
   TypedResolvedSweepHelpers TypedResolvedOp1617General
 

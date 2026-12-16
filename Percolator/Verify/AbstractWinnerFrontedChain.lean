@@ -21,7 +21,7 @@ open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractW
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.TypedLiveWinnerFlat
-open Percolator.Verify.TypedWindDownAndLiveness (op17Metas)
+open Percolator.Verify.AbstractWindDownAndLiveness (op17Metas)
 open Percolator.Verify.TypedMultiMarketOutageExit (refreshIx)
 open Percolator.Verify.TypedOutageExit (AT withdrawMetas withdrawIx withdrawIx_size withdrawIx_op
   withdrawIx_amount op7_withdraw_constructive)

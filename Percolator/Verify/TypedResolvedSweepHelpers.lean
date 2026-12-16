@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWindDownZeroPnlResolve
+import Percolator.Verify.AbstractWindDownZeroPnlResolve
 
 /-!
 # General `sweepResolvedDust` Helpers (Issue #146 P1 #2)
@@ -14,8 +14,8 @@ open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritabl
 open LeanSVM.Verify HandlerAuto ExecAuto SymExec TxBuilderAuto WireAuto WireAuto.CpiBufAuto
 open ChainLiveness TxCommitFrame TxForward FrameAuto ConstructiveChainAuto Percolator.TypedAccounts
 open LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs
-open TypedWindDownAndLiveness TypedWindDownTrace TypedOutageExit TypedWindDownComplete
-open TypedWindDownMulti TypedGeneralLiveness TypedWindDownZeroPnlSweep TypedWindDownZeroPnlResolve
+open AbstractWindDownAndLiveness AbstractWindDownTrace TypedOutageExit AbstractWindDownComplete
+open AbstractWindDownMulti TypedGeneralLiveness AbstractWindDownZeroPnlSweep AbstractWindDownZeroPnlResolve
 
 /-- Unconditional arithmetic headroom for `sweepResolvedDust` across all 8 authority branches,
     derived directly from `GenesisBookInv` (via `ResidualSum`, `PoolBucketSum 0/1`, `MarketSums`,

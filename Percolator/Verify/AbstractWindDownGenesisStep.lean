@@ -13,10 +13,11 @@ namespace Percolator.Verify.AbstractWindDownGenesisStep
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums
-  TypedWindDownAndLiveness TypedWindDownTrace TypedWindDownComplete TypedWindDownMulti TypedGeneralLiveness
-  TypedWindDownLosingLeg TypedWindDownLosingComplete TypedWindDownClearClaim AbstractOiLeRawBase TypedWindDownZeroOiMath
-  TypedWindDownZeroOiDrain TypedWindDownPlan TypedWindDownReachableAux TypedWindDownBookBase TypedWindDownBookStep
-  TypedWindDownBookEntry AbstractWindDownBookTrace AbstractWindDownGenesisBookAux
+  AbstractWindDownAndLiveness AbstractWindDownTrace AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness
+  AbstractWindDownLosingLeg AbstractWindDownLosingComplete AbstractWindDownClearClaim AbstractOiLeRawBase
+  AbstractWindDownZeroOiMath AbstractWindDownZeroOiDrain AbstractWindDownPlan AbstractWindDownReachableAux
+  AbstractWindDownOpenBookBase AbstractWindDownOpenBookStep AbstractWindDownOpenBookEntry AbstractWindDownBookTrace
+  AbstractWindDownGenesisBookAux
 
 private theorem withActive_props (M : Market) (al : UInt64) :
     let M' := { M with activeLegs := al }

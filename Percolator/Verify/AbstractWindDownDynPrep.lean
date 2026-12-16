@@ -9,13 +9,13 @@ namespace Percolator.Verify.AbstractWindDownDynPrep
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq
   requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep Percolator Percolator.Core.Kernels
-  Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedWindDownTrace
-  TypedOutageExit TypedWindDownComplete TypedWindDownMulti TypedGeneralLiveness TypedWindDownLosingLeg
-  TypedWindDownLosingComplete TypedWindDownClearClaim AbstractOiLeRawBase TypedWindDownZeroOiMath TypedWindDownPlan
-  TypedWindDownReachableAux AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownBookExtractAux
-  AbstractWindDownBookExtract TypedLiveRefresh AbstractLiqMultiExistsA AbstractLiqMultiFinalA
-  AbstractWindDownDynActive AbstractWindDownDynMarked AbstractWindDownDynRefresh AbstractWindDownDynProbe
-  AbstractWindDownMarginFits
+  Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums AbstractWindDownAndLiveness AbstractWindDownTrace
+  TypedOutageExit AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness AbstractWindDownLosingLeg
+  AbstractWindDownLosingComplete AbstractWindDownClearClaim AbstractOiLeRawBase AbstractWindDownZeroOiMath
+  AbstractWindDownPlan AbstractWindDownReachableAux AbstractWindDownBookBase AbstractWindDownBookTrace
+  AbstractWindDownBookExtractAux AbstractWindDownBookExtract TypedLiveRefresh AbstractLiqMultiExistsA
+  AbstractLiqMultiFinalA AbstractWindDownDynActive AbstractWindDownDynMarked AbstractWindDownDynRefresh
+  AbstractWindDownDynProbe AbstractWindDownMarginFits
 
 theorem trace_trans {w : TypedWorld} {c0 c1 c2 : AccountDb}
     {t1 : w.AgaveTrace c0 c1} {t2 : w.AgaveTrace c1 c2}

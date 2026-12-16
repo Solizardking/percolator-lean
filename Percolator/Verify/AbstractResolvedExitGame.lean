@@ -10,8 +10,8 @@ stale refusal via `Core.dispatch`), and gives exact credited capital lower bound
 namespace Percolator.Verify.AbstractResolvedExitGame
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedOutageExit
-open TypedWindDownComplete TypedWindDownPlan TypedWindDownReachableAux
+open TypedChainComposition TypedChainSums AbstractWindDownAndLiveness TypedOutageExit
+open AbstractWindDownComplete AbstractWindDownPlan AbstractWindDownReachableAux
 open AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownClaimInv
 open AbstractExitGame AbstractResolvedExitStep AbstractResolvedExitGameBase
 

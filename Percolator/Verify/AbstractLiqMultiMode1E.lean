@@ -1,10 +1,10 @@
 import Percolator.Verify.AbstractLiqMultiMode1D
 namespace Percolator.Verify.AbstractLiqMultiMode1E
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxForward Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  TypedWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMultiExistsA AbstractLiqMultiExistsB
-  AbstractLiqMultiExistsJ AbstractLiqMultiExistsK LeanSVM.Verify.ChainLiveness LeanSVM.Input LeanSVM.Verify.WireAuto
-  LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.ConstructiveChainAuto AbstractLiqMode1ChainA AbstractLiqMultiMode1C
-  AbstractLiqMultiMode1D
+  AbstractWindDownAndLiveness TypedGeneralLiveness TypedLiqForwardHelpers AbstractLiqMultiExistsA
+  AbstractLiqMultiExistsB AbstractLiqMultiExistsJ AbstractLiqMultiExistsK LeanSVM.Verify.ChainLiveness LeanSVM.Input
+  LeanSVM.Verify.WireAuto LeanSVM.Verify.TxBuilderAuto LeanSVM.Verify.ConstructiveChainAuto AbstractLiqMode1ChainA
+  AbstractLiqMultiMode1C AbstractLiqMultiMode1D
 open LeanSVM.Verify.FrameAuto (slotSize)
 attribute [local irreducible] serializeTx
 /-- Construct `TwoLegMode1Core` once for any 10-account two-leg Mode-1 fixture. -/

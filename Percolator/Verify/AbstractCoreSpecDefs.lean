@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedWindDownLosingComplete
+import Percolator.Verify.AbstractWindDownLosingComplete
 import Percolator.Verify.TypedTradeWire3
 import LeanSVM.Verify.Hygiene
 
@@ -16,7 +16,7 @@ namespace Percolator.Verify.AbstractCoreSpecDefs
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs TypedChainComposition
-open TypedTradeWire1 TypedTradeWire3 TypedWindDownLosingComplete
+open TypedTradeWire1 TypedTradeWire3 AbstractWindDownLosingComplete
 open AgaveAuto TxCommitFrame FrameAuto SymExec SvmPeel Classical
 
 /-- Per-market invariant: open interest never exceeds raw basis on either side. -/

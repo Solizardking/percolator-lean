@@ -9,8 +9,8 @@ Exports `resolved_claim_step_of_mem`, `resolved_drain_list_via_step`, and `op17_
 namespace Percolator.Verify.AbstractResolvedExitStep
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedOutageExit
-open TypedWindDownComplete TypedWindDownPlan TypedWindDownReachableAux
+open TypedChainComposition TypedChainSums AbstractWindDownAndLiveness TypedOutageExit
+open AbstractWindDownComplete AbstractWindDownPlan AbstractWindDownReachableAux
 open AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownClaimInv
 open TypedTradeWire1
 

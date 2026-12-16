@@ -15,9 +15,9 @@ sibling-disjointness (`StepDisjoint`/`trailDisjoint`) side-assumptions:
 
 namespace Percolator.Verify.AbstractWindDownDynDrain
 
-open LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedWindDownAndLiveness TypedWindDownTrace
-  TypedWindDownComplete TypedWindDownMulti TypedGeneralLiveness AbstractOiLeRawBase TypedWindDownLosingLeg
-  TypedWindDownLosingComplete TypedWindDownClearClaim TypedWindDownPlan TypedWindDownReachableAux
+open LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractWindDownAndLiveness AbstractWindDownTrace
+  AbstractWindDownComplete AbstractWindDownMulti TypedGeneralLiveness AbstractOiLeRawBase AbstractWindDownLosingLeg
+  AbstractWindDownLosingComplete AbstractWindDownClearClaim AbstractWindDownPlan AbstractWindDownReachableAux
   AbstractWindDownBookTrace AbstractWindDownBookExtract AbstractLiqMultiFinalA AbstractWindDownDynActive
   AbstractWindDownDynRefresh AbstractWindDownDynProbe AbstractWindDownMarginFits AbstractWindDownDynPrep
   AbstractWindDownDynStep
@@ -121,14 +121,14 @@ theorem clear_notLosing_of_gb {w : TypedWorld} {c : AccountDb} {d m : ChainAcct}
       ⟨post.1.hm, ⟨post.1.om, post.1.sm, post.1.mmagic⟩, post.1.mdex⟩
     have hDec : (mktOf m1).activeLegs.toNat = (mktOf m).activeLegs.toNat - 1 := by
       rw [mktOf, post.2.2.1]
-      unfold TypedWindDownLosingComplete.solventM closeWdM solventPre
+      unfold AbstractWindDownLosingComplete.solventM closeWdM solventPre
       rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by exact hLegs : (1 : UInt64).toNat ≤ _))]
       rfl
     have hStatM : (mktOf m1).markPrice = (mktOf m).markPrice ∧ (mktOf m1).minMm = (mktOf m).minMm ∧
         (mktOf m1).mmBps = (mktOf m).mmBps ∧ (mktOf m1).imBps = (mktOf m).imBps := by
       rw [mktOf, post.2.2.1]
       by_cases hs : j.leg.side = SIDE_LONG
-      all_goals simp [mktOf, TypedWindDownLosingComplete.solventM, closeWdM, solventPre, hs]
+      all_goals simp [mktOf, AbstractWindDownLosingComplete.solventM, closeWdM, solventPre, hs]
     have hBMF1 := BookMarginFits.of_clear hBMF gb gb1 hd post.1.hd hm hm1 hp hilt hAct hMkt hSide
       hDec hStatM post.2.2.2.2.2
     exact ⟨c1, d1, m1, tr, sc, gb1, post.1.cdb, hBMF1, post.1.hd, hm1, post.1.winddown, hDec⟩

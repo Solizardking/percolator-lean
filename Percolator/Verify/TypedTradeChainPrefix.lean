@@ -14,8 +14,8 @@ open LeanSVM.Verify.WireAuto LeanSVM.Verify.WireAuto.CpiBufAuto LeanSVM.Verify.T
 open LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedGeneralLiveness AbstractLiqMultiCoverB
-open Percolator.Verify.TypedWindDownAndLiveness
-open Percolator.Verify.TypedWindDownTrace Percolator.Verify.TypedLiqForwardHelpers
+open Percolator.Verify.AbstractWindDownAndLiveness
+open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedLiqForwardHelpers
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedTradeChainHelpers
 open Percolator.Verify.TypedTradeChainKernels
 
@@ -82,7 +82,7 @@ theorem creditLegRaw_flat0_exists {d m p : Ptr} (pf : PFrame d m p)
     simp [L1, zRaw]
   rw [hL4] at c4
   have hSp4 : s4.stackSp = s.stackSp := sp4.trans (sp3.trans sp2)
-  obtain ⟨t, nM, nI, hSyncRun, hNmV, hNiV, ct, hSt, -⟩ := TypedWindDownLosingLeg.syncLegMargins_act_exists
+  obtain ⟨t, nM, nI, hSyncRun, hNmV, hNiV, ct, hSt, -⟩ := AbstractWindDownLosingLeg.syncLegMargins_act_exists
     pf (by decide) curSlot c4 (room.of_sp_eq hSp4) hSideNe hRawPos hSync.1
   have hNmEq : nM = UInt64.ofNat (newMarginNat L1 M1 M1.mmBps) :=
     UInt64.toNat_inj.mp (hNmV.trans (Nat.mod_eq_of_lt (hNmV ▸ nM.toNat_lt)).symm)
@@ -125,7 +125,7 @@ theorem creditLegRaw_flat0_exists {d m p : Ptr} (pf : PFrame d m p)
         lockedMm := nM } := by
     have hLk : L1.lockedMm = 0 := zLock
     simp only [hLk, hH0.2.2, hReb, M1]
-  dsimp only [TypedWindDownLosingLeg.syncH, TypedWindDownLosingLeg.syncL] at ct
+  dsimp only [AbstractWindDownLosingLeg.syncH, AbstractWindDownLosingLeg.syncL] at ct
   rw [hH_eq, hL_eq, hNmEq, hNiEq] at ct
   refine ⟨t, ?_, ⟨hSp4.symm ▸ hSt.1, hSp4.symm ▸ hSt.2⟩, ct⟩
   unfold creditLegRaw
@@ -241,7 +241,7 @@ theorem settleAndRefreshLeg_winDeferred0_exists {d m p : Ptr} (pf : PFrame d m p
   have hSpE : e.stackSp = a.stackSp := esp.trans bsp
   have hRoomU : StackRoom u 40 := ((gs.room_after (need := 40) (room.mono (by omega))).of_sp_eq hSpE).of_sp_eq usp
   obtain ⟨t, nM, nI, tr, hNmV, hNiV, ct, hStSync, hLF⟩ :=
-    TypedWindDownLosingLeg.syncLegMargins_act_exists pf (by decide) curSlot cu hRoomU hSide hRaw hSync
+    AbstractWindDownLosingLeg.syncLegMargins_act_exists pf (by decide) curSlot cu hRoomU hSide hRaw hSync
   have hNmEq : nM = UInt64.ofNat (newMarginNat
       { L with entryK := kSideOf L M, posPnl := L.posPnl + winGain L M }
       { M with totalPosPnl := M.totalPosPnl + winGain L M }

@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractLiqMultiFinalH
 namespace Percolator.Verify.AbstractLiqMultiCompleteA
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-  TypedWindDownAndLiveness TypedGeneralLiveness LeanSVM.Input AbstractLiqMultiExistsA AbstractLiqMultiExistsB
+  AbstractWindDownAndLiveness TypedGeneralLiveness LeanSVM.Input AbstractLiqMultiExistsA AbstractLiqMultiExistsB
   AbstractLiqMultiExistsD AbstractLiqMultiExistsF AbstractLiqMultiExistsH AbstractLiqMultiExistsI
   AbstractLiqMultiCoverA AbstractLiqMultiCoverC AbstractLiqMultiFinalA AbstractLiqMultiFinalB AbstractLiqMultiFinalD
   AbstractLiqMultiFinalE AbstractLiqMultiFinalF
