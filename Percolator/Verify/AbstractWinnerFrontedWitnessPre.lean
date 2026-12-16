@@ -20,8 +20,8 @@ open Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
 open Percolator.Verify.TypedTradeCloseStep (findLegLoop_slot0)
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
-open Percolator.Verify.TypedOp23SettledOracleAmmHyps
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledHyps
+open Percolator.Verify.AbstractOp23SettledOracleAmmHyps
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedOp23
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain
 open Percolator.Verify.AbstractWinnerFrontedFixture Percolator.Verify.AbstractWinnerFrontedHarness

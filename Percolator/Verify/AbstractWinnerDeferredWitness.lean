@@ -24,7 +24,7 @@ open LeanSVM.Verify.ChainLiveness
 open Percolator Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedOutageExit (AT)
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedOp23SettledMath
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractOp23SettledMath
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.TypedLiveWinnerLosersSeq
 open Percolator.Verify.TypedWithdrawOpenMultiLeg AbstractLiqMultiFinalA

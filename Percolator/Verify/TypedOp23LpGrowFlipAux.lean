@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedOp23LpGrowNetAux
-import Percolator.Verify.TypedOp23SettledCoreSpMeta
+import Percolator.Verify.AbstractOp23SettledCoreSpMeta
 
 /-! Shared stack-buffer and post-Step-1 helpers for Case C (`tradeNettedCore` `mode = 4` LP Flip). -/
 
@@ -16,8 +16,8 @@ open Percolator.Verify.TypedAdlTradeStep Percolator.Verify.AbstractWindDownAndLi
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1HelpersB (findLegLoop_miss)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
-open Percolator.Verify.TypedOp23SettledStep Percolator.Verify.TypedOp23LpGrowNetAux
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledHyps
+open Percolator.Verify.AbstractOp23SettledStep Percolator.Verify.TypedOp23LpGrowNetAux
 
 /-- Write `(mktKey, execPrice, freshCtx, mode = 1, allowWide, cBoth)` into stack `subArgs`. -/
 theorem writeSubArgs_mode1_ok {s : SvmState} {subArgs mktKey execPrice freshCtx cBoth : UInt64}

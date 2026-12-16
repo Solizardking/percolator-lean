@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedOp23LpGrowModel
-import Percolator.Verify.TypedOp23SettledSpMeta
+import Percolator.Verify.AbstractOp23SettledSpMeta
 
 /-!
 Forward existence primitives for `tradeCore` hand-off modes (`mode = 2/3`).
@@ -15,9 +15,9 @@ open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWin
 open Percolator.Verify.AbstractWindDownTrace (sync_run)
 open Percolator.Verify.TypedGeneralLiveness (kSideOf SyncFits)
 open Percolator.Verify.AbstractLiqMode1HelpersB
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledCtx
-open Percolator.Verify.TypedOp23SettledRealize Percolator.Verify.TypedOp23SettledRefresh
-open Percolator.Verify.TypedOp23SettledSpMeta Percolator.Verify.TypedOp23LpGrowModel
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledCtx
+open Percolator.Verify.AbstractOp23SettledRealize Percolator.Verify.AbstractOp23SettledRefresh
+open Percolator.Verify.AbstractOp23SettledSpMeta Percolator.Verify.TypedOp23LpGrowModel
 
 theorem checkOracleFresh_exists {m : Ptr} {M : Market} {s : SvmState} (rm : Market.read s m = M)
     (curSlot : UInt64)

@@ -17,8 +17,8 @@ open Percolator.OracleAmmMatcher Percolator.Verify.AbstractReduceOnlyMatcherCpi
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlyMultiFresh
 open Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
-open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23SettledMath
-open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23LpGrowModel
+open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractOp23SettledMath
+open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.TypedOp23LpGrowModel
 open Percolator.Verify.TypedOp23LpGrowMatcher Percolator.Verify.TypedOp23LpGrowWitnessFixture
 open Percolator.Verify.TypedOp23LpGrowWitnessCommon Percolator.Verify.TypedOp23LpGrowWitnessLock
 

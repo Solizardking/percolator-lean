@@ -1,7 +1,7 @@
 import Percolator.Verify.TypedOp23LpGrowTwoTxLink
 import Percolator.Verify.AbstractVaultLpOracleAmmFront
-import Percolator.Verify.TypedOp23SettledOracleAmmHyps
-import Percolator.Verify.TypedOp23SettledDispatchOffer
+import Percolator.Verify.AbstractOp23SettledOracleAmmHyps
+import Percolator.Verify.AbstractOp23SettledDispatchOffer
 import LeanSVM.Verify.TxCommitFrame
 import LeanSVM.Verify.TypedArrayAuto
 import LeanSVM.Verify.Hygiene
@@ -29,8 +29,8 @@ open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchDis
 open Percolator.Verify.TypedOp23OracleAmmQuote
 open Percolator.Verify.TypedOp23OracleAmmDispatch Percolator.Verify.TypedOp23LpGrowTwoTxLink
 open Percolator.Verify.AbstractVaultLpOracleAmmFront
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
-open Percolator.Verify.TypedOp23SettledDispatchOffer Percolator.Verify.TypedOp23SettledOracleAmmHyps
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledHyps
+open Percolator.Verify.AbstractOp23SettledDispatchOffer Percolator.Verify.AbstractOp23SettledOracleAmmHyps
 
 /-- Canonical 8-account meta list for single-market Op 23 against `OracleAmmMatcher`:
     `[dex, takerPfl, takerOwner, lpPfl, matcherProg, matcherCtx, mkt, feed]`. -/

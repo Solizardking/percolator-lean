@@ -11,7 +11,7 @@ namespace Percolator.Verify.TypedOp23LpGrowInv
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractWindDownLosingLeg Percolator.Verify.AbstractReduceOnlyCoreHelpers
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
 
 private theorem realizeM_inv (M : Market) (pp : UInt64) :
     SettleMktInv (realizeM M pp) M ∧ (realizeM M pp).tradeFeeBps = M.tradeFeeBps := by

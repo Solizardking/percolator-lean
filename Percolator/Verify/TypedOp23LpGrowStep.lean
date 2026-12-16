@@ -1,6 +1,6 @@
 import Percolator.Verify.TypedOp23LpGrowInv
 import Percolator.Verify.AbstractLiqMode1StackFrame
-import Percolator.Verify.TypedOp23SettledStep
+import Percolator.Verify.AbstractOp23SettledStep
 
 /-!
 Constructive forward prefix (`getClockSlot`..`debitLegRaw`) for `tradeCore` hand-off modes
@@ -22,8 +22,8 @@ open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg)
 open Percolator.Verify.AbstractLiqMode1StackFrame (findOrAllocLegSlot_belowSp settleAndRefreshLeg_belowSp)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledRefresh
-open Percolator.Verify.TypedOp23SettledStep Percolator.Verify.TypedOp23LpGrowModel
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledRefresh
+open Percolator.Verify.AbstractOp23SettledStep Percolator.Verify.TypedOp23LpGrowModel
 open Percolator.Verify.TypedOp23LpGrowPrims Percolator.Verify.TypedOp23LpGrowHyps
 open Percolator.Verify.TypedOp23LpGrowInv
 

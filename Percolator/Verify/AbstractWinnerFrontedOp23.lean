@@ -20,8 +20,8 @@ open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedAdlReduceMath
-open Percolator.Verify.TypedOp23SettledDeltas Percolator.Verify.TypedOp23SettledMath
-open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledOracleAmmHyps
+open Percolator.Verify.AbstractOp23SettledDeltas Percolator.Verify.AbstractOp23SettledMath
+open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractOp23SettledOracleAmmHyps
 open Percolator.Verify.AbstractVaultLpOracleAmmFront
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedLiveWinnerRealize
 open Percolator.Verify.AbstractWinnerFrontedOp23Core
@@ -243,16 +243,16 @@ theorem postTrade_meta_eq (D : Dex) (M : Market) (HL HS : PortfolioHeader) (LL L
     unfold mktMeta settleMidM AbstractWindDownLosingLeg.waterfallM AbstractWindDownLosingLeg.creditedM
     repeat (first | rfl | split)
   have hRD (D' : Dex) (M' : Market) (pp : UInt64) :
-      dexMeta (TypedOp23SettledMath.realizeD D' M' pp) = dexMeta D' := by
-    unfold dexMeta TypedOp23SettledMath.realizeD
+      dexMeta (AbstractOp23SettledMath.realizeD D' M' pp) = dexMeta D' := by
+    unfold dexMeta AbstractOp23SettledMath.realizeD
     repeat (first | rfl | split)
   have hRM (M' : Market) (pp : UInt64) :
-      mktMeta (TypedOp23SettledMath.realizeM M' pp) = mktMeta M' := by
-    unfold mktMeta TypedOp23SettledMath.realizeM
+      mktMeta (AbstractOp23SettledMath.realizeM M' pp) = mktMeta M' := by
+    unfold mktMeta AbstractOp23SettledMath.realizeM
     repeat (first | rfl | split)
   have hRH (H' : PortfolioHeader) (M' : Market) (pp : UInt64) :
-      hdrMeta (TypedOp23SettledMath.realizeH H' M' pp) = hdrMeta H' := by
-    unfold hdrMeta TypedOp23SettledMath.realizeH
+      hdrMeta (AbstractOp23SettledMath.realizeH H' M' pp) = hdrMeta H' := by
+    unfold hdrMeta AbstractOp23SettledMath.realizeH
     repeat (first | rfl | split)
   have hSM (D' : Dex) (M' : Market) (H' : PortfolioHeader) (L' : Leg) :
       dexMeta (settleFullD D' M' H' L') = dexMeta D' ∧

@@ -327,9 +327,9 @@ import Percolator.Verify.AbstractLiqSameMktWitness
 import Percolator.Verify.AbstractLiqSlotFeeBound
 import Percolator.Verify.AbstractOp23CloseShortCor
 import Percolator.Verify.TypedOp23LpGrowWitness
-import Percolator.Verify.TypedOp23SettledCloseLongCor
-import Percolator.Verify.TypedOp23SettledCloseShortCor
-import Percolator.Verify.TypedOp23SettledWitness
+import Percolator.Verify.AbstractOp23SettledCloseLongCor
+import Percolator.Verify.AbstractOp23SettledCloseShortCor
+import Percolator.Verify.AbstractOp23SettledWitness
 import Percolator.Verify.AbstractOpenStepOracleMatcher
 import Percolator.Verify.AbstractOpenStepClearTx
 import Percolator.Verify.AbstractOpenStepClaimTx

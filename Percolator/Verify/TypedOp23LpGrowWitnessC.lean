@@ -23,9 +23,9 @@ open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
 open Percolator.OracleAmmMatcher Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.AbstractReduceOnlySeq
-open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23SettledMath
+open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractOp23SettledMath
 open Percolator.Verify.TypedAdlReduceMath
-open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledOracleAmmHyps
+open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractOp23SettledOracleAmmHyps
 open Percolator.Verify.TypedOp23LpGrowModel Percolator.Verify.TypedOp23LpGrowMatcher
 open Percolator.Verify.TypedOp23LpGrowPreHyps Percolator.Verify.TypedOp23LpGrowHyps
 open Percolator.Verify.TypedOp23LpGrowDispatch Percolator.Verify.TypedOp23LpGrowTwoTxLink

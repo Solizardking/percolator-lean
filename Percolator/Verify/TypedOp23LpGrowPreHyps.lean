@@ -21,7 +21,7 @@ open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.Abstract
 open Percolator.Verify.AbstractReduceOnlySpread
 open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedTradeWire3
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledHyps
 open Percolator.Verify.TypedOp23LpGrowModel Percolator.Verify.TypedOp23LpGrowHyps
 
 /-- Hand-off `tradeCore` mode (`2` for close-Long, `3` for close-Short) selected by `tradeNettedCore`. -/

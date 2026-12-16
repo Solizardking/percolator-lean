@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOp23SettledHyps
+import Percolator.Verify.AbstractOp23SettledHyps
 import Percolator.Verify.AbstractLiqMode1HelpersB
 
 /-!
@@ -18,8 +18,8 @@ open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractWindDownLosi
 open Percolator.Verify.TypedGeneralLiveness (kSideOf SyncFits)
 open Percolator.Verify.AbstractLiqMode1HelpersB (allocLeg)
 open Percolator.Verify.AbstractLiqMode1HelpersA (creditedLeg)
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledDeltas
-open Percolator.Verify.TypedOp23SettledHyps
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledDeltas
+open Percolator.Verify.AbstractOp23SettledHyps
 
 /-- Pre-trade LP leg state for hand-off (`mode = 2/3`) and non-flipping `mode = 4`. -/
 inductive LpStartKind where

@@ -16,7 +16,7 @@ open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractWin
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledStep
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledStep
 open Percolator.Verify.TypedOp23LpGrowModel Percolator.Verify.TypedOp23LpGrowPrims
 open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowInv
 open Percolator.Verify.TypedOp23LpGrowStep

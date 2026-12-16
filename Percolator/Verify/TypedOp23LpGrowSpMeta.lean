@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOp23SettledSpMeta2
+import Percolator.Verify.AbstractOp23SettledSpMeta2
 
 /-!
 Unconditional `SpMeta` (`slot` + 8-byte `stackSp` alignment) for `Core.Kernels.tradeCore` on the
@@ -10,7 +10,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.TypedOp23LpGrowSpMeta
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.DoStep Percolator Percolator.Core.Kernels
-open Percolator.Verify.TypedOp23SettledSpMeta Percolator.Verify.TypedOp23SettledSpMeta2
+open Percolator.Verify.AbstractOp23SettledSpMeta Percolator.Verify.AbstractOp23SettledSpMeta2
 
 private theorem psm_ite {α : Type} {c : Prop} [Decidable c] {a b : SolanaM α}
     (ha : PresSpMeta a) (hb : PresSpMeta b) : PresSpMeta (if c then a else b) :=

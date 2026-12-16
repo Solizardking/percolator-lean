@@ -20,7 +20,7 @@ open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.AbstractReduceOnlyGuard Percolator.Verify.AbstractReduceOnlySpread
 open Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledHyps
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledHyps
 open Percolator.Verify.TypedLiveRefresh Percolator.Verify.TypedWithdrawOpenMultiLeg
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedOp23
 open Percolator.Verify.AbstractWinnerFrontedSetup Percolator.Verify.AbstractWinnerFrontedDirectChain

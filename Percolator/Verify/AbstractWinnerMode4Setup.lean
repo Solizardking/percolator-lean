@@ -18,7 +18,7 @@ open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kern
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
 open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowPreHyps
 open Percolator.Verify.TypedOp23LpGrowMatcher
 open Percolator.Verify.AbstractVaultLpOracleAmmFront
@@ -110,24 +110,24 @@ theorem hoPost_meta_eq (kind : LpStartKind) (D : Dex) (M : Market) (HSell HBuy :
     H1.magic = HSell.magic ∧ H1.dex = HSell.dex ∧ H1.owner = HSell.owner := by
   have hSD (D' : Dex) (M' : Market) (H' : PortfolioHeader) (L' : Leg) :
       dexMeta (settleFullD D' M' H' L') = dexMeta D' := by
-    unfold dexMeta settleFullD TypedOp23SettledMath.realizeD settleMidD
+    unfold dexMeta settleFullD AbstractOp23SettledMath.realizeD settleMidD
       AbstractWindDownLosingLeg.waterfallD AbstractWindDownLosingLeg.creditedD
     repeat (first | rfl | split)
   have hRD (D' : Dex) (M' : Market) (pp : UInt64) :
-      dexMeta (TypedOp23SettledMath.realizeD D' M' pp) = dexMeta D' := by
-    unfold dexMeta TypedOp23SettledMath.realizeD
+      dexMeta (AbstractOp23SettledMath.realizeD D' M' pp) = dexMeta D' := by
+    unfold dexMeta AbstractOp23SettledMath.realizeD
     repeat (first | rfl | split)
   have hFD (D' : Dex) (f : UInt64) : dexMeta (hoFeeDex D' f) = dexMeta D' := by
     unfold dexMeta hoFeeDex
     repeat (first | rfl | split)
   have hSM (M' : Market) (H' : PortfolioHeader) (L' : Leg) :
       mktMeta (settleFullM M' H' L') = mktMeta M' := by
-    unfold mktMeta settleFullM TypedOp23SettledMath.realizeM settleMidM
+    unfold mktMeta settleFullM AbstractOp23SettledMath.realizeM settleMidM
       AbstractWindDownLosingLeg.waterfallM AbstractWindDownLosingLeg.creditedM
     repeat (first | rfl | split)
   have hRM (M' : Market) (pp : UInt64) :
-      mktMeta (TypedOp23SettledMath.realizeM M' pp) = mktMeta M' := by
-    unfold mktMeta TypedOp23SettledMath.realizeM
+      mktMeta (AbstractOp23SettledMath.realizeM M' pp) = mktMeta M' := by
+    unfold mktMeta AbstractOp23SettledMath.realizeM
     repeat (first | rfl | split)
   have hDM (M' : Market) (L' : Leg) (r : UInt64) :
       mktMeta (AbstractReduceOnlyCoreHelpers.debitedMkt M' L' r) = mktMeta M' := by
@@ -142,7 +142,7 @@ theorem hoPost_meta_eq (kind : LpStartKind) (D : Dex) (M : Market) (HSell HBuy :
     all_goals rfl
   have hSH (H' : PortfolioHeader) (M' : Market) (L' : Leg) :
       hdrMeta (settleFullH M' H' L') = hdrMeta H' := by
-    unfold hdrMeta settleFullH TypedOp23SettledMath.realizeH
+    unfold hdrMeta settleFullH AbstractOp23SettledMath.realizeH
     repeat (first | rfl | split)
   have hD : dexMeta (hoPostDex kind D M HSell HBuy LSell LBuy mktKey qty) = dexMeta D := by
     unfold hoPostDex lpSettleD flatSettleD

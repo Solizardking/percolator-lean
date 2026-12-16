@@ -18,7 +18,7 @@ open LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.TypedArrayAuto
 open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
 open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowPreHyps
 open Percolator.Verify.TypedOp23LpGrowMatcher Percolator.Verify.TypedOp23LpGrowDispatch
 open Percolator.Verify.AbstractVaultLpOracleAmmFront

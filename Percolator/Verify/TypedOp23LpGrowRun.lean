@@ -13,7 +13,7 @@ open LeanSVM.Verify.HandlerAuto Percolator Percolator.Core.Kernels Percolator.Co
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeStep
 open Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.TypedOp23LpGrowModel
 open Percolator.Verify.TypedOp23LpGrowPrims Percolator.Verify.TypedOp23LpGrowHyps
 open Percolator.Verify.TypedOp23LpGrowInv Percolator.Verify.TypedOp23LpGrowStep
 open Percolator.Verify.TypedOp23LpGrowMid

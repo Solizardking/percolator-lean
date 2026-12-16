@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedOp23LpGrowDispatch
-import Percolator.Verify.TypedOp23SettledOracleAmmDispatch
+import Percolator.Verify.AbstractOp23SettledOracleAmmDispatch
 
 /-!
 Two-transaction compiled LP-flip building blocks (Issue #157):
@@ -24,9 +24,9 @@ open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedMatche
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedOp23BatchDispatch Percolator.Verify.TypedOp23OracleAmmQuote
-open Percolator.Verify.TypedOp23OracleAmmDispatch Percolator.Verify.TypedOp23SettledMath
-open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledDispatchOffer
-open Percolator.Verify.TypedOp23SettledOracleAmmHyps Percolator.Verify.TypedOp23SettledOracleAmmDispatch
+open Percolator.Verify.TypedOp23OracleAmmDispatch Percolator.Verify.AbstractOp23SettledMath
+open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractOp23SettledDispatchOffer
+open Percolator.Verify.AbstractOp23SettledOracleAmmHyps Percolator.Verify.AbstractOp23SettledOracleAmmDispatch
 
 /-- Account-state link between Tx 1's post-state `sMid` and Tx 2's pre-state `s2Pre`:
     every Core account (Dex, Market, Taker Portfolio, LP Portfolio, all 8 leg slots of both

@@ -1,7 +1,7 @@
 import Percolator.Verify.AbstractWinnerDeferredChain
 import Percolator.Verify.AbstractWinnerFastCpiData
 import Percolator.Verify.AbstractWinnerFrontedWitnessBase
-import Percolator.Verify.TypedOp23SettledWitnessOffer
+import Percolator.Verify.AbstractOp23SettledWitnessOffer
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -19,8 +19,8 @@ open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs Perco
 open Percolator.Verify.TypedTradeCloseStep Percolator.Verify.AbstractReduceOnlyMatcherCpi
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.TypedMatcherBatchLoop (offerLimitOk offerLongPfl offerShortPfl)
-open Percolator.Verify.TypedOp23SettledHyps Percolator.Verify.TypedOp23SettledOracleAmmHyps
-open Percolator.Verify.TypedOp23SettledWitnessOffer Percolator.Verify.AbstractWinnerFrontedWitnessBase
+open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractOp23SettledOracleAmmHyps
+open Percolator.Verify.AbstractOp23SettledWitnessOffer Percolator.Verify.AbstractWinnerFrontedWitnessBase
 open Percolator.Verify.AbstractVaultLpOracleAmmFront (matcherFront_wire)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup

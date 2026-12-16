@@ -29,8 +29,8 @@ open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchDispatch
 open Percolator.Verify.TypedOp23OracleAmmQuote Percolator.Verify.TypedOp23OracleAmmDispatch
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledOracleAmmHyps
-open Percolator.Verify.TypedOp23SettledOracleAmmDispatch
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledOracleAmmHyps
+open Percolator.Verify.AbstractOp23SettledOracleAmmDispatch
 open Percolator.Verify.TypedOp23LpGrowModel Percolator.Verify.TypedOp23LpGrowMatcher
 open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowPreHyps
 open Percolator.Verify.TypedOp23LpGrowDispatch Percolator.Verify.TypedOp23LpGrowTwoTxLink

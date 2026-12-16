@@ -21,7 +21,7 @@ open Percolator.Verify.AbstractLiqMode1HelpersA (creditLegRaw_exists)
 open Percolator.Verify.AbstractLiqMode1StackFrame (creditLegRaw_belowSp)
 open Percolator.Verify.TypedKernelInvPfl (creditLegRaw_stack)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
-open Percolator.Verify.TypedOp23SettledMath Percolator.Verify.TypedOp23SettledStep
+open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledStep
 open Percolator.Verify.TypedOp23LpGrowModel Percolator.Verify.TypedOp23LpGrowPrims
 open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowInv
 open Percolator.Verify.TypedOp23LpGrowStep Percolator.Verify.TypedOp23LpGrowFee

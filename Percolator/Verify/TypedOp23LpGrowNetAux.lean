@@ -20,7 +20,7 @@ open Percolator.Verify.TypedAdlTradeStep Percolator.Verify.AbstractWindDownAndLi
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1HelpersB (findLegLoop_miss)
 open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
-open Percolator.Verify.TypedOp23SettledSpMeta Percolator.Verify.TypedOp23LpGrowModel
+open Percolator.Verify.AbstractOp23SettledSpMeta Percolator.Verify.TypedOp23LpGrowModel
 open Percolator.Verify.TypedOp23LpGrowHyps Percolator.Verify.TypedOp23LpGrowTradeCore
 
 theorem legCloseCapU64_zero_of_miss {m p : Ptr} {mid : UInt64} {targetSide : UInt8}
