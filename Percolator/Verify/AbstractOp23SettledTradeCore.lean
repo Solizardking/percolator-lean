@@ -17,7 +17,7 @@ open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeHyps
 open Percolator.Verify.TypedAdlTradeStep Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg foreign_gone hdr_pfl)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledDeltas
 open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractOp23SettledStep
 

@@ -129,7 +129,7 @@ private def mkMode0 (b : Bool) : AbstractLiqMultiCompleteA.MultiLegMode0Conditio
     cases b
     all_goals exact ⟨by decide +kernel, by decide +kernel⟩
   let clockMem : MemStackOr (fixState b) (clkOf (fixState b)) (fun _ => False) :=
-    (TypedTradeWire3.getClockSlot_stepB hRm hr.2.2.2.2.2.2.2.2.2.1).2.2.1.weaken hRm.2 (fun _ h => h)
+    (AbstractTradeWire3.getClockSlot_stepB hRm hr.2.2.2.2.2.2.2.2.2.1).2.2.1.weaken hRm.2 (fun _ h => h)
   { dex := a0, mkt := a1, victim := a2, liqTok := a3, mint := a4, vault := a5, tokProg := a6,
     ix := ix, pid := pid, sIn := clkOf (fixState b), nAcc := 8, trailStart := a7,
     D := Dex.read (fixState b) d, M := Market.read (fixState b) CoverageWitness.m0,

@@ -53,7 +53,7 @@ theorem tail_zero_c1 {f : UInt64 → Leg}
   AbstractOp23LpGrowWitnessC2Pre.tail_eq_c2 h j hj h0 h1
 
 theorem gC1_mcDisj : ∀ x, inSpan gMcDataV AmmOff.size x →
-    ¬ TypedTradeWire3.QuadWall gDDataV gMkt1DataV gTakerDataV gLpDataV x := by
+    ¬ AbstractTradeWire3.QuadWall gDDataV gMkt1DataV gTakerDataV gLpDataV x := by
   intro x hx hqw
   have hB : gDDataV.toNat + Dex.size.toNat ≤ gMcDataV.toNat ∧
       gMcDataV.toNat + AmmOff.size.toNat ≤ gMkt1DataV.toNat ∧

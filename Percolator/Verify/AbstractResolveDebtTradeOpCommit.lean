@@ -10,7 +10,7 @@ committed transaction to `DebtChainInv` on the committed `AccountDb`. Pure accou
 -/
 namespace Percolator.Verify.AbstractResolveDebtTradeOpCommit
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
+open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto AbstractTradeWire3
 open TxCommitFrame Classical
 open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT3
 open Percolator.Core.Kernels hiding getClockSlot

@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math FrameAuto Agav
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedCoreNoninterference
 open Percolator.Verify.TypedSimpleSpecs Percolator.Verify.TypedVaultSpecs Percolator.Verify.TypedCoreExactRules
-open Percolator.Verify.TypedSimpleWire Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.TypedSimpleWire Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractOpenOwnerSimpleVault Percolator.Verify.AbstractOpenOwnerKernelRules
 open Percolator.Verify.AbstractOpenOwnerMatcherPrefix Percolator.Verify.TypedOpenEquityKernels
 open Percolator.Verify.AbstractOpenStepDefs
@@ -195,7 +195,7 @@ theorem handleTradeWithMatcher_step_equity
     ctx.hSettleC0 ctx.hSettleC1 ctx.hSettleC2 ctx.hSettleC3 ctx.hSettleC4 ctx.hNd5 ctx.hMcSz
     (ctx.hSettleMemPre.weaken fun _ ⟨j, hj, r⟩ => ⟨j, (List.mem_singleton.mp hj) ▸ List.mem_cons_self, r⟩)
     ctx.dex ctx.taker ctx.lp ctx.hMkts hMktPre (fun j _ => ctx.hSettleMktArr j) ctx.hTail
-  have hLoopStack := TypedTradeWire3.MemBelowBoundOr.to_memStackOr
+  have hLoopStack := AbstractTradeWire3.MemBelowBoundOr.to_memStackOr
     (Nat.le_trans ctx.hArgsFit (Nat.le_trans (Nat.le_add_right _ _)
       (Nat.le_trans ctx.hCtxMkt (Nat.le_trans (Nat.le_add_right _ _) ctx.hMktHi)))) hLoopMem
   have hMLen := ctx.hMLen

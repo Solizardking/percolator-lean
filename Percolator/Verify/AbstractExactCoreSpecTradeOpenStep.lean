@@ -12,7 +12,7 @@ with the credits and margin checks (`WriteRun`), each with the stack room availa
 -/
 namespace Percolator.Verify.AbstractExactCoreSpecTradeOpenStep
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
-open TypedChainComposition TypedTradeWire3 Percolator.Core.Kernels.Specs
+open TypedChainComposition AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractPoolBucketTradeRules AbstractExactCoreSpecTradeCloseStep
 open AbstractExactCoreSpecTradeOpenCalc AbstractExactCoreSpecTradeOpenFee

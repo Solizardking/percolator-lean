@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractOp23SettledWitnessOffer
 open LeanSVM LeanSVM.Verify Percolator.Core.Kernels Percolator.Verify.AbstractOp23SettledMath
 open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.TypedGeneralLiveness
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractOp23SettledBatchModel Percolator.Verify.AbstractOp23SettledBatchHyps
 open Percolator.Verify.AbstractOp23SettledWitnessFixture Percolator.Verify.AbstractOp23SettledWitnessVals
 

@@ -16,7 +16,7 @@ open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.Abstract
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator.OracleAmmMatcher Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedOp23OracleAmmQuote Percolator.Verify.AbstractOp23SettledHyps
 open Percolator.Verify.AbstractOp23SettledOracleAmmHyps
 

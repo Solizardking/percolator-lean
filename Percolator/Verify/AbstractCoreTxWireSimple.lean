@@ -101,7 +101,7 @@ private theorem resolveMarket_pres (law : MktLaw P) (h : AllMkts P w.progId w.de
     AllMkts P w.progId w.dexKey (commitTx c metas signers t) := by
   obtain ⟨b, d, m, _, hd, hm, dl, ml, _, pf, mem, _, rm, tail⟩ :=
     (resolveMarket_effect bounds run).2
-  have frTail := (TypedTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
+  have frTail := (AbstractTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
     hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
       (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
   have frame := ((mem.weaken fun _ => Or.inr).trans_same frTail).weaken
@@ -118,7 +118,7 @@ private theorem resolveMarket_pres (law : MktLaw P) (h : AllMkts P w.progId w.de
     obtain ⟨a2, ha2, _, _, _, read⟩ := Market.readBytes_commitTx b.tx rfl frame (b.allNonDup 1) hm
       (ml.2.1 ▸ Nat.le_refl _) b.mkt_writable
     cases Option.some.inj (ha2.symm.trans ha.1)
-    have ident := (TypedTradeWire1.sweepResolvedDust_id pf tail).1.2
+    have ident := (AbstractTradeWire1.sweepResolvedDust_id pf tail).1.2
     have hDex : (mktOf a).dex = (mktOf m).dex := by
       have hd1 : (mktOf a).dex = (Market.read t b.mktData).dex := congrArg Market.dex read
       rw [hd1, ident.2.1, rm]

@@ -174,7 +174,7 @@ theorem resolveMarket_commit_post_facts (w : TypedWorld)
   have hmPre : m = pre.nav.market := Option.some.inj ((hMktKeyEq ▸ hm).symm.trans pre.bound.market)
   have hm0Eq : m0 = pre.nav.market := Option.some.inj ((hMktKeyEq0 ▸ hm0).symm.trans pre.bound.market)
   subst m0
-  have frTail := (TypedTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
+  have frTail := (AbstractTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
     hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
       (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
   have frame := ((mem.weaken fun _ => Or.inr).trans_same frTail).weaken

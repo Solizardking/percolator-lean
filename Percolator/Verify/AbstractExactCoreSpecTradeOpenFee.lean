@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeOpenFee
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.MathAuto
 open LeanSVM.Verify.PeelFrameAuto hiding pubkeyIsZero StackRoom StackStep
 open LeanSVM.Verify.SvmPeel LeanSVM.Math Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.AbstractExactCoreSpecSettleModel Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractExactCoreSpecSettleModel Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.AbstractExactCoreSpecDuo Percolator.Verify.AbstractExactCoreSpecSpread
 open Percolator.Verify.AbstractExactCoreSpecTradeOpenCalc
 open Percolator.Verify.AbstractPoolBucketTradeRules (setCap_sf fee_rule premium_rule)

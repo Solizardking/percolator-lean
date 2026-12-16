@@ -13,7 +13,7 @@ for the spread and the fee block, legacy per-kernel debt rules for the rest).
 -/
 namespace Percolator.Verify.AbstractResolveDebtHandoffTail
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
+open LeanSVM.Verify.MathSpecs AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
 open TypedResolveFrontedDebt TypedPnlSolvent

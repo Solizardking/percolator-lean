@@ -19,7 +19,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedChainComposition
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2 Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
 open Percolator.Verify.TypedLiqFeeCpi Percolator.Verify.TypedLiqPrefix
 open Percolator.Verify.TypedLiqNoLoop Percolator.Verify.TypedLiqFeeStep

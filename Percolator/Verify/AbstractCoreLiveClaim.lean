@@ -4,7 +4,7 @@ namespace Percolator.Verify.AbstractCoreLiveClaim
 
 open AbstractCoreLiveInsBuf AbstractCoreLiveRefresh AbstractCoreLiveSweep LeanSVM LeanSVM.Verify TypedChainComposition
 open AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty LeanSVM.Verify.PeelFrameAuto
-open TypedCoreInsBufLink TypedTradeWire1 Percolator.Core.Kernels.Specs Percolator.Core.Kernels
+open TypedCoreInsBufLink AbstractTradeWire1 Percolator.Core.Kernels.Specs Percolator.Core.Kernels
 attribute [local instance] refresh_require_market
 
 /-- Resolution derives both financial laws and establishes zero fronting from compiled execution. -/
@@ -77,7 +77,7 @@ private theorem claim_tail_records {d m p i : Ptr} (pf : PFrame d m p) (hi : i.t
     repeat' (first | ctx_peel_step h | unlet_run h | split at h)
     all_goals
       obtain ⟨_, mid, free, sweep⟩ := (bind_ok_iff ..).mp h
-      have same := (TypedTradeWire3.freeLegIfEmpty_pres pf hi free).2.1
+      have same := (AbstractTradeWire3.freeLegIfEmpty_pres pf hi free).2.1
       refine ⟨mid, sweep, ?_, ?_⟩
       · rw [same, c.rm]
         all_goals

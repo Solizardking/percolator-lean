@@ -123,11 +123,11 @@ theorem handleLiquidate_mode1_exact {input : Ptr} {s sPost : SvmState} (hSp : St
     settleAndRefreshLeg_spec pfV hiV curSlot false sIn sSettle 0 rfl rfl rfl rfl hRmIn hSF hRW hSettleRun
   have hMktMagicS : (Market.read s m).magic = MAGIC_MARKET := by
     have hD := hDMP
-    unfold checkDMP TypedTradeWire1.DMPChecks at hD
+    unfold checkDMP AbstractTradeWire1.DMPChecks at hD
     iterate 4 obtain ⟨_, _, hD⟩ := SvmPeel.bind_pureM_ok hD
     obtain ⟨⟨_, _, hMag⟩, _⟩ := PeelFrameAuto.bind_checkOwnedMagic_ok hD
     simpa only [Market.read, Market.magicOff, UInt64.add_zero, m, AccountView.dataPtr] using hMag
-  have hVSetPres := TypedTradeWire3.settleAndRefreshLeg_pres pfV hiV curSlot
+  have hVSetPres := AbstractTradeWire3.settleAndRefreshLeg_pres pfV hiV curSlot
     ((findLegLoop_spec (h := hLoc)).2.elim (·.2.2.1.1) fun bad => absurd (bad.1 ▸ hiV) (by decide)) hRmIn hSettleRun
   obtain ⟨hCurTokS, hFeeMkt, fr, hFeeVPort, hFeeVLeg, hFeeKHdr, hFeeKLegs, hFeeKPort, hRmFee⟩ :=
     feeStage pfV hiV hTokV hTokDisj (hKeepDisj n keeper hNum hNine)

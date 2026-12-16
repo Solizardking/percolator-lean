@@ -4,7 +4,7 @@ import LeanSVM.Verify.Hygiene
 /-!
 # Kernel `QOiRaw` Preservation via `IdK` (Issue #135)
 
-Proves via `TypedTradeWire1.IdK` that `sweepResolvedDust`, `syncLegMargins`, `debitLegRaw`,
+Proves via `AbstractTradeWire1.IdK` that `sweepResolvedDust`, `syncLegMargins`, `debitLegRaw`,
 `creditLegRaw`, `freeLegIfEmpty`, `realizeWinnerPnl`, and `settleAndRefreshLeg` never modify
 `Market`'s four OI / rawBasis fields `[m + 208, m + 240)`.
 -/
@@ -12,7 +12,7 @@ Proves via `TypedTradeWire1.IdK` that `sweepResolvedDust`, `syncLegMargins`, `de
 namespace Percolator.Verify.AbstractCoreSpecIdK
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs TypedTradeWire1 AbstractCoreSpecDefs
+open Percolator.Core.Kernels.Specs AbstractTradeWire1 AbstractCoreSpecDefs
 
 def SfOR (d m p lp b o w : UInt64) : Prop :=
   (b = d ∧ o.toNat + w.toNat ≤ Dex.size.toNat) ∨

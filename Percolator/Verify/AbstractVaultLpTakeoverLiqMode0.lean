@@ -38,7 +38,7 @@ theorem mode0Phase_frame {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64}
   obtain ⟨-, -, -, -, -, -, fw⟩ := freeLegIfEmpty_preserves_lockedMm pf hi stop t free
   have db := debitLegRaw_preserves_inv pf hi mid stop (hMid.2.room_after (need := 40) (room.mono (by omega))) debit
   exact (hMid.1.trans_same db.2.2.2).trans_same
-    (fw.weaken fun _ h => Or.inr (Or.inr (TypedTradeWire3.legPtrAt_inSpan_pfl pf hi h)))
+    (fw.weaken fun _ h => Or.inr (Or.inr (AbstractTradeWire3.legPtrAt_inSpan_pfl pf hi h)))
 
 /-- A `MemStackOr` step whose write set misses a header byte of a non-dup slot keeps that byte. -/
 theorem hdr_kept {cs s1 s2 : SvmState} {specs : List SerializedAccSpec} {ixLen : UInt64}

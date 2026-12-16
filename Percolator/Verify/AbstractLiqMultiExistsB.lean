@@ -177,7 +177,7 @@ theorem findMktInTrailLoop_congr {s t : SvmState} {Wall : Ptr → Prop} (hfr : M
 theorem legPtrAt_disj_op17Wall {d m p : Ptr} (pf : PFrame d m p) {i j : UInt64}
     (hi : i.toNat < 8) (hj : j.toNat < 8) (hne : j ≠ i) {x : Ptr}
     (hx : inSpan (legPtrAt p j) Leg.size x) : ¬ Op17Wall d m p (legPtrAt p i) x := by
-  have hp := TypedTradeWire3.legPtrAt_inSpan_pfl pf hj hx
+  have hp := AbstractTradeWire3.legPtrAt_inSpan_pfl pf hj hx
   have := legPtrAt_toNat pf hj
   change (legPtrAt p j).toNat ≤ x.toNat ∧ x.toNat < (legPtrAt p j).toNat + 104 at hx
   rintro (hd | hm | hh | hl)

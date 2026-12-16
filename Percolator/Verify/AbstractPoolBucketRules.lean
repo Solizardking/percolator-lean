@@ -12,7 +12,7 @@ per-bucket measures `pb 0` and `pb 1` (`Bd.of_law`).
 namespace Percolator.Verify.AbstractPoolBucketTradeRules
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
+open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto AbstractTradeWire3
 open TxCommitFrame Classical
 open AbstractMarketSumsTransport AbstractMarketSumsT1 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
@@ -40,7 +40,7 @@ structure PBQuad where
 
 abbrev PBQuad.QF (Q : PBQuad) : Prop := QuadFrame Q.d Q.m (Q.p true) (Q.p false)
 
-theorem _root_.Percolator.Verify.TypedTradeWire3.QuadFrame.pfb' {Q : PBQuad} (qf : Q.QF) :
+theorem _root_.Percolator.Verify.AbstractTradeWire3.QuadFrame.pfb' {Q : PBQuad} (qf : Q.QF) :
     ∀ b, PFrame Q.d Q.m (Q.p b)
   | true => qf.pfL
   | false => qf.pfS

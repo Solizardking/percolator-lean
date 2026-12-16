@@ -9,7 +9,7 @@ structure TakeoverResources (s : SvmState) where
   (dex mkt victim tokProg kp ko : AccountView) (pid : Ptr) (nAcc : UInt64) (freshCtx : Ptr)
   (ctxNonzero : freshCtx ≠ 0) (i k slot : UInt64) (D : Dex) (M : Market) (H : PortfolioHeader) (L : Leg)
   (HK : PortfolioHeader) (LK : Leg)
-  frame : TypedTradeWire3.QuadFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
+  frame : AbstractTradeWire3.QuadFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
     (AccountView.dataPtr victim) (AccountView.dataPtr kp)
   (idx : i.toNat < 8) (kidx : k.toNat < 8)
   reads : Ctx s s (AccountView.dataPtr dex) (AccountView.dataPtr mkt) (AccountView.dataPtr victim)
@@ -19,7 +19,7 @@ structure TakeoverResources (s : SvmState) where
   (room : StackRoom s 1000) (nine : decide (nAcc ≥ 9) = true)
   cursors : AccountView.nextCursor tokProg s = .ok kp s ∧ AccountView.nextCursor kp s = .ok ko s
   guards : AbstractLiqMode1Base.TakerGuards dex victim kp ko pid s
-  marketKey : ∀ u, MemStackOr s u (TypedTradeWire3.QuadWall (AccountView.dataPtr dex)
+  marketKey : ∀ u, MemStackOr s u (AbstractTradeWire3.QuadWall (AccountView.dataPtr dex)
       (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) →
     readPubkey u (AccountView.keyPtr mkt) = L.market
   keyValid : SpanValid (AccountView.keyPtr mkt) 32
@@ -49,7 +49,7 @@ structure TakeoverResources (s : SvmState) where
   (ctxLength : s.readU64 (freshCtx + 16) = 1) (ctxHead : s.readU64 mktArr = mkt) (nonzero : mkt ≠ 0)
   (magic : M.magic = MAGIC_MARKET)
   fresh : (if slot ≥ M.lastOracleSlot then slot - M.lastOracleSlot else 0) ≤ M.maxStaleness
-  pubkeys : ∀ u, MemStackOr s u (TypedTradeWire3.QuadWall (AccountView.dataPtr dex)
+  pubkeys : ∀ u, MemStackOr s u (AbstractTradeWire3.QuadWall (AccountView.dataPtr dex)
       (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) →
     readPubkey u (AccountView.ownerPtr mkt) = readPubkey u pid ∧
     u.readU64 (mkt + ABI.accDataLenOffset) = Market.size

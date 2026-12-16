@@ -9,9 +9,9 @@ fee-transfer branches: zero fee, SPL Token v1, and Token-2022).
 -/
 namespace Percolator.Verify.AbstractCoreLiveFrameLiq
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.TypedTradeWire1
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
-open Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4 Percolator.Verify.TypedTradeWire2
+open Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedCoreMarketIdKernels Percolator.Verify.TypedCoreMarketIdLiq
 open Percolator.Verify.AbstractCoreLiveFrameVault
 private theorem lt3 : ∀ j ∈ [0, 1, 2], j < 3 := by decide

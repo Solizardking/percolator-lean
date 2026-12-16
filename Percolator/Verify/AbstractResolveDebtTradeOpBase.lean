@@ -13,7 +13,7 @@ key-context helpers are the step-free ones of the former `AbstractResolveDebtT30
 -/
 namespace Percolator.Verify.AbstractResolveDebtTradeOpBase
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
+open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto AbstractTradeWire3
 open TxCommitFrame Classical
 open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT3
 open Percolator.Core.Kernels hiding getClockSlot

@@ -19,7 +19,7 @@ open Percolator Percolator.OracleAmmMatcher Percolator.Core Percolator.Core.Kern
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractReduceOnlyMatcherCpi
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlySeq
-open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractOp23SettledOracleAmmHyps
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup
 open Percolator.Verify.AbstractWinnerFrontedFixture

@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeUse
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractCoreSpecDefs Percolator.Verify.AbstractCoreSpecIdK
 open Percolator.Verify.AbstractExactCoreSpecTradeState Percolator.Verify.AbstractExactCoreSpecTradeModel
 open Percolator.Verify.AbstractExactCoreSpecTradeBilatAlgebra
@@ -53,7 +53,7 @@ theorem tradeCore_handoff_oiLeRaw (qf : QuadFrame d m pL pS) (room : StackRoom s
   obtain ⟨s1, s3, s4, s5, iL, iS, oiSide, rMktSide, x, sx, p, hiL, hiS, -, -, -, rd, -, -, -⟩ :=
     tradeCore_handoff_exact qf room hm h
   have e1 := (QOiRaw.of_stackOnly qf.pfL.vm (p.clock.to_memStackOr room.2)).toEq qf.pfL.vm
-  obtain ⟨-, -, -, -, -, mem, sp3, -⟩ := TypedTradeWire3.findOrAllocLegSlot_pres qf.pfS _ _ p.alloc
+  obtain ⟨-, -, -, -, -, mem, sp3, -⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres qf.pfS _ _ p.alloc
   have room1 : StackRoom s1 1016 := StackStep.room_after (need := 1016) room p.clockStack
   have e3 := (QOiRaw.of_disj_span qf.pfS.vm qf.pfS.mp (mem.to_memStackOr room1.2)).toEq qf.pfS.vm
   obtain ⟨x4, set1⟩ := p.settleL

@@ -22,7 +22,7 @@ open Percolator.Verify.TypedMatcherBatchLoop (offerLimitOk offerLongPfl offerSho
 open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractOp23SettledOracleAmmHyps
 open Percolator.Verify.AbstractOp23SettledWitnessOffer Percolator.Verify.AbstractWinnerFrontedWitnessBase
 open Percolator.Verify.AbstractVaultLpOracleAmmFront (matcherFront_wire)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractWinnerFrontedOp23Core Percolator.Verify.AbstractWinnerFrontedSetup
 open Percolator.Verify.AbstractWinnerFrontedDirectChain Percolator.Verify.AbstractWinnerFrontedFixture
 open Percolator.Verify.AbstractWinnerFrontedHarness Percolator.Verify.AbstractWinnerFastCpiBase

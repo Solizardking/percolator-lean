@@ -15,7 +15,7 @@ bound to the foreign DEX and so carry zero credit for `w.dexKey`: the result is 
 -/
 namespace Percolator.Verify.AbstractPortfolioSumsTrace
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedChainSums.Transport
-open TypedTradeWire3
+open AbstractTradeWire3
 /-- A traded portfolio bound to another DEX has that DEX's credit before and after the commit. -/
 theorem trade_side_dex {c metas signers ix pid n} {sPost : SvmState}
     {b : TxSlotBundle c metas signers ix pid n} {i : Fin n} {X : Pubkey}
@@ -62,9 +62,9 @@ theorem trade_preserves_portfolioSums {w : TypedWorld} {op : LiveOp}
     PortfolioSums w.progId (commitTx c metas signers sPost) w.dexKey := by
   have pos : 0 < metas.length := by
     rcases trade with rfl | rfl
-    · obtain ⟨len, _⟩ := TypedTradeWire3.handleTrade_credit_spec w bounds run
+    · obtain ⟨len, _⟩ := AbstractTradeWire3.handleTrade_credit_spec w bounds run
       omega
-    · obtain ⟨len, _⟩ := TypedTradeWire3.handleTradeWithMatcher_credit_spec bounds policy run
+    · obtain ⟨len, _⟩ := AbstractTradeWire3.handleTradeWithMatcher_credit_spec bounds policy run
       omega
   cases metas with
   | nil => exact absurd pos (by simp)
@@ -74,9 +74,9 @@ theorem trade_preserves_portfolioSums {w : TypedWorld} {op : LiveOp}
         (key ▸ sums)
       rwa [key] at done
     · rcases trade with rfl | rfl
-      · obtain ⟨_, _, _, _, _, _, _, evidence⟩ := TypedTradeWire3.handleTrade_credit_spec w bounds run
+      · obtain ⟨_, _, _, _, _, _, _, evidence⟩ := AbstractTradeWire3.handleTrade_credit_spec w bounds run
         exact foreign_trade_preserves_portfolioSums evidence inv key sums
-      · obtain ⟨_, evidence⟩ := TypedTradeWire3.handleTradeWithMatcher_credit_spec bounds policy run
+      · obtain ⟨_, evidence⟩ := AbstractTradeWire3.handleTradeWithMatcher_credit_spec bounds policy run
         exact foreign_trade_preserves_portfolioSums evidence inv key sums
 /-- **W17.** Every one of the 21 live opcodes of `Core.dispatch` preserves `PortfolioSums`. -/
 theorem live_op_preserves_portfolioSums {w : TypedWorld} {o : LiveOp}

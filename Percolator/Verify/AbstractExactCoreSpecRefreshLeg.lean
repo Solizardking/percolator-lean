@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import Percolator.Verify.TypedCommitAndSplBridge
 import LeanSVM.Verify.Hygiene
 /-!
@@ -12,7 +12,7 @@ Invariant towers consume `RefreshRun` instead of re-running the handler byte by 
 namespace Percolator.Verify.AbstractExactCoreSpecRefreshLeg
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedTradeWire1 AgaveAuto TxCommitFrame Classical
+open TypedChainComposition AbstractTradeWire1 AgaveAuto TxCommitFrame Classical
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
   ⟨PureM.requireKeyEq _ _ _⟩
 

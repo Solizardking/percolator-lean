@@ -7,9 +7,9 @@ The takeover (mode 1) commit over victim and takeover portfolios, and `handleLiq
 namespace Percolator.Verify.AbstractPortfolioSumsT2
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs Percolator
 open LeanSVM.Math
-open TypedChainComposition TypedChainSums TypedTradeWire1 TypedLiqPhases
+open TypedChainComposition TypedChainSums AbstractTradeWire1 TypedLiqPhases
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedKernelInvPfl
-open TypedTradeWire2 AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
+open AbstractTradeWire2 AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open TypedChainSums.Transport
 /-- Commit mode-1 liquidation across the victim and takeover portfolios. -/

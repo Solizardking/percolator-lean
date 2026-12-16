@@ -3,8 +3,8 @@ import Percolator.Verify.AbstractCoreLiveMatcherPrefix
 namespace Percolator.Verify.AbstractCoreLiveLiqEffects
 
 open AbstractCoreLiveInsBuf AbstractCoreLiveRefresh AbstractCoreLiveSweep AbstractCoreLiveClaim LeanSVM LeanSVM.Verify
-open TypedChainComposition AbstractInsuranceSpecs LeanSVM.Verify.AgaveAuto TypedCoreInsBufLink TypedTradeWire1
-open Percolator.Core.Kernels.Specs Percolator.Core.Kernels TypedTradeWire2 AbstractLiqMode1Base TypedLiqPhases
+open TypedChainComposition AbstractInsuranceSpecs LeanSVM.Verify.AgaveAuto TypedCoreInsBufLink AbstractTradeWire1
+open Percolator.Core.Kernels.Specs Percolator.Core.Kernels AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases
 open TypedLiqId TypedKernelInvPfl Core.TradeAndLiqOps
 
 section
@@ -115,7 +115,7 @@ private theorem raw_effect {d m p i raw cur : Ptr} {s t : SvmState} {side : Opti
 
 private theorem free_effect {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8)
     {s t : SvmState} (run : freeLegIfEmpty p i s = .ok () t) : FinancialEffect s t d m :=
-  FinancialEffect.of_mkt_eq (TypedTradeWire3.freeLegIfEmpty_pres pf hi run).2.1
+  FinancialEffect.of_mkt_eq (AbstractTradeWire3.freeLegIfEmpty_pres pf hi run).2.1
 theorem adl_step {a b r : UInt64} {s t : SvmState} (room : MathSpecs.StackRoom s 8)
     (h : deriveAdlU64 a b s = .ok r t) : MathSpecs.StackStep s t 8 ∧ MemStackOr s t (fun _ => False) :=
   ⟨(deriveAdlU64_spec room h).2.2.1, (deriveAdlU64_spec room h).2.2.2.1⟩
@@ -139,7 +139,7 @@ theorem mode1_effect {dex mkt victim takeover : AccountView}
   obtain ⟨j, s4, find, h⟩ := (bind_ok_iff ..).mp (SvmPeel.bind_require_ok h).2
   obtain ⟨hj, _, dx4, mk4, _⟩ :=
     findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW s s4 find
-  obtain ⟨_, active, _, _, _, _, sp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
+  obtain ⟨_, active, _, _, _, _, sp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
   have room4 := room.of_sp_eq sp4
   obtain ⟨_, s6, settle, h⟩ := (bind_ok_iff ..).mp (SvmPeel.bind_require_ok (SvmPeel.bind_loadU8_ok h)).2
   have b6 := (show FinancialEffect s4 s6 dex.dataPtr mkt.dataPtr from
@@ -148,7 +148,7 @@ theorem mode1_effect {dex mkt victim takeover : AccountView}
   have room6 := step6.room_after (need := 400) room4
   obtain ⟨_, s7, raw7, h⟩ := (bind_ok_iff ..).mp h
   have b7 := raw_effect (side := some side) tf.pf hj (room6.mono (by omega)) raw7
-  obtain ⟨_, _, _, _, _, _, step7, _⟩ := TypedTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
+  obtain ⟨_, _, _, _, _, _, step7, _⟩ := AbstractTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
     (act6 ▸ active) (room6.mono (by omega)) raw7
   have room7 := step7.room_after (need := 360) room6
   obtain ⟨_, s8, im, h⟩ := (bind_ok_iff ..).mp h

@@ -11,7 +11,7 @@ Neither `tradeNettedCore` nor `tradeCore` is unfolded here.
 -/
 namespace Percolator.Verify.AbstractResolveDebtNetted
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
+open LeanSVM.Verify.MathSpecs AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractResolveDebtBase AbstractResolveDebtTradeRules AbstractResolveDebtTradeRulesB AbstractResolveDebtTradeRulesF
 open AbstractResolveDebtTradeCoreA AbstractResolveDebtTradeCoreB0

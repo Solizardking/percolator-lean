@@ -11,7 +11,8 @@ Lifts single-slot in-memory book contracts (`DmpBookStep`) on a `DMPCtx` bundle 
 
 namespace Percolator.Verify.AbstractWindDownBookT1Aux
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums TypedTradeWire1
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator
+  TypedChainComposition TypedChainSums AbstractTradeWire1
   AgaveAuto TxCommitFrame AbstractMarketSumsTransport AbstractWindDownBookBase AbstractWindDownBookTransport
   AbstractWindDownBookTransport2 AbstractWindDownBookTransport3 AbstractWindDownBookKernels1 Percolator.Core.Kernels
 open TypedChainSums.Transport (key_ne_dex)

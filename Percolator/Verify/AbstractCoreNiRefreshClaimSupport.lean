@@ -5,7 +5,7 @@ namespace Percolator.Verify.AbstractCoreNiRefreshClaimSupport
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 /-! State effects and the account commit bridge for permissionless flat-portfolio operations. -/
-open TypedChainComposition TypedCoreNoninterference TypedTradeWire1 TypedKernelInvPfl
+open TypedChainComposition TypedCoreNoninterference AbstractTradeWire1 TypedKernelInvPfl
 
 def Flat (s : SvmState) (p : Ptr) : Prop :=
   (∀ i : UInt64, i.toNat < 8 →
@@ -56,7 +56,7 @@ theorem effect_stack {s t : SvmState} {d m p : Ptr} (pf : PFrame d m p)
 
 theorem effect_free {s t : SvmState} {d m p i : Ptr} (pf : PFrame d m p)
     (hi : i.toNat < 8) (run : freeLegIfEmpty p i s = .ok () t) : Effect s t d m p := by
-  obtain ⟨_, _, hh, other, _, _, _, _⟩ := TypedTradeWire3.freeLegIfEmpty_pres pf hi run
+  obtain ⟨_, _, hh, other, _, _, _, _⟩ := AbstractTradeWire3.freeLegIfEmpty_pres pf hi run
   have rel := release_effect (pf.leg hi).vl run
   refine ⟨(o13_free_cert pf hi run).1, fun h => ⟨hh ▸ hr_refl _, ?_⟩⟩
   refine ⟨fun j hj => ?_, hh ▸ h.2⟩

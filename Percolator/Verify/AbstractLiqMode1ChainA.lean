@@ -219,7 +219,7 @@ theorem ctxAt {c pid K} (h : Mode1ChainConditions c pid K) (b : B9 c pid K) (nd 
       legAt b nd (MemStackOr.refl _ _) n ha pf.vp sz i hi, MemStackOr.refl _ _⟩).stackOnly (pf.leg hi) cf
   exact ⟨c0.rd, c0.rm, c0.rh, c0.rl, MemStackOr.refl _ _⟩
 theorem quad9 {c pid K} (h : Mode1ChainConditions c pid K) (b : B9 c pid K) (nd : ∀ j, b.nonDup j = true) :
-    TypedTradeWire3.QuadFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7) := by
+    AbstractTradeWire3.QuadFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7) := by
   obtain ⟨ds, ms, fs, ks⟩ := sizes h b
   have facts (j : Fin 9) := ConstructiveChainAuto.slotFacts b j.isLt (nd j)
   have pfr (n : Fin 9) (h0 : (0 : Fin 9) ≠ n) (h1 : (1 : Fin 9) ≠ n)

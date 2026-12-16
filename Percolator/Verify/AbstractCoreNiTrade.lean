@@ -4,9 +4,9 @@ namespace Percolator.Verify.AbstractCoreNiTrade
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedCoreNoninterference
 open Core.TradeAndLiqOps Core.Kernels Core.Kernels.Specs
-open TypedTradeWire1 TypedTradeWire3 TypedKernelInvPfl
+open AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs
-open TypedTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4
+open AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4
 
 private theorem lt3 {j : Nat} (h : j ∈ [0, 1, 2]) : j < 3 := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at h

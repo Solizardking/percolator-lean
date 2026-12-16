@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractExactCoreSpecSettleAlgebra
 import Percolator.Verify.AbstractExactCoreSpecLiqLeg
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import LeanSVM.Verify.Hygiene
 /-!
 # Exact refinement of the loss phases of `settleAndRefreshLeg` (Issue #171, keystone)

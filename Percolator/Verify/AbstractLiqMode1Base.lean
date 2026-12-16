@@ -42,12 +42,12 @@ theorem requirePortfolioIm_stack (pfl fc cur : UInt64) {s s' : SvmState} (hSp : 
 theorem getClockSlot_stk {r : UInt64} {s s' : SvmState} (hSp : StackRoom s 41)
     (h : Percolator.Core.Kernels.getClockSlot s = .ok r s') :
     MemStackOr s s' (fun _ => False) ∧ StackStep s s' 40 ∧ r = s.slot :=
-  have ⟨hr, hs⟩ := TypedTradeWire3.getClockSlot_stepB hSp h
+  have ⟨hr, hs⟩ := AbstractTradeWire3.getClockSlot_stepB hSp h
   ⟨HandlerAuto.MemBelowSpOr.to_memStackOr hs.2.1 hSp.2, hs.1, hr⟩
 def checkDMP (dex mkt pfl : AccountView) (progId : Ptr) : SolanaM Unit :=
-  TypedTradeWire1.DMPChecks dex mkt pfl progId
+  AbstractTradeWire1.DMPChecks dex mkt pfl progId
 theorem checkDMP_pure (dex mkt pfl : AccountView) (progId : Ptr) : PureM (checkDMP dex mkt pfl progId) := by
-  unfold checkDMP TypedTradeWire1.DMPChecks
+  unfold checkDMP AbstractTradeWire1.DMPChecks
   exact SvmPeel.PureOp.pureM
 theorem requireDexM_pure (m k : Ptr) (e : UInt64) : PureM (Market.require_dex m k e) := PureM.requireKeyEq _ _ _
 theorem requireDexP_pure (m k : Ptr) (e : UInt64) : PureM (PortfolioHeader.require_dex m k e) :=
@@ -57,7 +57,7 @@ theorem vaultMint_pure (d : Ptr) (mint vault tokProg : AccountView) :
   unfold checkDexVaultAndMint Percolator.Core.Kernels.checkTokenProg
   repeat' first | exact SvmPeel.PureOp.pureM | with_reducible refine PureM.bind ?_ fun _ => ?_
 theorem oracleFresh_pure (m : Ptr) (c : UInt64) : PureM (checkOracleFresh m c) :=
-  TypedTradeWire3.checkOracleFresh_pure m c
+  AbstractTradeWire3.checkOracleFresh_pure m c
 theorem legRequireMarket_pure (lp k : Ptr) (e : UInt64) : PureM (Leg.require_market lp k e) := PureM.requireKeyEq _ _ _
 theorem loadOptU8_pure (a b c : UInt64) : PureM (loadOptU8 a b c) := by
   unfold loadOptU8
@@ -85,7 +85,7 @@ theorem settle_keeps {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : 
     (h : settleAndRefreshLeg d m p slotIdx curSlot ab s = .ok rr s') :
     LiqKeeps d m p s s' ∧ StackStep s s' (8 + (8 + 40)) := by
   obtain ⟨hSF, hRW⟩ := TypedCommitAndSplBridge.settleAndRefreshLeg_hSF_hRW_discharge d m p slotIdx ab
-  refine ⟨fun ⟨hI, hC, hP⟩ => ?_, ((TypedTradeWire1.settle_idk pf hi curSlot ab).run (fun _ => hSp) h).1⟩
+  refine ⟨fun ⟨hI, hC, hP⟩ => ?_, ((AbstractTradeWire1.settle_idk pf hi curSlot ab).run (fun _ => hSp) h).1⟩
   obtain ⟨_, _, _, _, c, hk, hlk⟩ :=
     settleAndRefreshLeg_preserves_inv pf hi curSlot ab s s' rr rfl rfl rfl rfl hSp hSF hRW hI hC h
   exact ⟨⟨c.rm ▸ hk.1, c.rd ▸ hk.2.2.2.2.2, show _ = _ from c.rh ▸ hlk hP⟩, c.rm ▸ hk.2.1,
@@ -227,7 +227,7 @@ theorem liquidation_accounts (hB : AgaveTxBounds c metas signers ix) (hCpi : Ver
     (checks : checkDMP dex mkt pfl pid (preCpi hCpi) = .ok () (preCpi hCpi))
     (md : Market.require_dex mkt.dataPtr dex.keyPtr PErr.dexMismatch (preCpi hCpi) = .ok () (preCpi hCpi))
     (pd : PortfolioHeader.require_dex pfl.dataPtr dex.keyPtr PErr.dexMismatch (preCpi hCpi) = .ok () (preCpi hCpi)) :
-    ∃ (b : TxSlotBundle c metas signers ix progId 7) (u : TypedTradeWire1.DMPCtx c metas signers ix progId),
+    ∃ (b : TxSlotBundle c metas signers ix progId 7) (u : AbstractTradeWire1.DMPCtx c metas signers ix progId),
       PFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt) (AccountView.dataPtr pfl) ∧
       (∀ i, b.nonDup i = true) ∧ dex = b.slotPtr 0 ∧ mkt = b.slotPtr 1 ∧ pfl = b.slotPtr 2 ∧
       token = b.slotPtr 3 ∧ mint = b.slotPtr 4 ∧ vault = b.slotPtr 5 ∧ spl = b.slotPtr 6 ∧ pid = b.progIdPtr ∧
@@ -253,16 +253,16 @@ theorem liquidation_accounts (hB : AgaveTxBounds c metas signers ix) (hCpi : Ver
     simp only [DexMarketPortfolioAccs.unpack, unpack3, Input.parseStrict3, Bind.bind, SolanaM.bind,
       p3, guard 0 h_nd_0, guard 1 h_nd_1, guard 2 h_nd_2]
     rfl
-  obtain ⟨u, _, _, _, _, _, _, _, _⟩ := TypedTradeWire1.dmp_prefix hCpi hB parse checks md pd
+  obtain ⟨u, _, _, _, _, _, _, _, _⟩ := AbstractTradeWire1.dmp_prefix hCpi hB parse checks md pd
   exact ⟨b, u, u.pf, fun _ => rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, u.hD⟩
 theorem keyPtr_read_cpi {k : Nat} (b : TxSlotBundle c metas signers ix progId k) (hCpi : VerifyCpiHandler)
     {i : Fin k} (hnd : b.nonDup i = true) :
     readPubkey (serializeTxWithCpi c metas signers ix progId hCpi) (AccountView.keyPtr (b.slotPtr i.val)) =
       b.key i := (b.sPreCpi_readPubkey hCpi _).trans (b.lift_read_keyPtr hnd)
 theorem pflFoot_inDirty (b : TxSlotBundle c metas signers ix progId 7) (nd : ∀ i, b.nonDup i = true)
-    (accounts : TypedTradeWire1.DMPCtx c metas signers ix progId) {x : Ptr}
+    (accounts : AbstractTradeWire1.DMPCtx c metas signers ix progId) {x : Ptr}
     (written : PflFoot (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) x) : b.inDirtyDataSlots [0, 1, 2] x :=
-  let ⟨i, mem, _, span⟩ := TypedTradeWire1.dmp_foot_dirty accounts written
+  let ⟨i, mem, _, span⟩ := AbstractTradeWire1.dmp_foot_dirty accounts written
   ⟨⟨i.val, Nat.lt_trans i.isLt (by decide)⟩, mem, nd _, span⟩
 end
 end Percolator.Verify.AbstractLiqMode1Base

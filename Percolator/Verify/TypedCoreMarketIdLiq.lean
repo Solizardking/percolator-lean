@@ -8,7 +8,7 @@ namespace Percolator.Verify.TypedCoreMarketIdLiq
 
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedCoreMarketIdKernels
 
@@ -47,7 +47,7 @@ theorem mode1Rest_mid {dex mkt pfl lq : AccountView}
     (h : mode1Rest dex mkt pfl lq side rawClose curSlot mid freshCtx slotIdx oi sFee = .ok () sPost) :
     KeepsMid mkt.dataPtr sFee sPost := by
   obtain ⟨_, s4, hfind, h⟩ := (bind_ok_iff _ _ _ _ _).mp (bind_require_ok h).2
-  obtain ⟨hs8, _, _, _, _, _, hsp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
+  obtain ⟨hs8, _, _, _, _, _, hsp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
   have q4 := ((idk_findOrAlloc tf.pf mid).run (fun _ => hSp.mono (by omega)) hfind).2
   have hR4 := hSp.of_sp_eq hsp4
   obtain ⟨_, s6, hset, h⟩ := (bind_ok_iff _ _ _ _ _).mp (bind_require_ok (bind_loadU8_ok h)).2

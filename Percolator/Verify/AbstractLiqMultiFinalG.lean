@@ -61,7 +61,7 @@ theorem multiLeg_mode1_mtm_constructive {input : Ptr} {s : SvmState} (h : Mode1M
     r.totalInsFit r.poolFit r.resFit r.fits r.totPool r.pnlTot r.pnlPool r.pnlRes r.capFit r.dexCapFit r.syncFits
     r.totWinPool r.totLossPool r.pnlWinFit r.pnlMidRes r.gainCapFit r.gainDexCapFit bundle r.fresh
   obtain ⟨⟨fresh, postFresh⟩⟩ := h.continuation t D M H L settle ct
-  have roomT : StackRoom t 1992 := ((TypedTradeWire1.settle_idk w.frame w.idx w.slot false).run
+  have roomT : StackRoom t 1992 := ((AbstractTradeWire1.settle_idk w.frame w.idx w.slot false).run
     (fun _ => w.room.mono (by omega)) settle).1.room_after (w.room.mono (by omega))
   let a := freshSetupState w.mkt w.pid fresh.trailStart (if w.nAcc > 9 then w.nAcc - 9 else 0) t
   have setup : multiLegMode1Setup w.mkt w.pid w.tokProg w.nAcc t = .ok a.stackSp a :=

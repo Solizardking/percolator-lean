@@ -527,13 +527,13 @@ private theorem resolve_sweep (b : Lifecycle.ResolveMarketAccs.Bundle c metas si
       (b.dexKey = w.dexKey → DexPresFields (Dex.read t b.dexData) (dexOf d)) ∧
       (Market.read t b.mktData).dex = (mktOf m).dex ∧
       ((mktOf m).dex = w.dexKey → MktKeep (Market.read t b.mktData) (mktOf m)) := by
-  have ident := (TypedTradeWire1.sweepResolvedDust_id pf run).1
+  have ident := (AbstractTradeWire1.sweepResolvedDust_id pf run).1
   have marketMagic : (Market.read t b.mktData).magic = (mktOf m).magic := by
     rw [ident.2.1, rf4]
   have marketDex : (Market.read t b.mktData).dex = (mktOf m).dex := by
     rw [ident.2.2.1, rf4]
   have touched : MemStackOr b.tx.sPre t (fun x => inSpan b.dexData Dex.size x ∨ inSpan b.mktData Market.size x) :=
-    (hFr.weaken fun _ => Or.inr).trans_same ((TypedTradeWire1.sweepResolvedDust_frame pf run).weaken fun _ h =>
+    (hFr.weaken fun _ => Or.inr).trans_same ((AbstractTradeWire1.sweepResolvedDust_frame pf run).weaken fun _ h =>
       h.imp (Percolator.Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
         (Percolator.Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide)))
   have preserve (key : b.dexKey = w.dexKey) :

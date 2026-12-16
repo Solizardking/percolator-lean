@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractTradeOpenCredit
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs LeanSVM.Input
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractLiqForwardHelpers
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractLiqMode1ExistsB
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractLiqMode1ExistsB
 open Percolator.Verify.TypedTradeChainHelpers Percolator.Verify.TypedTradeChainKernels
 open Percolator.Verify.TypedTradeChainPrefix Percolator.Verify.AbstractTradeOpenCore
 open Percolator.Verify.AbstractTradeOpenPhases

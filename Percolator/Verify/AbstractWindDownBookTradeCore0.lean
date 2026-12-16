@@ -9,7 +9,7 @@ into `open_book : StackStep s s' 1056 ∧ TwoPflBookRel d m pL pS mk s s'`.
 
 namespace Percolator.Verify.AbstractWindDownBookTradeCore0
 
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractPoolBucketTradeRules TypedKernelInvPfl AbstractWindDownBookBase AbstractWindDownBookKernels1
   AbstractWindDownBookTwoPfl AbstractWindDownBookTradeRules AbstractWindDownBookTradeCore1

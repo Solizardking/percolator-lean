@@ -22,7 +22,8 @@ open Percolator.Verify.AbstractCoreLiveInsBuf Percolator.Verify.AbstractCoreLive
 open Percolator.Verify.AbstractCoreLiveTradeCore Percolator.Verify.AbstractOracleFieldIdK
 open Percolator.Verify.AbstractOracleFieldSimpleOps Percolator.Verify.AbstractOracleFieldTrade
 open Percolator.Verify.AbstractOracleFieldDmp Percolator.Verify.AbstractOracleFieldLiq
-open Percolator.Verify.TypedTradeWire3 LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.CpiInvokeAuto
+open Percolator.Verify.AbstractTradeWire3 LeanSVM.Verify.AgaveAuto
+  LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.CpiInvokeAuto
 
 private theorem tradeDispatch_qoracle {d m pL pS args : Ptr} {mode : UInt8} (tl : Bool) (qf : QuadFrame d m pL pS)
     {s s' : SvmState} (room : StackRoom s 3368)
@@ -67,7 +68,7 @@ private theorem settleMatcherOffersLoop_qoracle {c : AccountDb} {metas : List Tx
       obtain ⟨-, -, -, -, -, -, -, -, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
       subst s11
       svm_symexec hOk 5
-      have hPreMem16 : TypedTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
+      have hPreMem16 : AbstractTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
         change SymExec.MemBelowBoundOr _ _ _ _
         svm_frame_close
       have hSp16 := Nat.le_antisymm hstack.2 hstack.1
@@ -81,10 +82,10 @@ private theorem settleMatcherOffersLoop_qoracle {c : AccountDb} {metas : List Tx
       have hSpNext : (8 - (i + 1).toNat) * 3368 ≤ s₅.stackSp.toNat - 3368 := by
         rw [hI1, Nat.sub_add_eq, Nat.sub_one_mul, hSp16]
         exact Nat.sub_le_sub_right hSL 3368
-      have hTotMem : TypedTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s corePost
+      have hTotMem : AbstractTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s corePost
           (b.inDirtyDataSlots [0, 6 + i.toNat, 1, 3]) :=
         (hPreMem16.weaken (Nat.le_refl _) (fun _ hF => False.elim hF)).trans_same
-          (TypedTradeWire3.MemBelowBoundOr.weaken (by omega) (dataSlots_wall dex market left right) q.frame.mem)
+          (AbstractTradeWire3.MemBelowBoundOr.weaken (by omega) (dataSlots_wall dex market left right) q.frame.mem)
       have hSR (p : UInt64) (off : Nat) (hLo : argsBuf.toNat + 32 ≤ p.toNat)
           (hHi : p.toNat + off + 8 ≤ STACK_MEM_HI.toNat) :
           corePost.readU64 (p + UInt64.ofNat off) = s.readU64 (p + UInt64.ofNat off) := by
@@ -105,7 +106,7 @@ private theorem settleMatcherOffersLoop_qoracle {c : AccountDb} {metas : List Tx
       · subst hji
         exact (hQi x hx).trans (QOracle.of_stackOnly market.valid (hPreMem16.to_memStackOr (by omega)) x hx)
       · have other := hMkt j hj1
-        exact TypedTradeWire3.cleanSlotData b ((hTotMem.to_memStackOr (by omega)).weaken fun _ =>
+        exact AbstractTradeWire3.cleanSlotData b ((hTotMem.to_memStackOr (by omega)).weaken fun _ =>
           b.inDirtyDataSlots_sub_inDirtySlots) other.nd (by simp +arith [hji]) other.fits
             (rOracle_in_market other.valid hx)
     · exact ((pure_ok_iff _ _ _ _).mp hOk).2 ▸ fun _ _ _ _ => rfl
@@ -150,7 +151,8 @@ theorem keep_tradeWithMatcher (w : TypedWorld) : Keeps w .tradeWithMatcher := by
         simp [Chain.acctOrEmpty, hb]
       rw [haEq, hRdPre, ← hPostEq, hRdPost]
       exact QOracle.toEq m.valid fun x hx => (hLoopQ j hj x hx).trans
-        (TypedTradeWire3.cleanSlotData b c0.hSettleMemPre m.nd (by simp +arith) m.fits (rOracle_in_market m.valid hx))
+        (AbstractTradeWire3.cleanSlotData b c0.hSettleMemPre m.nd (by simp
+        +arith) m.fits (rOracle_in_market m.valid hx))
     · have hClean : ¬ (k = b.key ⟨5, by omega⟩ ∨ ∃ i : Fin metas.length,
           i.val ∈ (0 :: 1 :: 3 :: (List.range c0.k8.toUInt64.toNat).map (6 + ·)) ∧ b.key i = k) := by
         rintro (rfl | ⟨i, hi, rfl⟩)

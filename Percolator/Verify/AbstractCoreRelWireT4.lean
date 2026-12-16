@@ -17,7 +17,7 @@ open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAu
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition TypedTradeWire3
+open Percolator.Verify.TypedChainComposition AbstractTradeWire3
 open TypedChainSums TxCommitFrame CpiInvokeAuto Classical
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules AbstractCoreRelWireCore
 open AbstractCoreRelWireT3

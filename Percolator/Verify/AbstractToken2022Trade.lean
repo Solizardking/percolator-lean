@@ -3,7 +3,7 @@
   and Op 23 (`tradeWithMatcher`).
 -/
 import Percolator.Verify.AbstractToken2022Simple
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire3
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractToken2022Trade
@@ -14,7 +14,7 @@ open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.AgaveAuto LeanSVM.Verify.SymExec
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedVaultWire (DirtyOK)
 open Percolator.Verify.AbstractToken2022Scope Percolator.Verify.AbstractToken2022Simple
 

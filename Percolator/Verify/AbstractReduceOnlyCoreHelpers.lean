@@ -17,7 +17,7 @@ open Percolator.Verify.AbstractLiqForwardHelpers Percolator.Verify.AbstractLiqMo
 open Percolator.Verify.AbstractLiqMode1HelpersA Percolator.Verify.AbstractLiqMode1HelpersB
 open Percolator.Verify.AbstractLiqMode1ExistsA Percolator.Verify.AbstractLiqMode1ExistsB
 open Percolator.Verify.AbstractLiqMode1ExistsC Percolator.Verify.AbstractLiqMode1StackFrame
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedMultiMarketOutageExit
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedMultiMarketOutageExit
 open Percolator.Verify.AbstractReduceOnlyGuard
 
 private theorem u64_ofNat_eq {a : UInt64} {n : Nat} (ha : a.toNat = n) : UInt64.ofNat n = a :=

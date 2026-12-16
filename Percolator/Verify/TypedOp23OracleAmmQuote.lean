@@ -18,7 +18,7 @@ open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedCompanionSuite
 open Percolator.Verify.AbstractReduceOnlyEwma Percolator.Verify.AbstractReduceOnlyGuard
 open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.AbstractReduceOnlyQuoteSteps Percolator.Verify.AbstractReduceOnlySeq
-open Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedMatcherBatchLoop
 
 /-- Quote range established by compiled `OracleAmmMatcher` on a reducing close.

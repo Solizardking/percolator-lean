@@ -1,12 +1,13 @@
 /- Routing (`routeOK`), oracle update (`update`), dirty-slot bridge (`frozen_of_dirty`), and simple/vault ops. -/
 import Percolator.Verify.TypedCoreExactRules
 import Percolator.Verify.AbstractCoreLiveOps
-import Percolator.Verify.TypedTradeWire2
+import Percolator.Verify.AbstractTradeWire2
 import Percolator.Verify.AbstractOracleFieldIdK
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedAccounts Core Core.Kernels Core.Kernels.Specs
 open Percolator.Verify TypedChainComposition TypedCoreExactRules AbstractToken2022VaultCpi AbstractCoreLiveInsBuf
-open AbstractCoreLiveClaim AbstractCoreLiveTradeCore TypedVaultSpecs TypedVaultWire TypedTradeWire1 TypedTradeWire2
+open AbstractCoreLiveClaim AbstractCoreLiveTradeCore TypedVaultSpecs
+  TypedVaultWire AbstractTradeWire1 AbstractTradeWire2
 open AbstractOracleFieldIdK AgaveAuto TxCommitAuto
 namespace Percolator.Verify.AbstractOracleFieldSimpleOps
 
@@ -174,7 +175,7 @@ theorem keep_resolveMarket (w : TypedWorld) : Keeps w .resolveMarket := keep_of_
     obtain ⟨b, _, m, mid, hd, hm, hDl, hMkt, _, pf, hFr, _, rf4, run⟩ := (TypedSimpleSpecs.resolveMarket_effect hB
       hRun).2
     have hFoot0 := (hFr.weaken fun _ hx => TypedSimpleWire.in_slot_dirty (dirty := [0, 1]) (i := 1) (b.allNonDup 1)
-      (by decide) hm hMkt.2.1 hx).trans_same ((TypedTradeWire1.sweepResolvedDust_frame pf run).weaken fun _ hx =>
+      (by decide) hm hMkt.2.1 hx).trans_same ((AbstractTradeWire1.sweepResolvedDust_frame pf run).weaken fun _ hx =>
       hx.elim (fun hdx => TypedSimpleWire.in_slot_dirty (dirty := [0, 1]) (i := 0) (b.allNonDup 0) (by decide) hd
         hDl.2.1 (inFieldSpans_inSpan pf.vd (by decide) hdx)) (fun hmk => TypedSimpleWire.in_slot_dirty
         (dirty := [0, 1]) (i := 1) (b.allNonDup 1) (by decide) hm hMkt.2.1 (inFieldSpans_inSpan pf.vm (by decide) hmk)))

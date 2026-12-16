@@ -53,7 +53,7 @@ theorem dispatch_oracleAmm_twoStep_lpFlip_exists
     (tail1 : SettledMatcherTailReady f1 sC1 px1 fq1)
     (hCtxSpan1 : SpanValid f1.mcData AmmOff.size)
     (hMcDisj1 : ∀ x, inSpan f1.mcData AmmOff.size x →
-      ¬ TypedTradeWire3.QuadWall f1.dData mCore
+      ¬ AbstractTradeWire3.QuadWall f1.dData mCore
         (offerLongPfl f1.takerData f1.lpData 1 1) (offerShortPfl f1.takerData f1.lpData 1 1) x)
     (hMode1 : tail1.offer.mode = 1) (hSide1 : tail1.offer.takerIsLong = 1)
     (hMkt1 : AccountView.dataPtr tail1.offer.mkt = mCore)

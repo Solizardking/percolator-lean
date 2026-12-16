@@ -7,10 +7,10 @@ open AbstractCoreLiveRefresh AbstractCoreLiveSweep AbstractCoreLiveClaim Abstrac
 open AbstractCoreLiveTradeSettle AbstractCoreLiveMatcherPrefix AbstractCoreLiveLiqEffects
 open TypedModuleMathAndIns TypedCoreInsBufLink
 open LeanSVM.Verify.AgaveAuto Percolator.TypedAccounts TypedVaultSpecs
-open TypedTradeWire1 TypedTradeWire3
+open AbstractTradeWire1 AbstractTradeWire3
 open Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels
-open TypedTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
+open AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
 open InsuranceModule LeanSVM.Verify.MathSpecs
 /-- Compiled liquidation also frames every other live market. -/
 theorem compiled_liquidate_tracked_laws (w : TypedWorld)

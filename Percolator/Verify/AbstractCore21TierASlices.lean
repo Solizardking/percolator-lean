@@ -124,7 +124,7 @@ theorem tradeStep_tierA (dexKey qMint vPda : Pubkey) {w w' : AbstractWorld}
     have hV' : spl' d0.vaultPda = some vBal0 := by
       rw [hSplNe d0.vaultPda (fun eq => nomatch ((eq ▸ hV0).symm.trans hCNone))]
       exact hV0
-    have hMkts' : ∀ kv ∈ mktUpds, ∃ m, w.markets kv.1 = some m ∧ TypedTradeWire3.MktPres m kv.2 :=
+    have hMkts' : ∀ kv ∈ mktUpds, ∃ m, w.markets kv.1 = some m ∧ AbstractTradeWire3.MktPres m kv.2 :=
       fun kv hkv =>
         let ⟨m, hm, hMP, _, _⟩ := hMkts kv hkv
         ⟨m, hm, hMP⟩

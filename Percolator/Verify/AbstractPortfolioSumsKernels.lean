@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedChainSums
-import Percolator.Verify.TypedTradeWire2
+import Percolator.Verify.AbstractTradeWire2
 import Percolator.Verify.AbstractExactCoreSpecSettleRel
 import LeanSVM.Verify.Hygiene
 /-!
@@ -11,7 +11,7 @@ against `Dex.totalCapital`) of the liquidation fee block, the raw leg ops, both 
 namespace Percolator.Verify.AbstractPortfolioSumsT2
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs Percolator
 open LeanSVM.Math
-open TypedChainComposition TypedChainSums TypedTradeWire1 TypedLiqPhases
+open TypedChainComposition TypedChainSums AbstractTradeWire1 TypedLiqPhases
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs TypedKernelInvPfl
 theorem include_key {p d key : Pubkey} {db : AccountDb} {keys : List Pubkey}
     (nd : keys.Nodup) (cover : ∀ k a, PortfolioAt p d db k a → k ∈ keys) :
@@ -163,7 +163,7 @@ theorem liq_mode0_phase_credit {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat
   obtain ⟨_, s2, debit, free⟩ := (bind_ok_iff ..).mp h
   have credit := rawLeg_credit (side := none) pf hi
     (q3.1.room_after (need := 40) (room.mono (by omega))) debit
-  obtain ⟨_, _, header, _⟩ := TypedTradeWire3.freeLegIfEmpty_pres pf hi free
+  obtain ⟨_, _, header, _⟩ := AbstractTradeWire3.freeLegIfEmpty_pres pf hi free
   simpa only [header, hdr] using credit
 /-- Victim credit against the DEX capital total between two states. -/
 def CreditDelta (d p : Ptr) (s t : SvmState) : Prop :=
@@ -204,7 +204,7 @@ theorem liq_mode1_phase_credit {dex mkt victim takeover : AccountView}
   obtain ⟨hj, _, dx4, _, mem4⟩ :=
     findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW s s4 find
   obtain ⟨_, active, hdr4, _, _, _, sp4, _⟩ :=
-    TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
+    AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
   have room4 := room.of_sp_eq sp4
   obtain ⟨_, s6, settle, h⟩ := (bind_ok_iff ..).mp (bind_require_ok (bind_loadU8_ok h)).2
   have credit6 := settleAndRefreshLeg_credit tf.pf hj (room4.mono (by omega)) settle
@@ -212,7 +212,7 @@ theorem liq_mode1_phase_credit {dex mkt victim takeover : AccountView}
   have room6 := step6.room_after (need := 400) room4
   obtain ⟨_, s7, raw7, h⟩ := (bind_ok_iff ..).mp h
   have credit7 := rawLeg_credit (side := some side) tf.pf hj (room6.mono (by omega)) raw7
-  obtain ⟨dex7, _, _, _, _, _, step7, _⟩ := TypedTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
+  obtain ⟨dex7, _, _, _, _, _, step7, _⟩ := AbstractTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
     ((settleAndRefreshLeg_id tf.pf hj (room4.mono (by omega)) settle).2 ▸ active)
     (room6.mono (by omega)) raw7
   have room7 := step7.room_after (need := 360) room6
@@ -227,7 +227,7 @@ theorem liq_mode1_phase_credit {dex mkt victim takeover : AccountView}
   obtain ⟨_, tRaw, debit, free⟩ := (bind_ok_iff ..).mp h
   have credit9 := rawLeg_credit (side := none) pf hi
     (step8.room_after (need := 40) room7) debit
-  obtain ⟨_, _, hdr9, _⟩ := TypedTradeWire3.freeLegIfEmpty_pres pf hi free
+  obtain ⟨_, _, hdr9, _⟩ := AbstractTradeWire3.freeLegIfEmpty_pres pf hi free
   obtain ⟨_, dx9, mem9, _, _⟩ := TypedLiqId.debitFree_id_frame_gsum pf hi raw cur
     (step8.room_after (need := 40) room7) h
   have takeover9 := (TypedLiqId.pfl_read_frame tf.pf mem9

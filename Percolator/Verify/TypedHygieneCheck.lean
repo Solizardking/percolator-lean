@@ -46,9 +46,9 @@ import Percolator.Verify.TypedLiqEnv4
 import Percolator.Verify.TypedLiqMeta
 import Percolator.Verify.TypedSimpleWire
 import Percolator.Verify.TypedVaultWire
-import Percolator.Verify.TypedTradeWire1
-import Percolator.Verify.TypedTradeWire2
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire1
+import Percolator.Verify.AbstractTradeWire2
+import Percolator.Verify.AbstractTradeWire3
 import Percolator.Verify.TypedComposition
 import Percolator.Verify.TypedInsCpiNonVacuity
 import Percolator.Verify.AbstractCensorshipBounds

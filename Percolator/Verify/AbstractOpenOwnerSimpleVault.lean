@@ -169,7 +169,7 @@ theorem open_simple_and_vault_exact_delta
           fun _ m => List.mem_singleton.mp m ▸ openPfl_ne_of_size hOpen b.mkt_some (b.mkt_size ▸ by decide)
       case resolveMarket =>
         obtain ⟨b, _, _, _, hd, hm, live, market, _, pf, mem, _, _, tail⟩ := (resolveMarket_effect hB run).2
-        have writes := (TypedTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hit =>
+        have writes := (AbstractTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hit =>
           hit.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
             (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
         refine stutter b.tx (dirty := [0, 1]) (((mem.weaken fun _ => Or.inr).trans_same writes).weaken fun _ hit =>

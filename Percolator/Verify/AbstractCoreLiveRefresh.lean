@@ -4,7 +4,7 @@ namespace Percolator.Verify.AbstractCoreLiveRefresh
 
 open AbstractCoreLiveInsBuf AbstractCoreLiveFields LeanSVM LeanSVM.Verify TypedChainComposition AbstractInsuranceSpecs
 open TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty LeanSVM.Verify.SvmPeel LeanSVM.Verify.PeelFrameAuto TypedVaultSpecs
-open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto TypedSimpleSpecs TypedCoreInsBufLink TypedTradeWire1
+open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto TypedSimpleSpecs TypedCoreInsBufLink AbstractTradeWire1
 open Percolator.Core.Kernels.Specs
 
 theorem refresh_require_market (base other err : Ptr) : PureOp (Leg.require_market base other err) :=
@@ -77,7 +77,7 @@ private theorem refreshLeg_both :
       obtain ⟨rr, settled, settle, free⟩ := (bind_ok_iff ..).mp h
       refine ⟨txcert_stack pf clock.1 ((o13_settle_cert pf hi hSp (o10_first hFR hi) settle).1.trans
         (o13_free_cert pf hi free)), fun {m1 m2} hm1 hm2 => ?_⟩
-      have after := (TypedTradeWire3.freeLegIfEmpty_pres pf hi free).2.1
+      have after := (AbstractTradeWire3.freeLegIfEmpty_pres pf hi free).2.1
       exact (compiled_settleAndRefreshLeg_insBufShape (pid := pid) (sg := signers) pf hi slot false rfl rfl rfl rfl
         hSp settle (hm1.trans clockM.symm) (hm2.trans after)).imp_right And.left
 

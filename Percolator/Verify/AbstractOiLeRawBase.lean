@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractOiLeRawBase
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums AbstractMarketSumsTransport
-open TypedTradeWire1 TypedGenesisNonFlatBacking AbstractPoolBucketBase AbstractWindDownLosingComplete
+open AbstractTradeWire1 TypedGenesisNonFlatBacking AbstractPoolBucketBase AbstractWindDownLosingComplete
 open AgaveAuto TxCommitFrame FrameAuto SymExec SvmPeel Classical AbstractCoreTxWireBase
 
 export Percolator.Verify.AbstractCoreSpecDefs (OiLeRawMkt OiLeRawMkt.toRawOi OiRawEq OiRawEq.toOiLeRaw ROiRaw QOiRaw

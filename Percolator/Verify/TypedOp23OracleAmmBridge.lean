@@ -18,7 +18,7 @@ open Percolator Percolator.OracleAmmMatcher Percolator.OracleAdapter Percolator.
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (hdr_pfl)
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedAdlReduceMath
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedAdlTradeHyps Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.TypedOp23OracleAmmQuote Percolator.Verify.TypedOp23OracleAmmHyps
 

@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractResolveDebtLiqMode1
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
-open TypedTradeWire1 TypedTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId
+open AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId
 open TypedKernelInvPfl
 open AbstractResolveDebtBase AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame
 open AbstractResolveDebtLegOps AbstractResolveDebtDmp
@@ -75,7 +75,7 @@ theorem mode1_debt {pid mk : Pubkey} {db : AccountDb} {dex mkt victim takeover :
     AbstractResolveDebtLegSlot.findOrAllocLegSlot_satExcess tf.pf tf.keyDisj tf.keyNW hQLegs hMid hKL hKS find
   rw [hMktKey] at hMkQ4 hSatQ4
   obtain ⟨_, _, _, _, hW4⟩ := findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW s s4 find
-  obtain ⟨_, hA4, _, _, _, _, sp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
+  obtain ⟨_, hA4, _, _, _, _, sp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
   have room4 := room.of_sp_eq sp4
   have hPLegs4 := (pfl_read_frame pf hW4 (pflFoot_disj pf tf.disj)).2
   have hWfQ4 : ∀ k : UInt64, k.toNat < 8 → LegWellFormed pid db (Leg.read s4 (legPtrAt q k)) := by
@@ -142,7 +142,7 @@ theorem mode1_debt {pid mk : Pubkey} {db : AccountDb} {dex mkt victim takeover :
   have hWfQ7 := hCWf7 hWfQ6
   have hW7 := (creditLegRaw_preserves_inv tf.pf hj s6 s7 (room6.mono (by omega)) cr).2.2.2
   have hPLegs7 := (pfl_read_frame pf hW7 (pflFoot_disj pf tf.disj)).2
-  obtain ⟨_, _, _, _, _, _, step7, _⟩ := TypedTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
+  obtain ⟨_, _, _, _, _, _, step7, _⟩ := AbstractTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
     ((settleAndRefreshLeg_id tf.pf hj (room4.mono (by omega)) settle).2 ▸ hA4) (room6.mono (by omega)) cr
   have room7 := step7.room_after (need := 360) room6
   obtain ⟨mem8, step8⟩ := requirePortfolioIm_stack _ _ _ (room7.mono (by omega)) im

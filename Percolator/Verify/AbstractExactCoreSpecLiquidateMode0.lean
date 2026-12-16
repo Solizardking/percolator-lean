@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedLiqPhases
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import LeanSVM.Verify.Hygiene
 /-!
 # Exact factorization of the mode-0 liquidation tail `mode0Phase` (Op 12) (Issue #171, keystone)
@@ -13,7 +13,7 @@ link. (`TypedLiqPhases.liqTail_mode0` identifies the handler tail with `mode0Pha
 namespace Percolator.Verify.AbstractExactCoreSpecLiquidateMode0
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedTradeWire1 TypedLiqPhases
+open AbstractTradeWire1 TypedLiqPhases
 
 /-- The mode-0 liquidation tail in source order: close or ADL from `s` to `mid`, `debitLegRaw` from
     `mid` to `v`, `freeLegIfEmpty` from `v` to `t`. -/

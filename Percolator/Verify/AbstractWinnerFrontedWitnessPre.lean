@@ -18,7 +18,7 @@ open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
 open Percolator.Verify.TypedTradeCloseStep (findLegLoop_slot0)
 open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledHyps
 open Percolator.Verify.AbstractOp23SettledOracleAmmHyps

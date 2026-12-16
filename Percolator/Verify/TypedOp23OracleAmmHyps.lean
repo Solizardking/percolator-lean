@@ -15,7 +15,7 @@ open LeanSVM.Verify.WireAuto Percolator Percolator.OracleAmmMatcher Percolator.C
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.AbstractReduceOnlyMultiFresh Percolator.Verify.AbstractReduceOnlySpread
-open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedGeneralLiveness Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedOp23OracleAmmQuote
 
 /-- Pre-CPI Core data for a post-ADL reducing close (`oi ≤ rawBasis`), parameterized by the

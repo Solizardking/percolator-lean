@@ -118,7 +118,7 @@ theorem witness_caseC_lpFlip_twoTx_oracleAmm :
         (offerLongPfl (gFrontOf gStateCaseC1).takerData (gFrontOf gStateCaseC1).lpData 1 1)
         (offerShortPfl (gFrontOf gStateCaseC1).takerData (gFrontOf gStateCaseC1).lpData 1 1) gArgsBufV sK1,
         (∀ x, inSpan (gFrontOf gStateCaseC1).mcData AmmOff.size x →
-          ¬ TypedTradeWire3.QuadWall (gFrontOf gStateCaseC1).dData gMkt1DataV
+          ¬ AbstractTradeWire3.QuadWall (gFrontOf gStateCaseC1).dData gMkt1DataV
             (offerLongPfl (gFrontOf gStateCaseC1).takerData (gFrontOf gStateCaseC1).lpData 1 1)
             (offerShortPfl (gFrontOf gStateCaseC1).takerData (gFrontOf gStateCaseC1).lpData 1 1) x) ∧
         Hc.LS.rawBasis = sideRedVal Hc.M.oiShort Hc.M.rawBasisShort Hc.LS.rawBasis Hc.qty ∧

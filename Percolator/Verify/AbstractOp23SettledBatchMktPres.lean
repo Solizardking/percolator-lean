@@ -12,7 +12,7 @@ open Percolator.Verify.AbstractReduceOnlyMatcherFront LeanSVM LeanSVM.Verify Per
 open Percolator.Verify.AbstractOp23SettledBatchMktFrame Percolator.Verify.AbstractOp23SettledBatchHyps
 open Percolator.Verify.AbstractOp23SettledBatchInv
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadWall)
 
 /-- A sibling market `r ≠ i` is untouched by offer `i`'s stack writes and its `QuadWall` core run. -/
 private theorem sibling_mkt_read {f : MatcherFront} {sLoop sN u t : SvmState} (B : BatchStep0Hyps f sLoop)

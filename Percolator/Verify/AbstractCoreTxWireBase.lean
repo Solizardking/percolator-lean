@@ -1,6 +1,6 @@
 import Percolator.Verify.AbstractWindDownLosingComplete
 import Percolator.Verify.AbstractPoolBucketTrace
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import LeanSVM.Verify.Hygiene
 
 /-!
@@ -16,7 +16,7 @@ namespace Percolator.Verify.AbstractCoreTxWireBase
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs TypedChainComposition TypedChainSums AbstractMarketSumsTransport
-open TypedTradeWire1 TypedGenesisNonFlatBacking AbstractPoolBucketBase
+open AbstractTradeWire1 TypedGenesisNonFlatBacking AbstractPoolBucketBase
 open AgaveAuto TxCommitFrame FrameAuto SymExec SvmPeel Classical
 
 variable {P : Market → Prop}

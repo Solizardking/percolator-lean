@@ -5,7 +5,7 @@ namespace Percolator.Verify.AbstractOpenStepReadback
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractOpenOwnerBase
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractOpenOwnerMatcherPrefix
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.AbstractOpenStepDefs
 open Percolator.Verify.AbstractOpenStepFrames Percolator.Verify.AbstractOpenStepMatcherLoop
@@ -142,7 +142,7 @@ theorem handleTrade_unsigned_stutter
     change !((txAccSpecs c metas signers)[idx]'_).isDup = true
     rw [ndx]
     rfl
-  rw [TypedTradeWire1.dmp_hdr_mem (b.sPreCpi_mem hCpi), TypedTradeWire1.dmp_rp_mem (b.sPreCpi_mem hCpi)]
+  rw [AbstractTradeWire1.dmp_hdr_mem (b.sPreCpi_mem hCpi), AbstractTradeWire1.dmp_rp_mem (b.sPreCpi_mem hCpi)]
     at hkey_3 hkey_4
   rw [b.sPreCpi_readU8] at hrequireSigner hrequireSigner_1
   have nl := signed_slot_ne_open hOpen hNoSign b left nd3 hkey_3 hrequireSigner

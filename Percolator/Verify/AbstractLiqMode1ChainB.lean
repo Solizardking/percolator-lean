@@ -13,7 +13,7 @@ attribute [local irreducible] serializeTx
 /-- Keeper-side account guards, stable under the victim-side `Op17Wall` writes. -/
 private theorem mode1_guards {c pid K} (h : Mode1ChainConditions c pid K) (b : B9 c pid K)
     (nd : ∀ j, b.nonDup j = true)
-    (qf : TypedTradeWire3.QuadFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7)) {s t : SvmState}
+    (qf : AbstractTradeWire3.QuadFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7)) {s t : SvmState}
     (cf : MemStackOr b.sPre s (fun _ => False))
     (rk : PortfolioHeader.read s (b.dataPtr 7) = PortfolioHeader.readBytes h.kpA.data)
     (hW : MemStackOr s t (Op17Wall (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (legPtrAt (b.dataPtr 2) h.i))) :
@@ -26,7 +26,7 @@ private theorem mode1_guards {c pid K} (h : Mode1ChainConditions c pid K) (b : B
   have w0 : MemStackOr b.sPre t (b.inDirtyDataSlots [0, 1, 2]) :=
     MemStackOr.stack_then cf (hW.weaken fun _ hx => hx.elim (dd nd 0 (by decide) ds) fun hx =>
       hx.elim (dd nd 1 (by decide) ms) fun hx => hx.elim (fun e => dd nd 2 (by decide) fs (hdr_pfl e))
-        fun e => dd nd 2 (by decide) fs (TypedTradeWire3.legPtrAt_inSpan_pfl qf.pfL h.idx e))
+        fun e => dd nd 2 (by decide) fs (AbstractTradeWire3.legPtrAt_inSpan_pfl qf.pfL h.idx e))
   have hu (j : Fin 9) := b.hdr_unchanged_of_inDirtyDataSlots w0 (nd j)
   have info (j : Fin 9) := b.slot_hdr_info_of_unchanged (nd j) (hu j)
   have hv88 (j : Fin 9) : SpanValid (b.slotPtr j.val) 88 := by
@@ -74,7 +74,7 @@ private theorem mode1_guards {c pid K} (h : Mode1ChainConditions c pid K) (b : B
 /-- Market account header facts, stable under the four-account `QuadWall` writes. -/
 private theorem mode1_pubkeys {c pid K} (h : Mode1ChainConditions c pid K) (b : B9 c pid K)
     (nd : ∀ j, b.nonDup j = true) {s t : SvmState} (cf : MemStackOr b.sPre s (fun _ => False))
-    (hW : MemStackOr s t (TypedTradeWire3.QuadWall (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7))) :
+    (hW : MemStackOr s t (AbstractTradeWire3.QuadWall (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7))) :
     readPubkey t (AccountView.ownerPtr (b.slotPtr 1)) = readPubkey t b.progIdPtr ∧
       t.readU64 (b.slotPtr 1 + ABI.accDataLenOffset) = Market.size ∧
       readPubkey t (AccountView.keyPtr (b.slotPtr 1)) = (portfolioLayout.readSlotBytes h.f.data h.i.toNat).market := by
@@ -91,7 +91,7 @@ private theorem commit_side {c pid K} (h : Mode1ChainConditions c pid K) (b : B9
     (nd : ∀ j, b.nonDup j = true) {s sPost : SvmState} (cf : MemStackOr b.sPre s (fun _ => False))
     (vd : SpanValid (b.dataPtr 0) Dex.size) (rd : Dex.read s (b.dataPtr 0) = Dex.read sPost (b.dataPtr 0))
     (pWall : MemStackOr s sPost
-      (TypedTradeWire3.QuadWall (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7))) :
+      (AbstractTradeWire3.QuadWall (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7))) :
     (∃ m' f' kp', (commitTx c K.metas [K.ko] sPost).accts K.mkt = some m' ∧
       (commitTx c K.metas [K.ko] sPost).accts K.tgt = some f' ∧
       (commitTx c K.metas [K.ko] sPost).accts K.kp = some kp' ∧
@@ -209,7 +209,7 @@ theorem handleLiquidate_mode1_chain_exists (c : Chain) (pid : Pubkey) (K : Mode1
     mode := congrArg (fun x => SvmStep.ok x sC) (readIxByte b 1 (by decide))
     qty := congrArg (fun x => SvmStep.ok x sC) (readIxWord b 2 (by decide))
     checks := cpi_ok (by
-        unfold AbstractLiqMode1Base.checkDMP TypedTradeWire1.DMPChecks
+        unfold AbstractLiqMode1Base.checkDMP AbstractTradeWire1.DMPChecks
         cpi_free)
       (mode0_bundle_checks b7 nd7 (fun j hj => wr9 b ⟨j.val, by omega⟩ (by
           simp only [List.mem_cons, List.mem_nil_iff, or_false]

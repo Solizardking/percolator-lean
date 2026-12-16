@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Input LeanSVM.CPI FrameAuto HandlerAuto TxCommitAuto CpiInvokeAuto
 open Percolator TypedChainComposition TypedCoreNoninterference TypedCoreOwnerScopedNi
 open Core.Kernels Core.Kernels.Specs Core.TradeAndLiqOps
-open TypedCoreExactRules TypedTradeWire3 TypedKernelInvPfl
+open TypedCoreExactRules AbstractTradeWire3 TypedKernelInvPfl
 open AbstractOpenOwnerBase AbstractOpenOwnerDelta
 
 theorem openMatcherAuthorization
@@ -68,7 +68,7 @@ theorem openMatcherSetup {α : Type} {s t : SvmState} {r : α} {k8 : UInt8} {lp 
       u.stackSp = ctxBuf ∧ u.cpiHandler = s.cpiHandler ∧
       STACK_MEM_HI.toNat - 576 ≤ ctxBuf.toNat ∧ ctxBuf.toNat + 56 ≤ reqBuf.toNat ∧
       reqBuf.toNat + 416 ≤ mktArr.toNat ∧ mktArr.toNat + 64 ≤ STACK_MEM_HI.toNat ∧
-      TypedTradeWire3.MemBelowBoundOr STACK_MEM_HI.toNat s u (fun _ => False) ∧ u.readU8 (reqBuf + 0) = 2 ∧
+      AbstractTradeWire3.MemBelowBoundOr STACK_MEM_HI.toNat s u (fun _ => False) ∧ u.readU8 (reqBuf + 0) = 2 ∧
       u.readU64 (ctxBuf + 8) = a1 ∧ u.readU64 (ctxBuf + 24) = mktArr ∧ u.readU64 (ctxBuf + 32) = reqBuf ∧
       u.readU64 (ctxBuf + 40) = k8.toUInt64 := by
   obtain ⟨mktArr, reqBuf, ctxBuf, u, h1, h2, h3, h4, h5, h6, h7, h8, h9, _, h10, h11, h12, h13⟩ :=
@@ -97,7 +97,7 @@ theorem matcherTailBindings {α : Type} {s t : SvmState} {r : α} {mc seq a0 mkt
     (MatcherRetHeader.read s mc).magic = MAGIC_MRET ∧ (MatcherRetHeader.read s mc).status = 0 ∧
     (MatcherRetHeader.read s mc).seq = seq ∧
     ∃ argsBuf u, f argsBuf u = .ok r t ∧ u.stackSp.toNat = argsBuf.toNat ∧ argsBuf.toNat + 336 = ctxBuf.toNat ∧
-      TypedTradeWire3.MemBelowBoundOr (ctxBuf.toNat + 40) s u (fun _ => False) ∧
+      AbstractTradeWire3.MemBelowBoundOr (ctxBuf.toNat + 40) s u (fun _ => False) ∧
       u.readU64 (ctxBuf + 0) = b0 ∧ u.readU64 (ctxBuf + 16) = mc ∧ u.readU64 (ctxBuf + 8) = mktArr ∧
       u.readU64 (ctxBuf + 24) = k ∧ u.readU64 (ctxBuf + 32) = argsBuf :=
   AbstractCoreLiveMatcherSetup.op23_tail_ext hRoom hCtx hHi h

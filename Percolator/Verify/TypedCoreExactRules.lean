@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractLiqMode1Base
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire3
 import LeanSVM.Verify.StructUpdateAuto
 import LeanSVM.Verify.Hygiene
 /-!
@@ -14,7 +14,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.SymExec
 open Percolator Percolator.Core.SimpleOps Percolator.TypedAccounts
 namespace Percolator.Verify.TypedCoreExactRules
 open SvmPeel (PureOp)
-open TypedTradeWire3 (kernelClock_iff)
+open AbstractTradeWire3 (kernelClock_iff)
 open MathAuto (checkedMul64_lift mulDiv64_lift)
 open WireAuto.CpiBufAuto
 set_option hygiene false in
@@ -211,8 +211,8 @@ private theorem birthClock {β : Type} {f : UInt64 → SolanaM β} {r : β} {s t
     (h : (Percolator.Core.Kernels.getClockSlot >>= f) s = .ok r t) :
     ∃ u, MemStackOr s u (fun _ => False) ∧ MathSpecs.StackStep s u 40 ∧ f s.slot u = .ok r t := by
   obtain ⟨value, u, clock, next⟩ := (bind_ok_iff ..).mp h
-  obtain ⟨rfl, stack, mem, _⟩ := TypedTradeWire3.getClockSlot_stepB ⟨hLo, hHi⟩ clock
-  exact ⟨u, TypedTradeWire3.MemBelowBoundOr.to_memStackOr hHi mem, stack, next⟩
+  obtain ⟨rfl, stack, mem, _⟩ := AbstractTradeWire3.getClockSlot_stepB ⟨hLo, hHi⟩ clock
+  exact ⟨u, AbstractTradeWire3.MemBelowBoundOr.to_memStackOr hHi mem, stack, next⟩
 private theorem createMarket_tail {mData ixPtr ixLen fundingCfg : UInt64} {sA s' : SvmState}
     (hv : SpanValid mData Market.size) (h : (do
       if ixLen >= 113 then Market.copy_rewardRecipient mData (ixPtr + 81)
@@ -965,7 +965,7 @@ theorem handleLiquidate_active_preserves_adl_min_or_winddown
   exact ⟨hP, fun ha => hP.imp id fun h => ⟨h.2.1.trans ha, h.2.2⟩⟩
 /-! ### Op 12 anti-selective liquidation: siblings are fresh -/
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.AbstractLiqMode1Base
-  LeanSVM.Verify.MathSpecs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeWire3
+  LeanSVM.Verify.MathSpecs Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractTradeWire3
   Percolator.Verify.TypedKernelInvPfl
 /-- **F-08 (Op 12 anti-selective liquidation).** On a successful compiled `handleLiquidate` over
 valid accounts, every *other* open leg `j ≠ slotIdx` of the victim's portfolio — read from the
@@ -986,7 +986,7 @@ theorem op12_anti_selective_sibling_fresh
   refine ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hHead, fun j hj hne => ?_⟩
   obtain ⟨⟨hU, -, -, -, -, -, hSe⟩, -, hDMP, -, -, -, -, -, hi, -, -, -, hIn, hSetup, hRoomD4, hFreshEq, -⟩ := hHead
   have pf := hPF dex mkt victim liqTok mint vault tokProg slice pid hU hDMP
-  obtain ⟨_, _, _, _, c, -⟩ := Percolator.Verify.TypedTradeWire1.o10_core pf hi curSlot (mode == 0) sIn sSettle
+  obtain ⟨_, _, _, _, c, -⟩ := Percolator.Verify.AbstractTradeWire1.o10_core pf hi curSlot (mode == 0) sIn sSettle
     shortfall rfl rfl rfl rfl (StackStep.room_after (need := 40 + 8 + 8) (hSp.mono (by omega)) hIn.2) hSe
   have e := (Leg.read_eq_of_memStackOr (pf.leg hj).vl hSetup.1 fun _ _ h => h).trans
     ((Ctx.other_leg pf hi hj (Ne.symm hne) c).trans (Leg.read_eq_of_memStackOr (pf.leg hj).vl hIn.1 fun _ _ h => h))
@@ -995,7 +995,7 @@ theorem op12_anti_selective_sibling_fresh
 end Victim
 end Liquidation
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedKernelInvPfl LeanSVM.Verify.MathSpecs
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedKernelInvPfl LeanSVM.Verify.MathSpecs
 open Percolator.Verify.AbstractLiqMode1Base
 /-! ## Section F-12: Op 23 (`TradeWithMatcher`) and Op 11 (`Trade`) -/
 /-- Per-leg facts of the Op 23 settlement loop, read at the loop's visit state `s`:

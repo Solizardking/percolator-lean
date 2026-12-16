@@ -18,7 +18,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecNettedCall
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractExactCoreSpecTradeStack (Stk)
 
 /-- The three sub-args words `tradeNettedCore` writes once and every `tradeCore` call reads back. -/

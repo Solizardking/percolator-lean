@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractWindDownBookT4LoopAux
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator
 open Percolator.Core.Kernels hiding getClockSlot
-open TypedTradeWire3 AbstractWindDownBookBase AbstractWindDownBookKernels1 AbstractWindDownBookTwoPfl
+open AbstractTradeWire3 AbstractWindDownBookBase AbstractWindDownBookKernels1 AbstractWindDownBookTwoPfl
   AbstractWindDownBookTradeCore1 AbstractWindDownBookT3Commit
 
 def rPoolSum {c metas signers ix progId}

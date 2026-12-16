@@ -13,7 +13,7 @@ Invariant towers consume `ClearRun` instead of re-running the handler byte by by
 namespace Percolator.Verify.AbstractExactCoreSpecClearDeadLeg
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedTradeWire1 AgaveAuto TxCommitFrame Classical
+open TypedChainComposition AbstractTradeWire1 AgaveAuto TxCommitFrame Classical
 open AbstractExactCoreSpecRefreshLeg
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
   ⟨PureM.requireKeyEq _ _ _⟩

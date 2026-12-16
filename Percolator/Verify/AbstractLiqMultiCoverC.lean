@@ -192,7 +192,7 @@ abbrev MultiLegMode1GeneralConditions.m : Ptr := AccountView.dataPtr h.mkt
 abbrev MultiLegMode1GeneralConditions.pK : Ptr := AccountView.dataPtr h.kp
 abbrev MultiLegMode1GeneralConditions.pT : Ptr := AccountView.dataPtr h.victim
 abbrev MultiLegMode1GeneralConditions.Q : Ptr → Prop :=
-  TypedTradeWire3.QuadWall (AccountView.dataPtr h.dex) (AccountView.dataPtr h.mkt) h.pT h.pK
+  AbstractTradeWire3.QuadWall (AccountView.dataPtr h.dex) (AccountView.dataPtr h.mkt) h.pT h.pK
 end Percolator.Verify.AbstractLiqMultiCoverC
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do

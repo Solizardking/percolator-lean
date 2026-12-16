@@ -10,8 +10,8 @@ namespace Percolator.Verify.AbstractVaultLpTakeoverCore
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1
-open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedLiqPhases
+open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.AbstractTradeWire1
+open Percolator.Verify.AbstractTradeWire2 Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.AbstractVaultLpMode1Pres Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractOpenOwnerKernelRules

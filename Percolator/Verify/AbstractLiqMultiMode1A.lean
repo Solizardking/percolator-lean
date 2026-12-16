@@ -75,7 +75,7 @@ structure MultiLegMode1Wire (input : Ptr) (s : SvmState) where
   (scan : findLegLoop (AccountView.dataPtr victim) M.marketId 0 sIn = .ok i sIn)
   (marketKey : Leg.require_market (legPtrAt (AccountView.dataPtr victim) i) (AccountView.keyPtr mkt)
     PErr.marketMismatch sIn = .ok () sIn)
-  (frame : TypedTradeWire3.QuadFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
+  (frame : AbstractTradeWire3.QuadFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
     (AccountView.dataPtr victim) (AccountView.dataPtr kp))
   (idx : i.toNat < 8) (kidx : k.toNat < 8)
   (reads : Ctx sIn sIn (AccountView.dataPtr dex) (AccountView.dataPtr mkt) (AccountView.dataPtr victim)
@@ -88,7 +88,7 @@ structure MultiLegMode1Wire (input : Ptr) (s : SvmState) where
     AccountView.nextCursor tokProg t = .ok kp t ∧ AccountView.nextCursor kp t = .ok ko t ∧
     (if (if nAcc > 9 then nAcc - 9 else 0) > 0 then AccountView.nextCursor ko else pure 0) t =
       .ok trailStart t ∧ AbstractLiqMode1Base.TakerGuards dex victim kp ko pid t)
-  (pubkeys : ∀ t, MemStackOr sIn t (TypedTradeWire3.QuadWall (AccountView.dataPtr dex)
+  (pubkeys : ∀ t, MemStackOr sIn t (AbstractTradeWire3.QuadWall (AccountView.dataPtr dex)
       (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) →
     readPubkey t (AccountView.ownerPtr mkt) = readPubkey t pid ∧
     t.readU64 (mkt + ABI.accDataLenOffset) = Market.size ∧ readPubkey t (AccountView.keyPtr mkt) = L.market)
@@ -151,7 +151,7 @@ abbrev MultiLegMode1Conditions.pK {input : Ptr} {s : SvmState} (h : MultiLegMode
 abbrev MultiLegMode1Conditions.pT {input : Ptr} {s : SvmState} (h : MultiLegMode1Conditions input s) : Ptr :=
   AccountView.dataPtr h.victim
 abbrev MultiLegMode1Conditions.Q {input : Ptr} {s : SvmState} (h : MultiLegMode1Conditions input s) : Ptr → Prop :=
-  TypedTradeWire3.QuadWall (AccountView.dataPtr h.dex) (AccountView.dataPtr h.mkt) h.pT h.pK
+  AbstractTradeWire3.QuadWall (AccountView.dataPtr h.dex) (AccountView.dataPtr h.mkt) h.pT h.pK
 /-- Exact multi-leg Mode 1 outcome: the target leg is cleared (its `rawBasis` and the portfolio `totalMm`
 strictly drop, `activeLegCount` drops by one), every sibling leg is untouched, the market and DEX are
 unchanged, and the keeper holds the taken-over leg. -/

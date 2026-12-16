@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractOp23LpGrowNetShort
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator.Core.Kernels
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractOp23SettledSpMeta Percolator.Verify.AbstractOp23LpGrowModel
 open Percolator.Verify.AbstractOp23LpGrowHyps
 

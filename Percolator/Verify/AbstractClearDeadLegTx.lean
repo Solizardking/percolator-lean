@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractClearDeadLegTx
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.TypedTradeWire1
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreMaintOps
 open Percolator.Verify.AbstractClearDeadLegFresh
 /-- Unfold `Core.dispatch` on `IxOp.clearDeadLeg` directly to `handleClearDeadLeg`. -/

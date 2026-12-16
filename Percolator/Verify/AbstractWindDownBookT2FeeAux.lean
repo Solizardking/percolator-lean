@@ -11,7 +11,7 @@ keeps all token slots in `ds ⊆ {3, 5}` non-live / unchanged as markets or port
 
 namespace Percolator.Verify.AbstractWindDownBookT2FeeAux
 
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums TypedTradeWire2 TypedLiqPhases
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractTradeWire2 TypedLiqPhases
   TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractMarketSumsTransport
   AbstractWindDownBookTransport
 

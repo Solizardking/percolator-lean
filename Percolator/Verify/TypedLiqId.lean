@@ -1,10 +1,10 @@
 /- Identity, memory frames, and guarded locked-margin sums for liquidation kernels. -/
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import Percolator.Verify.TypedLiqPhases
 import Percolator.Verify.AbstractLiqMode1Base
 namespace Percolator.Verify.TypedLiqId
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedTradeWire1
+open Percolator.Core.Kernels.Specs Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.TypedChainComposition (MktGlobalInv mktFrozenFields DexBucketsConserved)
 theorem debitFree_id_frame_gsum {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
@@ -16,7 +16,7 @@ theorem debitFree_id_frame_gsum {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UIn
       ((Leg.read s (legPtrAt p slotIdx)).active ≠ 0 → GSum s p → GSum s' p) := by
   obtain ⟨_, s1, hk1, h2⟩ := (bind_ok_iff _ _ _ _ _).mp h
   have k1 := debitLegRaw_preserves_inv pf hi s s1 hSp hk1
-  obtain ⟨hD, hM, _, _, _, _, stackEq, _⟩ := TypedTradeWire3.freeLegIfEmpty_pres pf hi h2
+  obtain ⟨hD, hM, _, _, _, _, stackEq, _⟩ := AbstractTradeWire3.freeLegIfEmpty_pres pf hi h2
   have free := o13_free_cert pf hi h2
   obtain ⟨step, id, _⟩ := IdK.run (hr := fun _ => hSp) (hok := hk1) (Q := Q1 d m p (legPtrAt p slotIdx)) (k := 40)
     (IdK.mono (by
@@ -27,14 +27,14 @@ theorem debitFree_id_frame_gsum {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UIn
       repeat' first | ik1s | omega) (by omega))
   exact ⟨id.trans free.2.1, hD.trans k1.2.1, k1.2.2.2.trans_same free.1, StackStep.of_sp step stackEq,
     hM ▸ k1.mkt.1, hM ▸ k1.mkt.2, fun hA =>
-      free.2.2.2 ∘ (TypedTradeWire3.debitLegRaw_pres pf hi _ _ hA hSp hk1).2.2.1.2.2⟩
+      free.2.2.2 ∘ (AbstractTradeWire3.debitLegRaw_pres pf hi _ _ hA hSp hk1).2.2.1.2.2⟩
 theorem pfl_read_frame {d m p : Ptr} (pf : PFrame d m p) {s s' : SvmState} {W : Ptr → Prop}
     (hW : MemStackOr s s' W) (hD : ∀ x, inSpan p PflOff.size x → ¬ W x) :
     PortfolioHeader.read s' p = PortfolioHeader.read s p ∧
       ∀ j : UInt64, j.toNat < 8 → Leg.read s' (legPtrAt p j) = Leg.read s (legPtrAt p j) :=
   ⟨PortfolioHeader.read_eq_of_memStackOr (pf.vp.mono (by decide)) hW fun x hx =>
     hD x ⟨hx.1, Nat.lt_of_lt_of_le hx.2 (Nat.add_le_add_left (by decide) _)⟩, fun j hj => Leg.read_eq_of_memStackOr
-    (pf.leg hj).vl hW fun _ hx => hD _ (TypedTradeWire3.legPtrAt_inSpan_pfl pf hj hx)⟩
+    (pf.leg hj).vl hW fun _ hx => hD _ (AbstractTradeWire3.legPtrAt_inSpan_pfl pf hj hx)⟩
 theorem gsum_frame {d m p : Ptr} (pf : PFrame d m p) {s s' : SvmState} {W : Ptr → Prop}
     (hW : MemStackOr s s' W) (hD : ∀ x, inSpan p PflOff.size x → ¬ W x) : GSum s p → GSum s' p :=
   gsum_congr ((pfl_read_frame pf hW hD).1 ▸ rfl) fun j hj => (pfl_read_frame pf hW hD).2 j hj ▸ ⟨rfl, rfl⟩
@@ -102,15 +102,15 @@ theorem mode1_rest {dex mkt pfl lq : AccountView}
     Mode1Out dex.dataPtr mkt.dataPtr pfl.dataPtr lq.dataPtr slotIdx sFee sPost := by
   obtain ⟨_, s4, hfind, h⟩ := (bind_ok_iff _ _ _ _ _).mp (bind_require_ok h).2
   obtain ⟨hs8, _, hDx, hMk, hW4⟩ := findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW sFee s4 hfind
-  obtain ⟨_, hA4, hHq, _, ⟨_, _, hG4⟩, _, hsp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
+  obtain ⟨_, hA4, hHq, _, ⟨_, _, hG4⟩, _, hsp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
   have hR4 := hSp.of_sp_eq hsp4
   obtain ⟨_, s6, hset, h⟩ := (bind_ok_iff _ _ _ _ _).mp (bind_require_ok (bind_loadU8_ok h)).2
   obtain ⟨D6, M6, P6, a6, -, -, st6, -⟩ :=
-    TypedTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset
+    AbstractTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset
   have hR6 := st6.room_after (need := 40 + 320 + 40) hR4
   obtain ⟨_, s7, hcr, h⟩ := (bind_ok_iff _ _ _ _ _).mp h
   obtain ⟨D7, M7, P7, -, -, -, st7, -⟩ :=
-    TypedTradeWire3.creditLegRaw_pres tf.pf hs8 side rawClose curSlot (a6 ▸ hA4) (hR6.mono (by omega)) hcr
+    AbstractTradeWire3.creditLegRaw_pres tf.pf hs8 side rawClose curSlot (a6 ▸ hA4) (hR6.mono (by omega)) hcr
   have hR7 := st7.room_after (need := 320 + 40) hR6
   obtain ⟨_, s8, hIm, h⟩ := (bind_ok_iff _ _ _ _ _).mp h
   obtain ⟨hm8, st8⟩ := requirePortfolioIm_stack _ _ _ (hR7.mono (by omega)) hIm
@@ -119,8 +119,9 @@ theorem mode1_rest {dex mkt pfl lq : AccountView}
     ((hW4.trans_same ((o13_settle_cert tf.pf hs8 (hR4.mono (by omega)) hA4 hset).1).1).trans_same
       (creditLegRaw_preserves_inv tf.pf hs8 s6 s7 (hR6.mono (by omega)) hcr).2.2.2).trans_same
       (hm8.weaken fun _ hx => hx.elim)
-  have hDP : TypedTradeWire3.DexPres (Dex.read sFee dex.dataPtr) (Dex.read s8 dex.dataPtr) := reads.rd ▸ D7 ▸ hDx ▸ D6
-  have hMP : TypedTradeWire3.MktPres (Market.read sFee mkt.dataPtr) (Market.read s8 mkt.dataPtr) :=
+  have hDP : AbstractTradeWire3.DexPres (Dex.read sFee dex.dataPtr) (Dex.read s8 dex.dataPtr)
+  := reads.rd ▸ D7 ▸ hDx ▸ D6
+  have hMP : AbstractTradeWire3.MktPres (Market.read sFee mkt.dataPtr) (Market.read s8 mkt.dataPtr) :=
     reads.rm ▸ hMk ▸ M6.trans M7
   have dq8 : DMId sFee s8 dex.dataPtr mkt.dataPtr lq.dataPtr :=
     ⟨hDP.1, hMP.1, hMP.2.1, by rw [reads.rh, P7.1, P6.1, hHq], by rw [reads.rh, P7.2.1, P6.2.1, hHq]⟩
@@ -166,7 +167,7 @@ theorem debitFree_badDebt {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (
     (Market.read s' m).cumBadDebtPaid = (Market.read s m).cumBadDebtPaid := by
   obtain ⟨_, s1, hk1, h2⟩ := (bind_ok_iff _ _ _ _ _).mp h
   obtain ⟨_, _, _, c1, _⟩ := rawLeg_effect (side := none) pf hi hSp hk1
-  have hM2 := (TypedTradeWire3.freeLegIfEmpty_pres pf hi h2).2.1
+  have hM2 := (AbstractTradeWire3.freeLegIfEmpty_pres pf hi h2).2.1
   rw [hM2, c1.rm]
   exact ⟨rfl, rfl⟩
 
@@ -270,7 +271,7 @@ theorem mode1_badDebt {dex mkt pfl lq : AccountView}
     (Market.read sPost mkt.dataPtr).cumBadDebtPaid = (Market.read sFee mkt.dataPtr).cumBadDebtPaid := by
   obtain ⟨_, s4, hfind, h⟩ := (bind_ok_iff _ _ _ _ _).mp (bind_require_ok h).2
   obtain ⟨hs8, _, _, hMk, _⟩ := findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW sFee s4 hfind
-  obtain ⟨_, hA4, _, _, _, _, hsp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
+  obtain ⟨_, hA4, _, _, _, _, hsp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
   have hR4 := hSp.of_sp_eq hsp4
   obtain ⟨_, s6, hset, h⟩ := (bind_ok_iff _ _ _ _ _).mp (bind_require_ok (bind_loadU8_ok h)).2
   obtain ⟨loss, winner⟩ :=
@@ -279,12 +280,13 @@ theorem mode1_badDebt {dex mkt pfl lq : AccountView}
     settleAndRefreshLeg_core tf.pf hs8 curSlot false s4 s6 _ rfl rfl rfl rfl (hR4.mono (by omega)) loss winner hset
   obtain ⟨sf6, hsf6, hb6, hc6⟩ := mkt6.badDebt
   have hz6 : sf6 = 0 := hsf6 (Classical.byContradiction fun bad => Bool.false_ne_true (noLoss bad))
-  have st6 := (TypedTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset).2.2.2.2.2.2.1
+  have st6 := (AbstractTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot
+  hA4 (hR4.mono (by omega)) hset).2.2.2.2.2.2.1
   have hR6 := st6.room_after (need := 40 + 320 + 40) hR4
   obtain ⟨_, s7, hcr, h⟩ := (bind_ok_iff _ _ _ _ _).mp h
   obtain ⟨_, _, _, c7, _⟩ := rawLeg_effect (side := some side) tf.pf hs8 (hR6.mono (by omega)) hcr
-  have st7 := (TypedTradeWire3.creditLegRaw_pres tf.pf hs8 side rawClose curSlot
-    ((TypedTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset).2.2.2.1 ▸ hA4)
+  have st7 := (AbstractTradeWire3.creditLegRaw_pres tf.pf hs8 side rawClose curSlot
+    ((AbstractTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset).2.2.2.1 ▸ hA4)
     (hR6.mono (by omega)) hcr).2.2.2.2.2.2.1
   have hR7 := st7.room_after (need := 320 + 40) hR6
   obtain ⟨_, s8, hIm, h⟩ := (bind_ok_iff _ _ _ _ _).mp h

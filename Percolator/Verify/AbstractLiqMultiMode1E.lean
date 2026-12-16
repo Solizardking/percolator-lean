@@ -79,7 +79,7 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
     ⟨pf.vd, pf.vm, (facts ⟨7, by omega⟩).spanValid fs', pf.dm,
       disjD 0 7 (by decide) (hi := by omega) (hj := by omega) ds fs',
       disjD 1 7 (by decide) (hi := by omega) (hj := by omega) ms fs'⟩
-  have qf : TypedTradeWire3.QuadFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7) :=
+  have qf : AbstractTradeWire3.QuadFrame (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 7) :=
     ⟨pf, pfK, disjD 2 7 (by decide) (hi := by omega) (hj := by omega) fs2 fs'⟩
   have rd := bundle_readStruct facts (svm_codec Dex) (j := ⟨0, by omega⟩) hd ds hRdD
   have rm := bundle_readStruct facts (svm_codec Market) (j := ⟨1, by omega⟩) hm ms hRdM0
@@ -122,7 +122,7 @@ noncomputable def mkTwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey 
       simp only [List.mem_cons, List.not_mem_nil, or_false]
       omega)
   have key (k : Nat) (hk : k < metas.length := by omega) := b.lift_read_keyPtr (i := ⟨k, hk⟩) (ndI k)
-  have wallSlots : ∀ x, TypedTradeWire3.QuadWall (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2)
+  have wallSlots : ∀ x, AbstractTradeWire3.QuadWall (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2)
       (b.dataPtr 7) x → b.inDirtyDataSlots [0, 1, 2, 7] x := fun x hx => by
     have mk (k : Fin metas.length) (hm : k.val ∈ [0, 1, 2, 7]) {w : UInt64} (hw : w.toNat ≤ (b.acct k).data.size)
         (hin : inSpan (b.dataPtr k.val) w x) : b.inDirtyDataSlots [0, 1, 2, 7] x :=

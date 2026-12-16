@@ -13,7 +13,7 @@ open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.Abstract
 open LeanSVM LeanSVM.Verify Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractOp23SettledBatchModel Percolator.Verify.AbstractOp23SettledBatchHyps
 open Percolator.Verify.AbstractOp23SettledBatchInv
 

@@ -16,7 +16,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Math LeanSVM.Verify.MathSpecs
 open Percolator Percolator.TypedAccounts Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedResolveFrontedDebt
 open Percolator.Verify.TypedResolveWinnerHaircut Percolator.Verify.TypedResolveWinnerMath
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedTradeAndLiqSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitFrame
 
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=

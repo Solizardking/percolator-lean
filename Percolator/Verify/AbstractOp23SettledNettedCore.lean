@@ -19,7 +19,7 @@ open LeanSVM.Verify.HandlerAuto Percolator.Core.Kernels
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedAdlReducePrims Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractOp23SettledTradeCore
 open Percolator.Verify.AbstractOp23SettledSpMeta Percolator.Verify.AbstractOp23SettledCoreSpMeta
 

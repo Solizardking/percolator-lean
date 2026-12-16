@@ -6,7 +6,8 @@ namespace Percolator.Verify.AbstractWindDownBookT4Loop
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT3 Classical AbstractWindDownBookTwoPfl
+open Percolator.Verify.TypedChainComposition AbstractTradeWire3 AbstractMarketSumsT3
+  Classical AbstractWindDownBookTwoPfl
   AbstractWindDownBookTradeCore1 AbstractWindDownBookTradeCore AbstractWindDownBookT4LoopAux
 
 export AbstractWindDownBookT4LoopAux (rPoolSum MultiMktBookRel)
@@ -22,7 +23,7 @@ private theorem settleBook_core {c : AccountDb} {metas : List TxAccMeta} {signer
     (left : Owned b ⟨1, by omega⟩ PflOff.size MAGIC_PORTFOLIO)
     (right : Owned b ⟨3, by omega⟩ PflOff.size MAGIC_PORTFOLIO)
     (hKeyRdI : readPubkey s (AccountView.keyPtr (b.slotPtr (6 + i.toNat))) = b.key ⟨6 + i.toNat, by omega⟩)
-    (hPreMem16 : TypedTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s5 (fun _ => False))
+    (hPreMem16 : AbstractTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s5 (fun _ => False))
     (hArgKey5 : s5.readU64 (argsBuf + TradeArgs.mktKeyOff) = AccountView.keyPtr (b.slotPtr (6 + i.toNat)))
     (run : (if mode == 4 then tradeNettedCore (b.dataPtr 0) (b.dataPtr (6 + i.toNat))
         (cond (s.readU8 (s.readU64 (ctxBuf + 0) + (2 + i * 18 + 1)) != 0) (b.dataPtr 1) (b.dataPtr 3))
@@ -89,7 +90,7 @@ private theorem settleBook_iter {c : AccountDb} {metas : List TxAccMeta} {signer
       s.readU64 (mktArr + UInt64.ofNat (j * 8)) = b.slotPtr (6 + j))
     (hKeyRd : ∀ j : Nat, (hj : j < k.toNat) → i.toNat ≤ j →
       readPubkey s (AccountView.keyPtr (b.slotPtr (6 + j))) = b.key ⟨6 + j, by omega⟩)
-    (hPreMem16 : TypedTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s5 (fun _ => False))
+    (hPreMem16 : AbstractTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s5 (fun _ => False))
     (hSp16 : s5.stackSp.toNat = s.stackSp.toNat)
     (hArgKey5 : s5.readU64 (argsBuf + TradeArgs.mktKeyOff) = AccountView.keyPtr (b.slotPtr (6 + i.toNat)))
     (run : (if mode == 4 then tradeNettedCore (b.dataPtr 0) (b.dataPtr (6 + i.toNat))
@@ -189,7 +190,7 @@ theorem settleBookRel {c : AccountDb} {metas : List TxAccMeta} {signers : List P
       obtain ⟨-, -, -, -, -, -, -, -, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
       subst s11
       svm_symexec hOk 5
-      have hPreMem16 : TypedTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
+      have hPreMem16 : AbstractTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
         change SymExec.MemBelowBoundOr _ _ _ _
         svm_frame_close
       have hSp16 := Nat.le_antisymm hstack.2 hstack.1

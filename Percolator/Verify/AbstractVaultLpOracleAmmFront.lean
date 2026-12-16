@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractVaultLpOracleAmmFront
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.AbstractVaultLpDeferredCpi Percolator.Verify.AbstractVaultLpOracleAmmWire
 
 private theorem packed_tag (sz tag : UInt64) (ht : tag &&& 3 = tag) :

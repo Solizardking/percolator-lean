@@ -13,7 +13,7 @@ it moves neither side of a lawful measure (the DEX only loses collateral-side fi
 namespace Percolator.Verify.AbstractCoreRelWireT2Fee
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
-open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl
+open TypedChainComposition TypedChainSums AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases TypedKernelInvPfl
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open TypedChainSums.Transport hiding KeyPres CreditFrame preserve nonlive_key sized framed pair credit_lookup

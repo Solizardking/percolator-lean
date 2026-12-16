@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractWindDownBookT2Aux
 
 namespace Percolator.Verify.AbstractWindDownBookT2Mode1
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedChainComposition TypedTradeWire1 TypedLiqPhases
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedChainComposition AbstractTradeWire1 TypedLiqPhases
   TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId
   AbstractWindDownBookBase AbstractWindDownBookKernels1 AbstractWindDownBookKernels2 AbstractWindDownBookKernels3
   AbstractWindDownBookTwoPfl AbstractWindDownBookT2Aux
@@ -27,7 +27,7 @@ theorem mode1Rest_book {dex mkt victim takeover : AccountView} {mk : Pubkey}
   obtain ⟨j, s4, find, h⟩ := (bind_ok_iff ..).mp (bind_require_ok h).2
   have fa := findOrAllocLegSlot_book tf.pf tf.keyDisj tf.keyNW find
   have hj := fa.1
-  obtain ⟨_, active4, _, _, _, mem4, sp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
+  obtain ⟨_, active4, _, _, _, mem4, sp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
   have room4 := room.of_sp_eq sp4
   have vEq4 : ∀ k : UInt64, k.toNat < 8 → Leg.read s4 (legPtrAt victim.dataPtr k) =
       Leg.read s (legPtrAt victim.dataPtr k) :=
@@ -45,7 +45,7 @@ theorem mode1Rest_book {dex mkt victim takeover : AccountView} {mk : Pubkey}
   have room6 := step6.room_after (need := 400) room4
   obtain ⟨_, s7, cred, h⟩ := (bind_ok_iff ..).mp h
   have cb := creditLegRaw_book tf.pf hj (room6.mono (by omega)) cred
-  obtain ⟨_, _, _, _, _, mem7, step7, _⟩ := TypedTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
+  obtain ⟨_, _, _, _, _, mem7, step7, _⟩ := AbstractTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
     ((settleAndRefreshLeg_id tf.pf hj (room4.mono (by omega)) settle).2 ▸ active4)
     (room6.mono (by omega)) cred
   have vEq7 : ∀ k : UInt64, k.toNat < 8 → Leg.read s7 (legPtrAt victim.dataPtr k) =
@@ -67,7 +67,7 @@ theorem mode1Rest_book {dex mkt victim takeover : AccountView} {mk : Pubkey}
     (Nat.le_trans step8.2 room7.2)
   have qEqV := legs_disj_span tf.pf (spansDisjoint_symm tf.disj) (dFr.weaken fun _ hx => Or.inr hx)
   have fb := freeLegIfEmpty_book pf hi free
-  have fFr := (TypedTradeWire3.freeLegIfEmpty_pres pf hi free).2.2.2.2.2.1.to_memStackOr
+  have fFr := (AbstractTradeWire3.freeLegIfEmpty_pres pf hi free).2.2.2.2.2.1.to_memStackOr
     (Nat.le_trans (TypedKernelInvPfl.rawLeg_frame (side := none) pf hi r8 debit).stack.2 (Nat.le_trans step8.2 room7.2))
   have qEqT := legs_disj_pflFoot tf.pf (spansDisjoint_symm tf.disj) (fFr.weaken fun _ hx => Or.inr (Or.inr hx))
   have qPost7 (k : UInt64) (hk : k.toNat < 8) : Leg.read t (legPtrAt takeover.dataPtr k) =

@@ -12,7 +12,7 @@ Combines `liq_prefix_state_book`, `settleAndRefreshLeg_book`, `book_fee_credit`,
 namespace Percolator.Verify.AbstractWindDownBookT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs Percolator TypedChainComposition
-  TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl Percolator.Core.Kernels
+  TypedChainSums AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases TypedKernelInvPfl Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId TypedLiqEnv4 LeanSVM.Verify.AgaveAuto
   AbstractWindDownBookBase AbstractWindDownBookKernels1 AbstractWindDownBookKernels2 AbstractWindDownBookT1Aux
   AbstractWindDownBookT2Fee AbstractWindDownBookTwoPfl AbstractWindDownBookT2Aux AbstractWindDownBookT2Mode1

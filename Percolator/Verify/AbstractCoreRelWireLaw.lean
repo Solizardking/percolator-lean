@@ -19,7 +19,7 @@ ops and along every vault-scoped Agave trace for any lawful `L`.
 namespace Percolator.Verify.AbstractCoreRelWireLaw
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps TypedChainComposition TypedTradeWire1
+open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps TypedChainComposition AbstractTradeWire1
 open TypedLiqPhases AgaveAuto Percolator.TypedAccounts AbstractCoreRelWireBase AbstractCoreRelWireCommit
 open AbstractExactCoreSpecLiqModel (closeM clearM adlM mode0M debitM)
 

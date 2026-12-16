@@ -13,7 +13,8 @@ derives `AllMarketsValidStatus` from clean `InitDex` genesis.
 
 namespace Percolator.Verify.AbstractWindDownStatusTrace
 
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums AbstractMarketSumsTransport TypedTradeWire3
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition
+  TypedChainSums AbstractMarketSumsTransport AbstractTradeWire3
   AgaveAuto TxCommitFrame FrameAuto AbstractWindDownBookT4Prefix AbstractWindDownStatusBase
   AbstractWindDownStatusSimple AbstractWindDownStatusT13 AbstractWindDownStatusT2
 

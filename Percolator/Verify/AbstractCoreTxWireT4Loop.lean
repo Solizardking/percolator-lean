@@ -15,7 +15,7 @@ open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAu
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
+open Percolator.Verify.TypedChainComposition AbstractTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3
 open AbstractMarketSumsT4 TypedChainSums AbstractMarketSumsTransport TxCommitFrame Classical
 open AbstractPoolBucketTradeRules AbstractCoreTxWireBase AbstractCoreTxWireLaw AbstractCoreTxWireKernels
 
@@ -56,7 +56,7 @@ theorem settle_loop_pres (law : MktLaw P) {c : AccountDb} {metas : List TxAccMet
       obtain ⟨-, -, -, -, -, -, -, -, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
       subst s11
       svm_symexec hOk 5
-      have hPreMem16 : TypedTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
+      have hPreMem16 : AbstractTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
         change SymExec.MemBelowBoundOr _ _ _ _
         svm_frame_close
       have hSp16 := Nat.le_antisymm hstack.2 hstack.1

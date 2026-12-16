@@ -122,7 +122,7 @@ private theorem pre_sampled_mem : MemStackOr pre sampled (fun _ => False) := by
   have hSp : pre.stackSp = STACK_MEM_HI := (congrArg SvmState.stackSp pre_eq_fastPre).trans rfl
   obtain ⟨r, t, exec, -⟩ := fwd_getClockSlot pre ⟨hSp.symm ▸ (by decide), hSp.symm ▸ (by decide)⟩
     (hSp.symm ▸ (by decide))
-  simpa only [sampled, (TypedTradeWire3.kernelClock_iff _ _ _).mpr exec.run] using exec.mem
+  simpa only [sampled, (AbstractTradeWire3.kernelClock_iff _ _ _).mpr exec.run] using exec.mem
 private theorem pre_legs_valid : ∀ j : Fin 8, SpanValid (legPtrAt portfolio (UInt64.ofNat j.val)) Leg.size := by
   unfold SpanValid
   decide +kernel

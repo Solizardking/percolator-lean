@@ -15,7 +15,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verif
 open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
-open TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3 AbstractMarketSumsT4 TypedChainSums
+open AbstractTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3 AbstractMarketSumsT4 TypedChainSums
 open AbstractMarketSumsTransport
 open TxCommitFrame Classical AbstractPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawKernels
 open TypedResolveFrontedDebt
@@ -87,7 +87,7 @@ theorem settleDebtLoop {c : AccountDb} {metas : List TxAccMeta} {signers : List 
       obtain ⟨hSpEq, -, -, hMemB, hKpA, -⟩ := matcherArgs_facts s (argsBuf := argsBuf)
         (AccountView.keyPtr (b.slotPtr (6 + i.toNat))) mode (if limit != 0 then 1 else 0) qty price (by omega)
       rw [← st.state] at hSpEq hMemB hKpA
-      have hPreMem16 : TypedTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := hMemB
+      have hPreMem16 : AbstractTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := hMemB
       have hSp16 : s₅.stackSp.toNat = s.stackSp.toNat := congrArg UInt64.toNat hSpEq
       have qfBase := owned_quad dex market left right (by simp +arith) (by simp) (by simp) (by simp +arith)
         (by simp +arith) (by simp)

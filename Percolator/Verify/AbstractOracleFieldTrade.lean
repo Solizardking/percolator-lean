@@ -1,11 +1,11 @@
 /- Trade kernel oracle-field preservation (`tradeCore_qoracle`, `tradeNettedCore_qoracle`, `keep_trade`). -/
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire3
 import Percolator.Verify.TypedLiqPhases
 import Percolator.Verify.AbstractLiqMode1Base
 import Percolator.Verify.AbstractOracleFieldSimpleOps
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedAccounts Core Core.Kernels Core.Kernels.Specs
-  Percolator.Verify TypedTradeWire1 TypedTradeWire2 TypedTradeWire3 TypedLiqPhases AbstractLiqMode1Base
+  Percolator.Verify AbstractTradeWire1 AbstractTradeWire2 AbstractTradeWire3 TypedLiqPhases AbstractLiqMode1Base
   TypedChainComposition AbstractOracleFieldIdK AbstractOracleFieldSimpleOps
 namespace Percolator.Verify.AbstractOracleFieldTrade
 

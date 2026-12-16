@@ -166,7 +166,7 @@ theorem mode0_bundle_checks {c metas sg ix pid} (b : TxSlotBundle c metas sg ix 
     (magic : (Dex.readBytes d.data).magic = MAGIC_DEX ∧ (Market.readBytes m.data).magic = MAGIC_MARKET ∧
       (PortfolioHeader.readBytes f.data).magic = MAGIC_PORTFOLIO) :
     AbstractLiqMode1Base.checkDMP (b.slotPtr 0) (b.slotPtr 1) (b.slotPtr 2) b.progIdPtr b.sPre = .ok () b.sPre := by
-  unfold AbstractLiqMode1Base.checkDMP TypedTradeWire1.DMPChecks
+  unfold AbstractLiqMode1Base.checkDMP AbstractTradeWire1.DMPChecks
   exact bind_step (writable b (i := 0) (nd 0) (wr 0 (by decide)))
     (bind_step (writable b (i := 1) (nd 1) (wr 1 (by decide)))
     (bind_step (writable b (i := 2) (nd 2) (wr 2 (by decide)))

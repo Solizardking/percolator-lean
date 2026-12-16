@@ -19,7 +19,7 @@ open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractWindDownAndL
 open Percolator.Verify.TypedGeneralLiveness (kSideOf SyncFits)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1HelpersA (verifyLegMktFresh_locked_exists)
-open Percolator.Verify.TypedTradeWire3 (QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadWall)
 
 /-- Multi-leg IM admission returning both `Below`, `StackStep s t 320`, and `MemStackOr`. -/
 theorem requirePortfolioIm_multi_below (p ctx cur : Ptr) (s : SvmState)

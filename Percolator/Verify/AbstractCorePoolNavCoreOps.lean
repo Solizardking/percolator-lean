@@ -7,9 +7,9 @@ open AbstractCoreLiveRefresh AbstractCoreLiveSweep AbstractCoreLiveClaim Abstrac
 open AbstractCoreLiveTradeSettle AbstractCoreLiveMatcherPrefix AbstractCoreLiveLiqEffects
 open TypedModuleMathAndIns TypedCoreInsBufLink
 open LeanSVM.Verify.AgaveAuto Percolator.TypedAccounts TypedVaultSpecs
-open TypedTradeWire1 TypedTradeWire3
+open AbstractTradeWire1 AbstractTradeWire3
 open Percolator.Core.Kernels.Specs
-open TypedTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
+open AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4 TypedKernelInvPfl
 section
 variable (w : TypedWorld) {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
   {hCpi : VerifyCpiHandler} {post : SvmState}
@@ -109,13 +109,13 @@ theorem compiled_trade_tracked_laws
     (zero : ResolvedFrontedZero tracked1) :
     MktInsStepLaw w.progId sg tracked1 tracked2 ∧ MktBufStepLaw w.progId sg tracked1 tracked2 ∧
       ResolvedFrontedZero tracked2 := by
-  obtain ⟨len, k, dex, market, left, right, body⟩ := TypedTradeWire3.handleTrade_core_spec w bounds run
+  obtain ⟨len, k, dex, market, left, right, body⟩ := AbstractTradeWire3.handleTrade_core_spec w bounds run
   let b := fullBundle bounds w.progId
   have quad := owned_quad dex market left right
     (by simp) (by simp) (by simp) (by simp) (by simp) (by simp)
   obtain ⟨effect, -⟩ := trade_md w bounds run quad
   have memory : MemStackOr b.sPre post (b.inDirtyDataSlots [0, 1, 2, 4]) :=
-    (body.frame.to_memStackOr (Nat.le_refl _)).weaken (TypedTradeWire3.dataSlots_wall dex market left right)
+    (body.frame.to_memStackOr (Nat.le_refl _)).weaken (AbstractTradeWire3.dataSlots_wall dex market left right)
   obtain ⟨m2, hm2, -, -, -, read⟩ := Market.readBytes_commitTx b rfl memory
     market.nd market.old market.fits market.wr
   have before := TxBuilderAuto.readStruct b market.nd (svm_codec Market) market.fits

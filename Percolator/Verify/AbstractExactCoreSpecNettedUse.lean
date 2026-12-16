@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecNettedUse
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractCoreSpecDefs Percolator.Verify.AbstractCoreSpecIdK
 open Percolator.Verify.AbstractExactCoreSpecTradeModesAlgebra Percolator.Verify.AbstractExactCoreSpecTradeUse
 open Percolator.Verify.AbstractExactCoreSpecNettedCall Percolator.Verify.AbstractExactCoreSpecNettedSplit

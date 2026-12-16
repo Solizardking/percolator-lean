@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractMode4BothImDispatch
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify.TxCommitAuto
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.CpiInvokeAuto Percolator Percolator.Core Percolator.Core.Kernels
-open Percolator.Core.TradeAndLiqOps TypedChainComposition TypedTradeWire3 AbstractMarketSumsT3 AbstractMarketSumsT4
+open Percolator.Core.TradeAndLiqOps TypedChainComposition AbstractTradeWire3 AbstractMarketSumsT3 AbstractMarketSumsT4
 open AbstractMode4BothImCore AbstractMode4BothImNetted AbstractMode4BothImOps
 
 theorem settleMatcherOffersLoop_bothIm {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}

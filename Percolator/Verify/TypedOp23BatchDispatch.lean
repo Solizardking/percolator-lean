@@ -23,7 +23,7 @@ open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeHyps
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.TypedOp23BatchTypes
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedEntrypointDispatch
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 
 /-- `ctx + 24` (holding loop count `k`) is preserved across one offer write + core step. -/
 theorem read_ctx_k_preserved {d m pL pS ctx : Ptr} {s u v : SvmState} {o : MatcherOffer}

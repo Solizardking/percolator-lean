@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeBilat
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
 open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedAdlReducePrims Percolator.Verify.TypedKernelInvPfl
 open Percolator.Verify.AbstractExactCoreSpecTradeLeg Percolator.Verify.AbstractExactCoreSpecTradeState

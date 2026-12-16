@@ -9,8 +9,9 @@ through `MarketBookInv.of_single_mp_update`.
 
 namespace Percolator.Verify.AbstractWindDownBookT2Commit0
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums TypedTradeWire1
-  TypedTradeWire2 Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.AgaveAuto
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator
+  TypedChainComposition TypedChainSums AbstractTradeWire1
+  AbstractTradeWire2 Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.AgaveAuto
   AbstractMarketSumsTransport TypedChainSums.Transport AbstractWindDownBookBase AbstractWindDownBookTransport
   AbstractWindDownBookTransport2 AbstractWindDownBookT1Aux AbstractWindDownBookT2Fee
 

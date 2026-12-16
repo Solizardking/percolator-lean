@@ -18,9 +18,9 @@ import Percolator.Verify.TypedChainComposition
 import Percolator.Verify.TypedChainSums
 import Percolator.Verify.TypedSimpleWire
 import Percolator.Verify.TypedVaultWire
-import Percolator.Verify.TypedTradeWire1
-import Percolator.Verify.TypedTradeWire2
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire1
+import Percolator.Verify.AbstractTradeWire2
+import Percolator.Verify.AbstractTradeWire3
 import Percolator.Verify.TypedAdlSafety
 import Percolator.Verify.TypedPnlSolvent
 import Percolator.Verify.TypedProofBAndD
@@ -33,12 +33,12 @@ open Percolator.Verify.TypedChainComposition
 
 /-- All six `Percolator.Core.TradeAndLiqOps` handler obligations. -/
 theorem tradeOpsPres (w : TypedWorld) : TradeOpsPres w :=
-  { refreshLeg := TypedTradeWire1.handleRefreshLeg_pres w
-    trade := TypedTradeWire3.handleTrade_pres w
-    liquidate := TypedTradeWire2.handleLiquidate_pres w
-    clearDeadLeg := TypedTradeWire1.handleClearDeadLeg_pres w
-    claimResolved := TypedTradeWire1.handleClaimResolved_pres w
-    tradeWithMatcher := TypedTradeWire3.handleTradeWithMatcher_pres w }
+  { refreshLeg := AbstractTradeWire1.handleRefreshLeg_pres w
+    trade := AbstractTradeWire3.handleTrade_pres w
+    liquidate := AbstractTradeWire2.handleLiquidate_pres w
+    clearDeadLeg := AbstractTradeWire1.handleClearDeadLeg_pres w
+    claimResolved := AbstractTradeWire1.handleClaimResolved_pres w
+    tradeWithMatcher := AbstractTradeWire3.handleTradeWithMatcher_pres w }
 
 /-- All 21 compiled `Percolator.Core` handler obligations, with the scope carried by `HandlerPres`. -/
 theorem waveHandlers (w : TypedWorld) : WaveHandlers w :=

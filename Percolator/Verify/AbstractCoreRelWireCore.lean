@@ -13,9 +13,9 @@ calls on its stack-allocated sub-args block. The result is `core_md` / `netted_m
 namespace Percolator.Verify.AbstractCoreRelWireCore
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
+open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto AbstractTradeWire3
 open TxCommitFrame Classical
-open TypedTradeWire1 (dmp_dex_mem dmp_mkt_mem)
+open AbstractTradeWire1 (dmp_dex_mem dmp_mkt_mem)
 open Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps

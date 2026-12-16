@@ -14,7 +14,7 @@ are stepped once and remain usable as `svm_symexec` rules.
 namespace Percolator.Verify.AbstractCoreTxWireKernels
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs TypedTradeWire3 AbstractMarketSumsTransport
+open LeanSVM.Verify.MathSpecs AbstractTradeWire3 AbstractMarketSumsTransport
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractPoolBucketTradeRules AbstractCoreTxWireBase AbstractCoreTxWireLaw

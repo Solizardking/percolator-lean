@@ -15,7 +15,7 @@ open LeanSVM.Verify.SvmPeel LeanSVM.Math Percolator Percolator.Core.Kernels Perc
 open Percolator.Verify.AbstractExactCoreSpecLiqModel Percolator.Verify.AbstractExactCoreSpecSettleRelModel
 open Percolator.Verify.AbstractExactCoreSpecSettleAlgebra Percolator.Verify.AbstractExactCoreSpecLiqLeg
 open Percolator.Verify.AbstractExactCoreSpecSettleLoss Percolator.Verify.AbstractExactCoreSpecSettleWin
-open Percolator.Verify.TypedTradeWire1 (lossTail)
+open Percolator.Verify.AbstractTradeWire1 (lossTail)
 
 variable {d m p : Ptr} {i : UInt64} {s0 s t : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
 

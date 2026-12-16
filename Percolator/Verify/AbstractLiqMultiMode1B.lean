@@ -85,7 +85,7 @@ private theorem freshSetup_below_cells {mkt pid trail count : Ptr} {t u : SvmSta
 reused by both `multiLeg_mode1_constructive_framed` and `multiLeg_mode1_general_constructive_framed`. -/
 theorem multiLeg_mode1_fresh_notional_exists {dex mkt victim kp ko tokProg : AccountView}
     {pid nAcc trailStart i slot : UInt64} {sIn t : SvmState} {D1 : Dex} {M M1 : Market} {H1 : PortfolioHeader}
-    {L L1 : Leg} (qf : TypedTradeWire3.QuadFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
+    {L L1 : Leg} (qf : AbstractTradeWire3.QuadFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
       (AccountView.dataPtr victim) (AccountView.dataPtr kp))
     (hi : i.toNat < 8) (hrm : Market.read sIn (AccountView.dataPtr mkt) = M)
     (ct : Ctx sIn t (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
@@ -95,7 +95,7 @@ theorem multiLeg_mode1_fresh_notional_exists {dex mkt victim kp ko tokProg : Acc
         (AccountView.dataPtr victim) (legPtrAt (AccountView.dataPtr victim) i)) →
       AccountView.nextCursor tokProg u = .ok kp u ∧ AccountView.nextCursor kp u = .ok ko u ∧
       (if (if nAcc > 9 then nAcc - 9 else 0) > 0 then AccountView.nextCursor ko else pure 0) u = .ok trailStart u)
-    (pubkeys : ∀ u, MemStackOr sIn u (TypedTradeWire3.QuadWall (AccountView.dataPtr dex)
+    (pubkeys : ∀ u, MemStackOr sIn u (AbstractTradeWire3.QuadWall (AccountView.dataPtr dex)
         (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) →
       readPubkey u (AccountView.ownerPtr mkt) = readPubkey u pid ∧
       u.readU64 (mkt + ABI.accDataLenOffset) = Market.size ∧ readPubkey u (AccountView.keyPtr mkt) = L.market)
@@ -142,7 +142,7 @@ theorem multiLeg_mode1_fresh_notional_exists {dex mkt victim kp ko tokProg : Acc
         (AccountView.dataPtr victim) (legPtrAt (AccountView.dataPtr victim) i) D1 M1 H1 L1 ∧
       Ctx sIn v (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
         (AccountView.dataPtr victim) (legPtrAt (AccountView.dataPtr victim) i) D1 M1 H1 L1 ∧
-      Below a v (TypedTradeWire3.QuadWall (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
+      Below a v (AbstractTradeWire3.QuadWall (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
         (AccountView.dataPtr victim) (AccountView.dataPtr kp)) ∧ StackRoom v 1008 := by
   have pfT := qf.pfL
   have fT := pfT.leg hi
@@ -188,7 +188,7 @@ theorem multiLeg_mode1_fresh_notional_exists {dex mkt victim kp ko tokProg : Acc
     simp only [hOiL, hOiS, hRawL, hRawS]
   obtain ⟨notional, v, notRun, notVal, -, notStep, notMem, -⟩ :=
     mulDiv64Ceil_succeeds_full eff M.markPrice POS_SCALE e (by decide) (effVal' ▸ hNotFit) (eroom.mono (by omega))
-  have belowAB : Below a b (TypedTradeWire3.QuadWall (AccountView.dataPtr dex)
+  have belowAB : Below a b (AbstractTradeWire3.QuadWall (AccountView.dataPtr dex)
       (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) :=
     hb.weaken fun _ => False.elim
   exact ⟨b, e, v, eff, notional, nz, r0, r1, r2, r3, setup, freshRun, effRun, effVal', notRun, notVal, cb,

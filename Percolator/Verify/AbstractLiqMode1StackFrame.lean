@@ -11,7 +11,7 @@ theorem syncLegMargins_belowSp {d m p i cur : Ptr} {s t : SvmState} (pf : PFrame
   obtain ⟨frame, stack⟩ := syncLegMargins_frame pf hi run room
   refine ⟨MemBelowBoundOr.weaken (fun x hx => ?_) frame.mem, stack.2⟩
   simp only [AccountFrameAuto.WallOf, or_false] at hx
-  exact hx.elim id (TypedTradeWire3.legPtrAt_inSpan_pfl pf hi)
+  exact hx.elim id (AbstractTradeWire3.legPtrAt_inSpan_pfl pf hi)
 theorem findOrAllocLegSlot_belowSp {d m p key mid r : Ptr} {s t : SvmState}
     (pf : PFrame d m p) (run : findOrAllocLegSlot p key mid s = .ok r t) :
     MemBelowSpOr s t (inSpan p PflOff.size) ∧ t.stackSp.toNat ≤ s.stackSp.toNat := by
@@ -42,14 +42,14 @@ private theorem capFrame {d m cap : Ptr} {s t : SvmState} (vd : SpanValid d Dex.
 private theorem firewallFrame {d m p i pp loss : Ptr} {ab : Bool} {s t : SvmState}
     {r : UInt64 × UInt64} (pf : PFrame d m p) (hi : i.toNat < 8)
     (run : settleFirewallLoss d m p (legPtrAt p i) pp loss ab s = .ok r t) :
-    SymExec.SymFrame (TypedTradeWire3.TriWall d m p) s t ∧ StackStep s t 0 := by
+    SymExec.SymFrame (AbstractTradeWire3.TriWall d m p) s t ∧ StackStep s t 0 := by
   obtain ⟨vd, vm, vp, -⟩ := id pf
   have vl := (pf.leg hi).vl
   have := legPtrAt_toNat pf hi
   rw [sfl_eq_model] at run
   svm_symexec +split run using [sflModel, burnStep, freeStep, lockStep, writeOffFrame, capFrame]
   all_goals
-    unfold TypedTradeWire3.TriWall
+    unfold AbstractTradeWire3.TriWall
     exact ⟨hframe.weaken (by svm_wall_sub), hstack⟩
 private theorem winnerFrame {d m p pp r : Ptr} {s t : SvmState} (pf : PFrame d m p) (room : StackRoom s 8)
     (run : realizeWinnerPnl d m p pp s = .ok r t) :
@@ -69,8 +69,8 @@ theorem settleAndRefreshLeg_belowSp {d m p i cur r : Ptr} {ab : Bool} {s t : Svm
   svm_symexec +split run using [mulDiv64Sat, ceilSat_frame, creditSatGain, firewallFrame,
     winnerFrame, syncLegMargins_frame]
   all_goals
-    have f : AccountFrameAuto.StepFrame (TypedTradeWire3.TriWall d m p) 56 s t := by
-      unfold TypedTradeWire3.TriWall
+    have f : AccountFrameAuto.StepFrame (AbstractTradeWire3.TriWall d m p) 56 s t := by
+      unfold AbstractTradeWire3.TriWall
       svm_step_compose
       all_goals exact fun _ => id
     exact ⟨f.mem, f.spLe⟩

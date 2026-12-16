@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractExactCoreSpecLegRaw
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire3
 import LeanSVM.Verify.Hygiene
 /-!
 # Exact two-portfolio model of the bilateral reduction tail (Issue #171, keystone)
@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.MathAuto
 open LeanSVM.Verify.PeelFrameAuto hiding pubkeyIsZero StackRoom StackStep
 open LeanSVM.Verify.SvmPeel LeanSVM.Math Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractExactCoreSpecSettleModel Percolator.Verify.AbstractExactCoreSpecSettle
-open Percolator.Verify.AbstractExactCoreSpecLegRaw Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractExactCoreSpecLegRaw Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify (TypedKernelInvPfl.PflFoot)
 
 /-- The six typed records a two-portfolio trade sub-kernel reads and writes. -/

@@ -11,7 +11,7 @@ here. It plays the role of the legacy `mode0_tail_step`, which re-steps the mona
 -/
 namespace Percolator.Verify.AbstractResolveDebtTradeOpenTail
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
+open LeanSVM.Verify.MathSpecs AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open TypedResolveFrontedDebt TypedPnlSolvent
 open AbstractResolveDebtBase AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame AbstractResolveDebtKernels

@@ -31,13 +31,13 @@ theorem sideEffQty_belowSp {m : Ptr} {side : UInt8} {rawB q : UInt64} {s t : Svm
   all_goals exact effQtyCeil_belowSp room (bind_loadU64_ok run)
 theorem hdr_pfl {p x : Ptr} (h : inSpan p PortfolioHeader.size x) : inSpan p PflOff.size x :=
   inSpan_mono (Nat.le_refl _) (Nat.add_le_add_left (by decide) _) h
-open TypedTradeWire3 in
+open AbstractTradeWire3 in
 theorem foreign_gone {d m pA pB : Ptr} {ia : UInt64} (qf : QuadFrame d m pA pB) (ha : ia.toNat < 8) {x : Ptr}
     (hx : inSpan pB PflOff.size x) (hW : Op17Wall d m pA (legPtrAt pA ia) x) : False :=
   hW.elim (not_inSpan_of_spansDisjoint qf.pfS.dp hx) fun h => h.elim (not_inSpan_of_spansDisjoint qf.pfS.mp hx)
     fun h => h.elim (fun h => not_inSpan_of_spansDisjoint qf.disjLS hx (hdr_pfl h))
       fun h => not_inSpan_of_spansDisjoint qf.disjLS hx (legPtrAt_inSpan_pfl qf.pfL ha h)
-open TypedTradeWire3 in
+open AbstractTradeWire3 in
 /-- A portfolio disjoint from the writer's `Dex`, `Market`, portfolio and leg keeps its header and legs. -/
 theorem Ctx.foreign {d m pA pB : Ptr} {ia ib : UInt64} (qf : QuadFrame d m pA pB) (ha : ia.toNat < 8)
     (hb : ib.toNat < 8) {s0 s : SvmState} {D D0 : Dex} {M M0 : Market} {HA HB : PortfolioHeader} {LA LB : Leg}
@@ -47,7 +47,7 @@ theorem Ctx.foreign {d m pA pB : Ptr} {ia ib : UInt64} (qf : QuadFrame d m pA pB
   exact ⟨cA.rd, cA.rm, (PortfolioHeader.read_eq_of_memStackOr (qf.pfS.leg hb).vp wall fun _ hx hW =>
     foreign_gone qf ha (hdr_pfl hx) hW).trans cB.rh, (Leg.read_eq_of_memStackOr (qf.pfS.leg hb).vl wall fun _ hx hW =>
       foreign_gone qf ha (legPtrAt_inSpan_pfl qf.pfS hb hx) hW).trans cB.rl, MemStackOr.refl _ _⟩
-open TypedTradeWire3 in
+open AbstractTradeWire3 in
 theorem foreign_leg {d m pA pB : Ptr} {ia j : UInt64} (qf : QuadFrame d m pA pB) (ha : ia.toNat < 8)
     (hj : j.toNat < 8) {s0 s : SvmState} (w : MemStackOr s0 s (Op17Wall d m pA (legPtrAt pA ia))) :
     Leg.read s (legPtrAt pB j) = Leg.read s0 (legPtrAt pB j) :=
@@ -113,7 +113,7 @@ structure Mode1Conditions (input : Ptr) (s : SvmState) where
   scan : findLegLoop (AccountView.dataPtr victim) M.marketId 0 sIn = .ok i sIn
   marketKey : Leg.require_market (legPtrAt (AccountView.dataPtr victim) i) (AccountView.keyPtr mkt)
     PErr.marketMismatch sIn = .ok () sIn
-  frame : TypedTradeWire3.QuadFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
+  frame : AbstractTradeWire3.QuadFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
     (AccountView.dataPtr victim) (AccountView.dataPtr kp)
   idx : i.toNat < 8
   kidx : k.toNat < 8
@@ -126,7 +126,7 @@ structure Mode1Conditions (input : Ptr) (s : SvmState) where
       (AccountView.dataPtr victim) (legPtrAt (AccountView.dataPtr victim) i)) →
     AccountView.nextCursor tokProg t = .ok kp t ∧ AccountView.nextCursor kp t = .ok ko t ∧
     AbstractLiqMode1Base.TakerGuards dex victim kp ko pid t
-  pubkeys : ∀ t, MemStackOr sIn t (TypedTradeWire3.QuadWall (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
+  pubkeys : ∀ t, MemStackOr sIn t (AbstractTradeWire3.QuadWall (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
       (AccountView.dataPtr victim) (AccountView.dataPtr kp)) →
     readPubkey t (AccountView.ownerPtr mkt) = readPubkey t pid ∧
     t.readU64 (mkt + ABI.accDataLenOffset) = Market.size ∧ readPubkey t (AccountView.keyPtr mkt) = L.market
@@ -179,7 +179,7 @@ abbrev Mode1Conditions.pK {input : Ptr} {s : SvmState} (h : Mode1Conditions inpu
 abbrev Mode1Conditions.pT {input : Ptr} {s : SvmState} (h : Mode1Conditions input s) : Ptr :=
   AccountView.dataPtr h.victim
 abbrev Mode1Conditions.Q {input : Ptr} {s : SvmState} (h : Mode1Conditions input s) : Ptr → Prop :=
-  TypedTradeWire3.QuadWall (AccountView.dataPtr h.dex) (AccountView.dataPtr h.mkt) h.pT h.pK
+  AbstractTradeWire3.QuadWall (AccountView.dataPtr h.dex) (AccountView.dataPtr h.mkt) h.pT h.pK
 /-- The Mode 1 remainder after the target settle: freshness context (with the two cursor advances),
 target freshness scan, fee stage, taker guards and keeper steps. -/
 def mode1Setup (mkt : AccountView) (pid : Ptr) (tokProg : AccountView) : SolanaM Ptr := do

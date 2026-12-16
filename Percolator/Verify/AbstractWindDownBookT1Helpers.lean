@@ -9,7 +9,7 @@ Proves `stack_bookStep`, `claim_tail_bookStep`, `settle_then_free_bookStep`, and
 
 namespace Percolator.Verify.AbstractWindDownBookT1Helpers
 
-open LeanSVM LeanSVM.Verify Percolator TypedTradeWire1 AbstractWindDownBookBase AbstractWindDownBookKernels1
+open LeanSVM LeanSVM.Verify Percolator AbstractTradeWire1 AbstractWindDownBookBase AbstractWindDownBookKernels1
   AbstractWindDownBookKernels2 AbstractWindDownBookKernels3 AbstractWindDownBookT1Aux Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs
 
@@ -102,7 +102,7 @@ theorem claim_tail_bookStep {d m p i : Ptr} {mk : Pubkey} (pf : PFrame d m p) (h
       exact hOut
     have hOthSwept : ∀ j : UInt64, j.toNat < 8 →
         Leg.read t (legPtrAt p j) = Leg.read mid (legPtrAt p j) := fun j hj => by
-      have frS := (TypedTradeWire1.sweepResolvedDust_frame pf h).weaken fun _ hx =>
+      have frS := (AbstractTradeWire1.sweepResolvedDust_frame pf h).weaken fun _ hx =>
         hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
           (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
       exact Leg.read_eq_of_memStackOr (pf.leg hj).vl frS fun x hx hit =>

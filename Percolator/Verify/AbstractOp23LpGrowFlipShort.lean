@@ -21,7 +21,7 @@ open Percolator.Verify.AbstractOp23LpGrowModel Percolator.Verify.AbstractOp23LpG
 open Percolator.Verify.AbstractOp23LpGrowNetAux Percolator.Verify.AbstractOp23LpGrowFlipAux
 open Percolator.Verify.AbstractOp23LpGrowFlipHyps Percolator.Verify.AbstractOp23LpGrowFlipMid
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 
 /-- **Deliverable 1c-Short (Case C: Atomic LP Flip in `tradeNettedCore` `mode = 4`)**:
     Taker closes Short while LP holds a smaller Long (`0 < closeS < qty ≤ closeB`), so

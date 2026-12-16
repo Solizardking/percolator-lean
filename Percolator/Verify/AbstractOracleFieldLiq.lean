@@ -5,8 +5,9 @@ import Percolator.Verify.TypedLiqFeeCpi
 import Percolator.Verify.AbstractOracleFieldTrade
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedAccounts Core Core.Kernels Core.Kernels.Specs
-open Percolator.Verify TypedChainComposition TypedCoreExactRules AbstractLiqMode1Base TypedLiqPhases TypedTradeWire1
-open TypedTradeWire2 AbstractOracleFieldIdK AbstractOracleFieldSimpleOps AbstractOracleFieldTrade AbstractCoreLiveInsBuf
+open Percolator.Verify TypedChainComposition TypedCoreExactRules AbstractLiqMode1Base TypedLiqPhases AbstractTradeWire1
+open AbstractTradeWire2 AbstractOracleFieldIdK AbstractOracleFieldSimpleOps
+  AbstractOracleFieldTrade AbstractCoreLiveInsBuf
 open AbstractCoreLiveClaim AbstractCoreLiveTradeCore AbstractCoreLiveLiqEffects
 namespace Percolator.Verify.AbstractOracleFieldLiq
 
@@ -78,7 +79,7 @@ theorem mode1Rest_qoracle {dex mkt pfl lq d m p l} (pf : PFrame d m p) (pfL : PF
   rw [hdEq, hmEq, hpEq, hlEq] at h
   obtain ⟨liqSlot, s1, hAlloc, h⟩ := (bind_ok_iff ..).mp (bind_require_ok h).2
   obtain ⟨hLiqLt, -, -, -, -, hAllocMem, hAllocSp, -⟩ :=
-    TypedTradeWire3.findOrAllocLegSlot_pres pfL (AccountView.keyPtr mkt) mid hAlloc
+    AbstractTradeWire3.findOrAllocLegSlot_pres pfL (AccountView.keyPtr mkt) mid hAlloc
   have room1 : StackRoom s1 456 := room.of_sp_eq hAllocSp
   svm_peel_all h
   obtain ⟨_, s2, hSet, h⟩ := (bind_ok_iff ..).mp h

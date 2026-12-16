@@ -11,7 +11,7 @@ link of the chain is discharged by a per-kernel debt rule applied to that link's
 -/
 namespace Percolator.Verify.AbstractResolveDebtTradeOpen
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
+open LeanSVM.Verify.MathSpecs AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open TypedResolveFrontedDebt TypedPnlSolvent
 open AbstractResolveDebtBase AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame AbstractResolveDebtKernels

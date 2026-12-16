@@ -16,7 +16,7 @@ open Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlReducePrims
 open Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractOp23SettledSpMeta Percolator.Verify.AbstractOp23LpGrowModel
 open Percolator.Verify.AbstractOp23LpGrowHyps Percolator.Verify.AbstractOp23LpGrowTradeCore
 open Percolator.Verify.AbstractOp23LpGrowNetAux

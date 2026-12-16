@@ -3,7 +3,7 @@
   `closeAccount`, `resolveMarket`, `initDex`, and the unified 5-op `lifecycle` theorem.
 -/
 import Percolator.Verify.AbstractToken2022Simple
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import Percolator.Verify.AbstractToken2022VaultOps
 import LeanSVM.Verify.Hygiene
 
@@ -70,11 +70,11 @@ theorem resolveMarket_default {w : TypedWorld} {c metas signers ix t}
     (hRun : LiveOp.resolveMarket.handler ACC_MEM_LO (serializeTx c metas signers ix w.progId) = .ok () t) :
     Facts w (.live .resolveMarket) c (commitTx c metas signers t) := by
   obtain ⟨b, d, m, mid, hd, hm, hDl, hMkt, linked, pf, hFr, dexPre, rf4, run⟩ := (resolveMarket_effect hB hRun).2
-  have ident := (TypedTradeWire1.sweepResolvedDust_id pf run).1
+  have ident := (AbstractTradeWire1.sweepResolvedDust_id pf run).1
   have mMag : (Market.read t b.mktData).magic = (mktOf m).magic := by rw [ident.2.1, rf4]
   have mDex : (Market.read t b.mktData).dex = (mktOf m).dex := by rw [ident.2.2.1, rf4]
   have hMem : MemStackOr b.tx.sPre t (fun x => inSpan b.dexData Dex.size x ∨ inSpan b.mktData Market.size x) :=
-    (hFr.weaken fun _ => Or.inr).trans_same ((TypedTradeWire1.sweepResolvedDust_frame pf run).weaken fun _ h =>
+    (hFr.weaken fun _ => Or.inr).trans_same ((AbstractTradeWire1.sweepResolvedDust_frame pf run).weaken fun _ h =>
       h.imp (Percolator.Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
         (Percolator.Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide)))
   obtain ⟨dA, -, hD, -, -, conserved, -, -, -, -, -, -, hMk, -⟩ := id hInv

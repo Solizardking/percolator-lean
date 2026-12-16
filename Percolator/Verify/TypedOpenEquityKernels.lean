@@ -5,8 +5,8 @@ import Percolator.Verify.AbstractOpenOwnerTxRulesB
 namespace Percolator.Verify.TypedOpenEquityKernels
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire1
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedKernelInvPfl
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedKernelInvPfl
 
 /-- Sum of `posPnl` across all 8 leg slots in an SVM state. -/
 def sumPosPnl (s : SvmState) (p : Ptr) : Nat := Specs.legSum Leg.posPnl s p

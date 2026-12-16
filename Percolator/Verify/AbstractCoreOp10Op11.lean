@@ -1,20 +1,20 @@
 /-
   Percolator.Verify.AbstractCoreOp10Op11
   Commit-level readbacks for compiled `handleRefreshLeg` (Op 10) and `handleTrade` (Op 11),
-  connecting `TypedTradeWire1` and `TypedTradeWire3` to `AbsRel`.
+  connecting `AbstractTradeWire1` and `AbstractTradeWire3` to `AbsRel`.
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCoreTradeBridge
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import Percolator.Verify.AbstractPortfolioSumsKernels
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractCoreOp10Op11
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.Kernels.Specs.InvMkt
 open Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire1
-open Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1
+open Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreTradeBridge
 
@@ -109,7 +109,7 @@ theorem refresh_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWor
           settleAndRefreshLeg_core u.pf hi _ false _ _ _ rfl rfl rfl rfl hSp loss winner hSet
         obtain ⟨sf, hsf, hb, hc⟩ := market.badDebt
         have hz : sf = 0 := hsf (Classical.byContradiction fun bad => Bool.false_ne_true (noLoss bad))
-        have hFM := (TypedTradeWire3.freeLegIfEmpty_pres u.pf hi hFree).2.1
+        have hFM := (AbstractTradeWire3.freeLegIfEmpty_pres u.pf hi hFree).2.1
         refine ⟨(o13_settle_cert u.pf hi hSp (o10_first hFR hi) hSet).1.trans (o13_free_cert u.pf hi hFree),
           ?_, ?_, (CreditDelta.trans (AbstractPortfolioSumsT2.settleAndRefreshLeg_credit u.pf hi
             (hSp.mono (by decide)) hSet) (free_credit u.pf hi hFree))⟩
@@ -209,7 +209,7 @@ theorem trade_commit_effect {progId : Pubkey} {c : AccountDb} {w : AbstractWorld
   have qf := dataSlots_frame dex market left right (by simp) (by simp) (by simp) (by simp) (by simp) (by simp)
   have room : StackRoom sMid 3368 :=
     ⟨Nat.le_trans (by decide : 3368 ≤ STACK_MEM_HI.toNat - 88) hSt.1, Nat.le_trans hSt.2 (Nat.le_refl _)⟩
-  have hStep : TypedTradeWire3.TradeStep (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4) sMid post 3368 := by
+  have hStep : AbstractTradeWire3.TradeStep (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4) sMid post 3368 := by
     rcases hBody with hN | hC
     · exact (tradeDispatch_spec (mode := 4) true qf room (by simpa using hN)).1
     · exact (tradeDispatch_spec (mode := 0) true qf room (by simpa using hC)).1

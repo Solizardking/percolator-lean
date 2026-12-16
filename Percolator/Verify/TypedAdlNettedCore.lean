@@ -18,7 +18,7 @@ open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlReducePrims
 open Percolator.Verify.TypedAdlTradeHyps Percolator.Verify.TypedAdlTradeCore
 open Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 
 private theorem writeSubArgs_ok {s : SvmState} {subArgs mktKey execPrice freshCtx qty : UInt64}
     {allowWide : UInt8} {bound : Nat} (hFit : subArgs.toNat + 40 ≤ bound)

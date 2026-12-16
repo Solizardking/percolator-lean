@@ -18,7 +18,7 @@ open Percolator.Verify.TypedAdlTradeStep Percolator.Verify.AbstractWindDownAndLi
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg)
 open Percolator.Verify.AbstractLiqMode1StackFrame (settleAndRefreshLeg_belowSp)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledRefresh
 open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractReduceOnlySpread
 open Percolator.Verify.TypedAdlReducePrims Percolator.Verify.TypedAdlBilateralReduce

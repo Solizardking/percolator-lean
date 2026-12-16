@@ -7,7 +7,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractClearDeadLegFresh
 open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.TypedTradeWire1
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.AbstractTradeWire1
 /-- Exact `FreshCtx` stack layout built by `handleClearDeadLeg` on `sf > 0`. -/
 structure Op13FreshCtx (s : SvmState) (freshCtx mktArr progId mkt ts tc : Ptr) : Prop where
   nonZero    : freshCtx ≠ 0

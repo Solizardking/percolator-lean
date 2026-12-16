@@ -1,5 +1,5 @@
 /- Runtime metadata preserved before the liquidation fee CPI. -/
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import LeanSVM.Verify.MonadPres
 namespace Percolator.Verify.TypedLiqMeta
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
@@ -116,7 +116,7 @@ local macro "meta_rule" : tactic => `(tactic| with_reducible first
   | exact mp_addErr _ _ _ _ | exact SvmMetaPres.add64 _ _ _ | exact SvmMetaPres.sub64 _ _ _ _
   | exact SvmMetaPres.md _ _ _ | exact SvmMetaPres.mdc _ _ _ | exact SvmMetaPres.stackAlloc _
   | exact mp_eqc _ _ _ | exact mp_cmaf _ _ _ _ _ _ | exact mp_sEff _ _ _ | exact mp_lcc _ _ _
-  | exact SvmMetaPres.of_pureM (TypedTradeWire3.findMktInArrLoop_pure ..)
+  | exact SvmMetaPres.of_pureM (AbstractTradeWire3.findMktInArrLoop_pure ..)
   | exact mp_trail _ _ _
   | exact SvmMetaPres.sysGetClock _ | exact hrec | intro _)
 theorem mp_eqc (a b c : UInt64) : SvmMetaPres (effQtyCeil a b c) := by
@@ -166,7 +166,7 @@ local macro "priv_rule" : tactic => `(tactic| with_reducible first
   | exact PrivPres.addErr _ _ _ _ | exact PrivPres.add64 _ _ _ | exact PrivPres.sub64 _ _ _ _
   | exact PrivPres.md _ _ _ | exact PrivPres.mdc _ _ _ | exact PrivPres.stackAlloc _
   | exact pp_eqc _ _ _ | exact pp_cmaf _ _ _ _ _ _ | exact pp_sEff _ _ _ | exact pp_lcc _ _ _
-  | exact PrivPres.of_pureM (TypedTradeWire3.findMktInArrLoop_pure ..)
+  | exact PrivPres.of_pureM (AbstractTradeWire3.findMktInArrLoop_pure ..)
   | exact pp_trail _ _ _
   | exact PrivPres.sysGetClock _ | exact hrec | intro _)
 theorem pp_eqc (a b c : UInt64) : PrivPres (effQtyCeil a b c) := by

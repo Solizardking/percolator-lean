@@ -5,7 +5,7 @@ namespace Percolator.Verify.AbstractOpenStepDmpHelpers
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.AbstractOpenOwnerTxRulesB
 open Percolator.Verify.TypedOpenSettleEquity Percolator.Verify.AbstractLiqMode1Helpers2

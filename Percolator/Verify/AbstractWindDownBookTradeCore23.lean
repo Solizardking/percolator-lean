@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractWindDownBookTradeCore23Aux
 
 namespace Percolator.Verify.AbstractWindDownBookTradeCore23
 
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 AbstractPoolBucketTradeRules
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs AbstractTradeWire3 AbstractPoolBucketTradeRules
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs AbstractWindDownBookBase AbstractWindDownBookKernels1 AbstractWindDownBookKernels3
   AbstractWindDownBookTwoPfl AbstractWindDownBookTradeRules AbstractWindDownBookTradeCore1

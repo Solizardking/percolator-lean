@@ -8,7 +8,7 @@ Proves `bilateralReduceCore_book` and `close_book` (`tradeCore`, `mode = 1`) pre
 
 namespace Percolator.Verify.AbstractWindDownBookTradeCore1M
 
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractPoolBucketTradeRules TypedKernelInvPfl AbstractWindDownBookKernels3 AbstractWindDownBookTradeRules
   AbstractWindDownBookTradeCore1

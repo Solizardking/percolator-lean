@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractLiqMode1AgaveHyps
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify.TxCommitFrame
   LeanSVM.Verify.AgaveAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
   Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
-  Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
+  Percolator.Verify.AbstractTradeWire1 Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
   Percolator.Verify.TypedLiqMeta Percolator.Verify.TypedLiqEnv4 Percolator.Verify.AbstractLiqMode1Exact
   Percolator.Verify.AbstractLiqMode1HeadlineA Percolator.Verify.AbstractLiqMode1HeadlineB
   Percolator.Verify.AbstractLiqMode1HeadlineC Percolator.Verify.AbstractOpenStepLiqTx
@@ -185,7 +185,7 @@ theorem handleLiquidate_mode1_agave_hyps {c : AccountDb} {metas : List TxAccMeta
       have h88 : (88 : UInt64).toNat = 88 := rfl
       have hS7 : (b8.slotPtr 7).toNat = (b.slotPtr (6 + 1)).toNat := rfl
       exact (readU64_eq_of_mem_agree hNw.2.1 fun x hx => hKeepUnch x ⟨Nat.le_trans (by omega) hx.1,
-        Nat.lt_of_lt_of_le hx.2 (by omega)⟩).trans (TypedTradeWire1.dmp_checkOwnedMagic_ok hGuards.2.2.2.2.2.1).2.1
+        Nat.lt_of_lt_of_le hx.2 (by omega)⟩).trans (AbstractTradeWire1.dmp_checkOwnedMagic_ok hGuards.2.2.2.2.2.1).2.1
     rw [serializeTxWithCpi_readU64] at hLenS
     have hEq := congrArg UInt64.toNat (hInfo.2.2.2.2.2.2.1.symm.trans hLenS)
     rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (by omega) hInfo.2.1)] at hEq

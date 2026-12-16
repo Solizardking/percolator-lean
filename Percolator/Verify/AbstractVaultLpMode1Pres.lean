@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractVaultLpCoreFrame
-import Percolator.Verify.TypedTradeWire2
+import Percolator.Verify.AbstractTradeWire2
 import Percolator.Verify.AbstractExactCoreSpecSettleRel
 
 /-! Mode-1 keeper identity/IM preservation and fee-stage foreign-account frame (Issue #131). -/
@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.SplTransferAuto LeanSVM.Verify.TxCommitFrame LeanSVM.Verify.AgaveAuto
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2 Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 
 /-- Header identity fields (`owner` and `matcherCtx`) preserved on a portfolio pointer `p`. -/

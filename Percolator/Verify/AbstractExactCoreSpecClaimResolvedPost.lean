@@ -13,7 +13,7 @@ pre-state.
 namespace Percolator.Verify.AbstractExactCoreSpecClaimResolvedPost
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedTradeWire1 TypedDustRouting
+open TypedChainComposition AbstractTradeWire1 TypedDustRouting
 open AbstractExactCoreSpecSettleModel AbstractExactCoreSpecRefreshLeg AbstractExactCoreSpecClaimResolved
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}

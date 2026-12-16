@@ -5,7 +5,7 @@ set_option autoImplicit false
 namespace Percolator.Verify.AbstractMode4BothImModes
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator Percolator.Core Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open TypedKernelInvPfl TypedTradeWire3 TypedOpenEquityKernels TypedOpenSettleEquity
+open TypedKernelInvPfl AbstractTradeWire3 TypedOpenEquityKernels TypedOpenSettleEquity
 open AbstractOpenStepFields AbstractOpenStepFrames
 open AbstractOpenStepHandoff AbstractOpenStepNet
 open Percolator.Verify.AbstractPoolBucketTradeRules (step_clock oracle_ite)

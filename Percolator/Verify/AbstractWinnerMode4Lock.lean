@@ -16,7 +16,7 @@ open Percolator.Verify.AbstractReduceOnlyMultiFresh
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
 open Percolator.Verify.AbstractLiqForwardHelpers (LiveMarketFacts SuppliedLiveLeg)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadWall)
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractOp23LpGrowWitnessCommon
 open Percolator.Verify.AbstractWinnerFrontedFixture Percolator.Verify.AbstractWinnerMode4Fixture
 

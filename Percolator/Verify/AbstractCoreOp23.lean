@@ -1,20 +1,20 @@
 /-
   Percolator.Verify.AbstractCoreOp23
   Commit-level readback for compiled `handleTradeWithMatcher` (Op 23), connecting
-  `TypedTradeWire3.op23_run_spec` to `AbsRel`.
+  `AbstractTradeWire3.op23_run_spec` to `AbsRel`.
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
 import Percolator.Verify.AbstractCoreTradeBridge
 import Percolator.Verify.AbstractCoreOp10Op11
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire3
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreOp23
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto Percolator
 open Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreTradeBridge Percolator.Verify.AbstractCoreOp10Op11
 

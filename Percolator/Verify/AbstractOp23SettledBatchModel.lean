@@ -17,7 +17,7 @@ open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.AbstractR
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.AbstractOp23SettledMath
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 
 /-- Long-holding portfolio header selected from `(Htaker, Hlp)` for `(mode, takerIsLong)`. -/
 def batchHdrL (Ht Hlp : PortfolioHeader) (mode takerIsLong : UInt8) : PortfolioHeader :=

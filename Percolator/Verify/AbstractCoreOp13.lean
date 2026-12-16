@@ -5,7 +5,7 @@
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCoreHelpers
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import Percolator.Verify.AbstractBufferShortfallKernels
 import Percolator.Verify.AbstractPortfolioSumsKernels
 import LeanSVM.Verify.Hygiene
@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractCoreOp13
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.Kernels.Specs.InvMkt
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.AbstractWorld
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractBufferShortfallKernels
 
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
@@ -48,7 +48,7 @@ private theorem o13_tail_badDebt {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} 
   have hSp := hSp.of_sp_eq (TypedKernelInvPfl.subU64At_sp h3)
   obtain ⟨_, s4, h4, h5⟩ := (bind_ok_iff ..).mp h
   obtain ⟨_, _, _, _, c4, _⟩ := syncLegMargins_spec pf hi curSlot s3 s4 c.rd c.rm c.rh c.rl hSp h4
-  have hFM := (TypedTradeWire3.freeLegIfEmpty_pres pf hi h5).2.1
+  have hFM := (AbstractTradeWire3.freeLegIfEmpty_pres pf hi h5).2.1
   exact ⟨by rw [hFM, c4.rm], by rw [hFM, c4.rm]⟩
 
 private theorem o13_rest_badDebt {d m p : Ptr} (pf : PFrame d m p) {i : UInt64} (hi : i.toNat < 8)

@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractResolveDebtClaim
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
-open AbstractResolveDebtLegOps AbstractResolveDebtDmp TypedTradeWire1
+open AbstractResolveDebtLegOps AbstractResolveDebtDmp AbstractTradeWire1
 open AbstractExactCoreSpecRefreshLeg AbstractExactCoreSpecClaimResolved AbstractResolveDebtClaimStep Classical
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}

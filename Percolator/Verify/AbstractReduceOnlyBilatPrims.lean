@@ -18,7 +18,7 @@ open Percolator.Verify.AbstractLiqForwardHelpers hiding settledLeg
 open Percolator.Verify.AbstractLiqMode1HelpersA Percolator.Verify.AbstractLiqMode1StackFrame
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedMultiMarketOutageExit
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedMultiMarketOutageExit
 
 theorem u64_eq_ofNat_of_lt {a : UInt64} {n : Nat} (ha : a.toNat = n) (hb : n < 2 ^ 64) :
     a = UInt64.ofNat n :=

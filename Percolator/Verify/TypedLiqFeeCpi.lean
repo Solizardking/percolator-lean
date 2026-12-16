@@ -8,7 +8,7 @@
 import Percolator.Verify.AbstractToken2022VaultCpi
 import Percolator.Verify.TypedLiqEnv4
 import Percolator.Verify.TypedVaultWire
-import Percolator.Verify.TypedTradeWire2
+import Percolator.Verify.AbstractTradeWire2
 import Percolator.Verify.TypedLiqFeePrefix
 import LeanSVM.Verify.Hygiene
 
@@ -16,7 +16,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedLiqFeePrefix
 
 namespace Percolator.Verify.TypedLiqFeeCpi

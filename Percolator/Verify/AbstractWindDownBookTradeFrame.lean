@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractPoolBucketTrace
 
 namespace Percolator.Verify.AbstractWindDownBookTradeFrame
 
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 AbstractPoolBucketTradeRules
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs AbstractTradeWire3 AbstractPoolBucketTradeRules
   Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open TypedKernelInvPfl (closeCap_frame)

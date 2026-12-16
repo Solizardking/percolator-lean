@@ -10,7 +10,7 @@ handler skeletons consult `MktLaw` only at `settle`, `clear` and `claim`.
 -/
 namespace Percolator.Verify.AbstractCoreTxWireT1
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open TypedTradeWire1 AgaveAuto TxCommitFrame AbstractMarketSumsTransport AbstractMarketSumsT1
+open AbstractTradeWire1 AgaveAuto TxCommitFrame AbstractMarketSumsTransport AbstractMarketSumsT1
 open AbstractCoreTxWireBase AbstractCoreTxWireLaw
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs Classical
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=

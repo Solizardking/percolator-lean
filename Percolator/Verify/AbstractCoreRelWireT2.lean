@@ -14,7 +14,7 @@ every `L` with a `SumLaw`.
 namespace Percolator.Verify.AbstractCoreRelWireT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
-open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases TypedKernelInvPfl
+open TypedChainComposition TypedChainSums AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases TypedKernelInvPfl
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
 open LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open TypedChainSums.Transport hiding KeyPres CreditFrame preserve nonlive_key sized framed pair credit_lookup
@@ -127,7 +127,7 @@ theorem mode1_delta (law : SumLaw L) {dex mkt victim takeover : AccountView}
   obtain ⟨j, s4, find, h⟩ := (bind_ok_iff ..).mp (bind_require_ok h).2
   obtain ⟨hj, _, dx4, mk4, _⟩ :=
     findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW s s4 find
-  obtain ⟨_, active, _, _, _, _, sp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
+  obtain ⟨_, active, _, _, _, _, sp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
   have room4 := room.of_sp_eq sp4
   obtain ⟨_, s6, settle, h⟩ := (bind_ok_iff ..).mp (bind_require_ok (bind_loadU8_ok h)).2
   have b6 := law.settle tf.pf hj (room4.mono (by omega)) settle
@@ -135,7 +135,7 @@ theorem mode1_delta (law : SumLaw L) {dex mkt victim takeover : AccountView}
   have room6 := step6.room_after (need := 400) room4
   obtain ⟨_, s7, raw7, h⟩ := (bind_ok_iff ..).mp h
   have b7 := raw_delta law (side := some side) tf.pf hj (room6.mono (by omega)) raw7
-  obtain ⟨_, _, _, _, _, _, step7, _⟩ := TypedTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
+  obtain ⟨_, _, _, _, _, _, step7, _⟩ := AbstractTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
     ((settleAndRefreshLeg_id tf.pf hj (room4.mono (by omega)) settle).2 ▸ active)
     (room6.mono (by omega)) raw7
   have room7 := step7.room_after (need := 360) room6

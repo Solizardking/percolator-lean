@@ -3,7 +3,7 @@
   `fee_stage`, `FeeStage.agree6`) via `AbstractToken2022VaultOps.liquidationTransfer_commit`.
 -/
 import Percolator.Verify.AbstractToken2022Vault
-import Percolator.Verify.TypedTradeWire2
+import Percolator.Verify.AbstractTradeWire2
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractToken2022LiqFee
@@ -11,7 +11,7 @@ namespace Percolator.Verify.AbstractToken2022LiqFee
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto LeanSVM.Verify.SplTokenSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.Kernels.Specs.InvMkt
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedLiqEnv4
 open Percolator.Verify.TypedLiqMeta (MPq)

@@ -83,7 +83,7 @@ theorem debtResolveMarket_pres (inv : DebtChainInv w.progId c pKeys U)
   obtain ⟨b, d, m, mid, hd, hm, dl, ml, _, pf, mem, _, rm, tail⟩ := (resolveMarket_effect bounds run).2
   have hmEq : m = m0 := Option.some.inj (hm.symm.trans hm0)
   subst hmEq
-  have frTail := (TypedTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
+  have frTail := (AbstractTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
     hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
       (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
   have frame := ((mem.weaken fun _ => Or.inr).trans_same frTail).weaken
@@ -123,7 +123,7 @@ theorem debtResolveMarket_pres (inv : DebtChainInv w.progId c pKeys U)
   have hMidSt : (Market.read mid b.mktData).status = STATUS_RESOLVED := by rw [rm]
   have hMidFr : (Market.read mid b.mktData).insFronted = 0 := by rw [rm]
   have hSw := compiled_sweep_num_fronted pf hMidSt hMidFr tail
-  have hId := (TypedTradeWire1.sweepResolvedDust_id pf tail).1.2
+  have hId := (AbstractTradeWire1.sweepResolvedDust_id pf tail).1.2
   have hSwF : (Market.read t b.mktData).status = STATUS_RESOLVED ∧
       (Market.read t b.mktData).resolvedDen = (Market.read mid b.mktData).resolvedDen := by
     by_cases hTot0 : (Market.read mid b.mktData).totalPosPnl = 0

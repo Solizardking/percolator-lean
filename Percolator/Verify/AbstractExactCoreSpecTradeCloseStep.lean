@@ -15,7 +15,7 @@ available at each link, so consumers apply per-kernel specs without unfolding `t
 -/
 namespace Percolator.Verify.AbstractExactCoreSpecTradeCloseStep
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
-open TypedChainComposition TypedTradeWire3 Percolator.Core.Kernels.Specs
+open TypedChainComposition AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractPoolBucketTradeRules
 

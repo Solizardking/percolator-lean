@@ -11,7 +11,7 @@ no-wrap guards, and the two kernel calls of the tail (`freeLegIfEmpty`, `sweepRe
 -/namespace Percolator.Verify.AbstractExactCoreSpecClaimResolved
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedTradeWire1 AgaveAuto TxCommitFrame Classical
+open TypedChainComposition AbstractTradeWire1 AgaveAuto TxCommitFrame Classical
 open AbstractExactCoreSpecRefreshLeg AbstractExactCoreSpecSettleModel
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
   ⟨PureM.requireKeyEq _ _ _⟩

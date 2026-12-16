@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractReduceOnlyMatcherCpi
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward LeanSVM.Verify.DoStep
 open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto LeanSVM.CPI Percolator Percolator.OracleAmmMatcher
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractReduceOnlyMultiFresh
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractReduceOnlyMultiFresh
 
 structure MatcherOffer where
   k : UInt64

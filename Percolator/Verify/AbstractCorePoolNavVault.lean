@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractCorePoolNavLaws
 namespace Percolator.Verify.AbstractCorePoolNav
 open LeanSVM LeanSVM.Verify TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw
 open TypedBufferNavAndBounty TypedBufferExitLiveness AbstractCoreLiveInsBuf AbstractCoreLiveFields
-open TypedModuleMathAndIns TypedCoreInsBufLink TypedVaultSpecs TypedTradeWire1
+open TypedModuleMathAndIns TypedCoreInsBufLink TypedVaultSpecs AbstractTradeWire1
 /-- The compiled shortfall witness has strictly falling buffer NAV with 100 positive shares.
 Both endpoint cash balances agree exactly with their market projections. -/
 theorem compiled_shortfall_positive_share_buffer_nav_loss :

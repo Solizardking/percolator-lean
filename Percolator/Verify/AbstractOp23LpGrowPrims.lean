@@ -62,7 +62,7 @@ theorem findOrAllocLegSlot_any_exists {d m p : Ptr} (pf : PFrame d m p) (kind : 
     obtain ⟨hMiss, hOcc, hFree⟩ := hAlloc rfl
     obtain ⟨t, hRun, cT, hSp⟩ :=
       findOrAllocLegSlot_alloc_exists pf hk c key mid valid disj hMiss hOcc hFree
-    exact ⟨t, hRun, cT, hSp, (TypedTradeWire3.findOrAllocLegSlot_pres pf key mid hRun).2.2.2.2.2.2.2⟩
+    exact ⟨t, hRun, cT, hSp, (AbstractTradeWire3.findOrAllocLegSlot_pres pf key mid hRun).2.2.2.2.2.2.2⟩
   | flat | sameSide =>
     obtain ⟨hF, hM⟩ := hHit (by decide)
     exact ⟨s, findOrAllocLegSlot_hit_exists pf hk c key mid hF hM, c, rfl, rfl⟩

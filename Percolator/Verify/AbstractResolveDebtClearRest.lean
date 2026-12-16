@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractResolveDebtClearRest
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
-open AbstractResolveDebtLegOps AbstractOiLeRawBase AbstractOiLeRawKernels TypedTradeWire1
+open AbstractResolveDebtLegOps AbstractOiLeRawBase AbstractOiLeRawKernels AbstractTradeWire1
 open AbstractExactCoreSpecClearDeadLegPost Classical
 open AbstractResolveDebtSettle (ResolvedOk)
 

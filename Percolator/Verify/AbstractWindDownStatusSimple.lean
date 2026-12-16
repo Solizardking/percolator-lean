@@ -101,7 +101,7 @@ private theorem statusResolveMarket (h : AllMarketsValidStatus w.progId w.dexKey
     AllMarketsValidStatus w.progId w.dexKey (commitTx c metas signers t) := by
   obtain ⟨b, d, m, mid, hd, hm, dl, ml, _, pf, mem, _, rm, tail⟩ :=
     (resolveMarket_effect bounds run).2
-  have frTail := (TypedTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
+  have frTail := (AbstractTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
     hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
       (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
   have frame := ((mem.weaken fun _ => Or.inr).trans_same frTail).weaken

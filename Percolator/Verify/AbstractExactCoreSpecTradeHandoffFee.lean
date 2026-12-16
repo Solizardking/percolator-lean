@@ -8,7 +8,7 @@ import LeanSVM.Verify.Hygiene
 `HandoffFee` into the exact typed post-state of the whole buyer fee block of `tradeCore` mode 2 / 3.
 -/
 namespace Percolator.Verify.AbstractExactCoreSpecTradeHandoffFee
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs AbstractTradeWire3
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs AbstractExactCoreSpecSpread AbstractExactCoreSpecDuo
 open AbstractExactCoreSpecTradeHandoffSteps AbstractExactCoreSpecTradeHandoffStep

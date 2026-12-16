@@ -10,7 +10,8 @@ keeps all token slots in `ds ⊆ {3, 5}` non-live / unchanged as markets or port
 
 namespace Percolator.Verify.AbstractWindDownBookT2Fee
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedChainComposition TypedTradeWire1 TypedTradeWire2
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
+  TypedChainComposition AbstractTradeWire1 AbstractTradeWire2
   TypedLiqPhases TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base
   LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto AbstractMarketSumsTransport AbstractWindDownBookT2FeeAux
 

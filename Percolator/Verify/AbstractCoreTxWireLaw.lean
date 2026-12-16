@@ -17,8 +17,8 @@ tower supplies only these fields (pure record algebra plus the exact kernel spec
 namespace Percolator.Verify.AbstractCoreTxWireLaw
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps TypedChainComposition TypedTradeWire1
-open TypedTradeWire3 TypedLiqPhases AgaveAuto Percolator.TypedAccounts
+open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps TypedChainComposition AbstractTradeWire1
+open AbstractTradeWire3 TypedLiqPhases AgaveAuto Percolator.TypedAccounts
 open AbstractExactCoreSpecLiqResolve (claimTail)
 
 /-- Everything the transaction wiring needs to know about a per-market predicate `P`. -/

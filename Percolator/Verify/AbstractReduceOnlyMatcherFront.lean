@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractReduceOnlyMatcherFront
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.TxForward
 open LeanSVM.Verify.DoStep LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto LeanSVM.CPI
 open LeanSVM.Verify.StructFrameAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedTradeWire3
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractTradeWire3
 
 def matcherCpiWire (matcherProg matcherCtx extraAcc lpPfl reqPtr : Ptr) (packedMeta : UInt64) :
     SolanaM (Ptr × Ptr × UInt64) := do

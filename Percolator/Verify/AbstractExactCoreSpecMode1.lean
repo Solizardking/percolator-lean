@@ -119,7 +119,7 @@ theorem mode1Rest_exact {dex mkt victim takeover : AccountView}
   obtain ⟨hside, h⟩ := bind_require_ok (SvmPeel.bind_loadU8_ok h)
   obtain ⟨rr, s6, settle, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨cert6, step6, _⟩ :=
-    TypedTradeWire1.o13_settle_cert tf.pf hj (room4.mono (by omega)) alloc.active settle
+    AbstractTradeWire1.o13_settle_cert tf.pf hj (room4.mono (by omega)) alloc.active settle
   have vic6 := pfl_read_frame pf cert6.1 (pflFoot_disj pf tf.disj)
   have room6 := step6.room_after (need := 400) room4
   obtain ⟨_, s7, credit, h⟩ := (bind_ok_iff ..).mp h

@@ -12,7 +12,7 @@ single-leg maintenance handlers are walked once down to the law's kernel deltas.
 namespace Percolator.Verify.AbstractCoreRelWireT1
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedTradeWire1 AgaveAuto TxCommitFrame
+open AbstractTradeWire1 AgaveAuto TxCommitFrame
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs Classical
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw
 

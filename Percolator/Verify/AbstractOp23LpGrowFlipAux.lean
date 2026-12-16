@@ -12,7 +12,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Verify.Abs
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractOp23LpGrowNetAux
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1HelpersB (findLegLoop_miss)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 
 /-- Write `(mktKey, execPrice, freshCtx, mode = 1, allowWide, cBoth)` into stack `subArgs`. -/
 theorem writeSubArgs_mode1_ok {s : SvmState} {subArgs mktKey execPrice freshCtx cBoth : UInt64}

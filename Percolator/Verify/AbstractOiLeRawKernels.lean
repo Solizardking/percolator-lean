@@ -20,7 +20,7 @@ the exact record-level specs (`AbstractExactCoreSpecLiq*`, `AbstractExactCoreSpe
 namespace Percolator.Verify.AbstractOiLeRawKernels
 
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs TypedTradeWire1 TypedTradeWire3 AbstractMarketSumsTransport
+open LeanSVM.Verify.MathSpecs AbstractTradeWire1 AbstractTradeWire3 AbstractMarketSumsTransport
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractPoolBucketTradeRules AbstractOiLeRawBase AbstractOiLeRawIdK AbstractExactCoreSpecTradeUse

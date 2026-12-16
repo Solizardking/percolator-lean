@@ -2,7 +2,7 @@ import Percolator.Verify.TypedChainComposition
 import LeanSVM.Verify.Hygiene
 import LeanSVM.Verify.ChainLegSum
 import Percolator.Verify.TypedSimpleWire
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 namespace Percolator.Verify.TypedChainSums
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition
 def PortfolioAt (progId dexKey : Pubkey) (db : AccountDb) (key : Pubkey) (a : ChainAcct) : Prop :=

@@ -1,7 +1,7 @@
 import Percolator.Verify.TypedCoreNoninterference
-import Percolator.Verify.TypedTradeWire1
-import Percolator.Verify.TypedTradeWire2
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire1
+import Percolator.Verify.AbstractTradeWire2
+import Percolator.Verify.AbstractTradeWire3
 import Percolator.Verify.TypedCoreExactRules
 
 namespace Percolator.Verify.AbstractCoreNiTrade
@@ -60,7 +60,7 @@ theorem tradeWithMatcher_excludes_protected
   exact matcher_excludes_protected hFlat hNoSign hB hCpi hRun
 
 open Core.TradeAndLiqOps Core.Kernels Core.Kernels.Specs
-open TypedTradeWire1 TypedTradeWire3 TypedKernelInvPfl
+open AbstractTradeWire1 AbstractTradeWire3 TypedKernelInvPfl
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs
 
 /-- Owner and data transport suffices, even when lamports change. -/

@@ -15,7 +15,7 @@ open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.AbstractOp23SettledM
 open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractOp23LpGrowModel
 open Percolator.Verify.AbstractOp23LpGrowHyps
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadWall)
 
 /-- Case C hypotheses (`tradeNettedCore` `mode = 4` LP Flip: Taker closes Long, LP flips Short → Long). -/
 structure LpFlipCloseLongHyps (d m pTaker pLp args : Ptr) (s : SvmState) where

@@ -9,7 +9,7 @@ Wires Ops 10, 13, 17 through `dmp_marketBookInv` and `AbstractWindDownBookT1Help
 
 namespace Percolator.Verify.AbstractWindDownBookT1
 
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedTradeWire1 AbstractWindDownBookBase
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition AbstractTradeWire1 AbstractWindDownBookBase
   AbstractWindDownBookKernels1 AbstractWindDownBookKernels2 AbstractWindDownBookT1Aux AbstractWindDownBookT1Helpers
   Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs AbstractWindDownBookT1Claim
 

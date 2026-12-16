@@ -95,7 +95,7 @@ theorem checkDMP_slots {cs : SvmState} {specs : List SerializedAccSpec} {ixLen :
     (specs[0]'(by omega)).dataLen = Dex.size ∧
     (specs[1]'(by omega)).dataLen = Market.size ∧
     (specs[2]'(by omega)).dataLen = PflOff.size := by
-  unfold checkDMP TypedTradeWire1.DMPChecks at hDMP
+  unfold checkDMP AbstractTradeWire1.DMPChecks at hDMP
   obtain ⟨_, hDMP⟩ := bind_pureM_unit_ok SvmPeel.PureOp.pureM hDMP
   obtain ⟨_, hDMP⟩ := bind_pureM_unit_ok SvmPeel.PureOp.pureM hDMP
   obtain ⟨_, hDMP⟩ := bind_pureM_unit_ok SvmPeel.PureOp.pureM hDMP

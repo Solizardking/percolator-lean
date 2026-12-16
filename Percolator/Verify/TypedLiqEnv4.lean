@@ -57,9 +57,9 @@ theorem takeover_accounts (hB : AgaveTxBounds c metas signers ix) (hCpi : Verify
   have hPid : readPubkey sF b.progIdPtr = progId := by
     have hp := b.disj_progId (hnd 6)
     have h6 : (b.slotPtr (6 : Fin 7).val).toNat ≤ b.progIdPtr.toNat := by svm_wire_arith
-    exact (TypedTradeWire1.rdPk_eq (Nat.le_of_lt hp.2) fun x hx =>
+    exact (AbstractTradeWire1.rdPk_eq (Nat.le_of_lt hp.2) fun x hx =>
       ag x (Nat.le_trans h6 hx.1)).trans b.lift_progId
-  obtain ⟨ho, hl, hm, -⟩ := TypedTradeWire1.dmp_checkOwnedMagic_ok g6
+  obtain ⟨ho, hl, hm, -⟩ := AbstractTradeWire1.dmp_checkOwnedMagic_ok g6
   obtain ⟨a7c, hGet7, hOw7, hSz7, hMg7, hSv7⟩ := b8.unpack_owned_magic_slot_of_agree (i := 7) rfl (by decide)
     (fun x hx => ag x (Nat.le_trans hge7 hx.1)) (ho.trans hPid) hl hm
   have hdrSize : (accHeaderSize ((txAccSpecs c metas signers)[7]'(txAccSpecs_length .. ▸ by omega))).toNat = 88 := by

@@ -9,7 +9,8 @@ namespace Percolator.Verify.TypedCoreMatcherSettleMid
 
 open LeanSVM LeanSVM.Verify LeanSVM.Input LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractCoreLiveInsBuf Percolator.Verify.AbstractCoreLiveClaim
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractCoreLiveInsBuf
+  Percolator.Verify.AbstractCoreLiveClaim
 open Percolator.Verify.AbstractCoreLiveTradeCore Percolator.Verify.AbstractCoreLiveTradeSettle
 open Percolator.Verify.TypedCoreMarketIdKernels Percolator.Verify.TypedCoreMarketIdTrade
 
@@ -48,7 +49,7 @@ theorem settleMid {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : 
       obtain ⟨-, -, -, -, -, -, -, -, hs11⟩ := TypedTradeAndLiqSpecs.matcherLeg_valid hVal
       subst s11
       svm_symexec hOk 5
-      have hPreMem16 : TypedTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
+      have hPreMem16 : AbstractTradeWire3.MemBelowBoundOr (argsBuf.toNat + 32) s s₅ (fun _ => False) := by
         change SymExec.MemBelowBoundOr _ _ _ _
         svm_frame_close
       have hSp16 := Nat.le_antisymm hstack.2 hstack.1

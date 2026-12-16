@@ -11,7 +11,7 @@ The 7-slot commit transport (`fee_commit_all`) plus the mode 0 / mode 1 skeleton
 namespace Percolator.Verify.AbstractCoreTxWireT2
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
-open TypedChainComposition TypedChainSums TypedTradeWire1 TypedTradeWire2 TypedLiqPhases
+open TypedChainComposition TypedChainSums AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases
 open TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractLiqMode1Base
 open TypedLiqId TypedLiqEnv4 LeanSVM.Verify.SplTokenSpecs LeanSVM.Verify.AgaveAuto
 open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT2
@@ -91,7 +91,7 @@ private theorem mode1_pres (law : MktLaw P) {dex mkt victim takeover : AccountVi
     (pre : P (Market.read s mkt.dataPtr)) : P (Market.read t mkt.dataPtr) := by
   obtain ⟨j, s4, find, h⟩ := (bind_ok_iff ..).mp (SvmPeel.bind_require_ok h).2
   obtain ⟨hj, _, _, mk4, _⟩ := findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW s s4 find
-  obtain ⟨_, active, _, _, _, _, sp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
+  obtain ⟨_, active, _, _, _, _, sp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ find
   have room4 := room.of_sp_eq sp4
   have pre4 : P (Market.read s4 mkt.dataPtr) := mk4.symm ▸ pre
   obtain ⟨_, s6, settle, h⟩ := (bind_ok_iff ..).mp (SvmPeel.bind_require_ok (bind_loadU8_ok h)).2
@@ -100,7 +100,7 @@ private theorem mode1_pres (law : MktLaw P) {dex mkt victim takeover : AccountVi
   have room6 := step6.room_after (need := 400) room4
   obtain ⟨_, s7, raw7, h⟩ := (bind_ok_iff ..).mp h
   have pre7 := law.credit tf.pf hj (room6.mono (by omega)) raw7 pre6
-  obtain ⟨_, _, _, _, _, _, step7, _⟩ := TypedTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
+  obtain ⟨_, _, _, _, _, _, step7, _⟩ := AbstractTradeWire3.creditLegRaw_pres tf.pf hj side raw cur
     ((settleAndRefreshLeg_id tf.pf hj (room4.mono (by omega)) settle).2 ▸ active)
     (room6.mono (by omega)) raw7
   have room7 := step7.room_after (need := 360) room6

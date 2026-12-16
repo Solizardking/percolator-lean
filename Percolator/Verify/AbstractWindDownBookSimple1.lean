@@ -185,7 +185,7 @@ theorem resolveMarket_preserves_marketBookInv (inv : w.Inv c) (h : MarketBookInv
   obtain ⟨b, d, m, mid, hd, hm, dl, ml, link, pf, mem, rd, rm, tail⟩ := (resolveMarket_effect bounds run).2
   have hmEq : m1 = m := Option.some.inj (hm1.symm.trans hm)
   rw [hmEq] at hO1 hO2 hR1 hR2 hAL
-  have frTail := (TypedTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
+  have frTail := (AbstractTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
     hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
       (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
   have frame := ((mem.weaken fun _ => Or.inr).trans_same frTail).weaken
@@ -207,7 +207,7 @@ theorem resolveMarket_preserves_marketBookInv (inv : w.Inv c) (h : MarketBookInv
   have hMPost : mktOf ((commitTx c metas signers t).acctOrEmpty b.mktKey) = Market.read t b.mktData :=
     rm1.readStruct (svm_codec Market) (by simpa only [oldM, ml.2.1] using Nat.le_refl Market.size.toNat)
   have sw := sweep_book pf tail
-  have ident := (TypedTradeWire1.sweepResolvedDust_id pf tail).1.2
+  have ident := (AbstractTradeWire1.sweepResolvedDust_id pf tail).1.2
   have hResMid : ResolvedMktInv (Market.read mid b.mktData) := by
     intro _
     rw [rm]

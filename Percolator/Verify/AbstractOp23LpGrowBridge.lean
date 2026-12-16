@@ -15,7 +15,7 @@ namespace Percolator.Verify.AbstractOp23LpGrowBridge
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator.OracleAmmMatcher
 open Percolator.Core.Kernels Percolator.Verify.AbstractReduceOnlyMatcherFront
 open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractReduceOnlyCoreHelpers
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedMatcherBatchLoop
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.AbstractOp23LpGrowModel Percolator.Verify.AbstractOp23LpGrowHyps
 open Percolator.Verify.AbstractOp23LpGrowMatcher Percolator.Verify.AbstractOp23LpGrowPreHyps
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)

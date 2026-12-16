@@ -2,7 +2,7 @@ import Percolator.Verify.AbstractCoreLiveTradeSettle
 
 namespace Percolator.Verify.AbstractCoreLiveMatcherSetup
 
-open AbstractCoreLiveTradeCore LeanSVM LeanSVM.Verify TypedTradeWire3 Core.TradeAndLiqOps
+open AbstractCoreLiveTradeCore LeanSVM LeanSVM.Verify AbstractTradeWire3 Core.TradeAndLiqOps
 open AbstractCoreSpecDefs (step_clock)
 attribute [local svm_symexec_rule] step_clock
 

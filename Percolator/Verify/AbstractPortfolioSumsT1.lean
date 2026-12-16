@@ -3,7 +3,7 @@ import LeanSVM.Verify.Hygiene
 /-! `PortfolioSums` over `claimResolved`, `refreshLeg` and `clearDeadLeg` (percolator-lean#78). -/
 namespace Percolator.Verify.AbstractPortfolioSumsT1
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedChainSums.Transport TypedTradeWire1 AgaveAuto TxCommitFrame
+open TypedChainSums.Transport AbstractTradeWire1 AgaveAuto TxCommitFrame
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs
 open Classical
 local instance (base other err : Ptr) : SvmPeel.PureOp (Leg.require_market base other err) :=
@@ -183,7 +183,7 @@ theorem refreshLeg_credit : Trade1Credit w .refreshLeg := by
         exact probe_credit pf hi _ stepM.2.1 ((storeU8_ok_iff ..).mpr rfl) h
     · svm_peel_step h
       obtain ⟨rr, mid, settle, free⟩ := (bind_ok_iff ..).mp h
-      have le := TypedTradeWire3.activeLockedSum_ge sC (u.b.dataPtr 2) hi (o10_first hFirst hi)
+      have le := AbstractTradeWire3.activeLockedSum_ge sC (u.b.dataPtr 2) hi (o10_first hFirst hi)
       have locked := Nat.le_trans le (Nat.le_of_eq gsC.symm)
       exact (settle_credit pf hi sr backed locked settle).trans (free_credit pf hi free)
 theorem clearDeadLeg_credit : Trade1Credit w .clearDeadLeg := by
@@ -208,7 +208,7 @@ theorem clearDeadLeg_credit : Trade1Credit w .clearDeadLeg := by
   dsimp only [TxSlotBundle.sPreCpi] at backed
   rw [← c.rd, ← c.rh] at backed
   have gsC := (o13_stack_cert pf clockMem).2.2.2 gs
-  have le := TypedTradeWire3.activeLockedSum_ge _ (u.b.dataPtr 2) hi active
+  have le := AbstractTradeWire3.activeLockedSum_ge _ (u.b.dataPtr 2) hi active
   have locked := Nat.le_trans le (Nat.le_of_eq gsC.symm)
   have balance := settle_credit pf hi sr backed locked settle
   obtain ⟨_, stack, _⟩ := o13_settle_cert pf hi sr active settle

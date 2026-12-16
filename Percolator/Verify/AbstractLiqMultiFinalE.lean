@@ -54,7 +54,7 @@ theorem mode1_takeover_exists_exact {s : SvmState} (h : TakeoverResources s) :
   have f7 : h.HK.totalIm.toNat + nIK.toNat < 2 ^ 64 := hIK ▸ bI ▸ h.kfits.2.2.2.2.2.2.1
   have eTI : Hc.totalIm.toNat = h.HK.totalIm.toNat + nIK.toNat := by
     rw [show Hc.totalIm = h.HK.totalIm + nIK from eHc ▸ congrArg (· + nIK) bI, toNat_add_eq f7]
-  have belowSU3 : Below s u3 (TypedTradeWire3.QuadWall h.d h.m h.pT h.pK) :=
+  have belowSU3 : Below s u3 (AbstractTradeWire3.QuadWall h.d h.m h.pT h.pK) :=
     ((Below.weaken (fun _ hx => Or.inr (Or.inr (Or.inr hx))) (findOrAllocLegSlot_belowSp pfK alloc)).trans
       (Below.weaken (fun _ hx => by
         rcases hx with hx | hx | hx

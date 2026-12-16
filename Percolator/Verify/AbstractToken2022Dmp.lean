@@ -3,15 +3,15 @@
   handlers (`refreshLeg`, `clearDeadLeg`, `claimResolved`).
 -/
 import Percolator.Verify.AbstractToken2022Scope
-import Percolator.Verify.TypedTradeWire1
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire1
+import Percolator.Verify.AbstractTradeWire3
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractToken2022Dmp
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.TxCommitFrame
 open Percolator Percolator.Core.Kernels.Specs Percolator.Core.Kernels.Specs.InvMkt
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire1
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.TypedKernelInvPfl (DataAgrees)
 open Percolator.Verify.AbstractToken2022Scope
 
@@ -140,7 +140,7 @@ theorem dmp_stepFacts (w : TypedWorld) {c : Chain} {metas : List TxAccMeta} {sig
     let ⟨hM0, hC0, hG0⟩ := caseA_pre w E hInv hA
     ⟨(hK hM0 hC0).1, hG hG0⟩
   have hU : ∀ k a', post.accts k = some a' → UPred w k a' :=
-    TypedTradeWire3.commitTx_preserves_pred_of_dirtySlots u.b (UPred w) (fun _ _ _ h => h) (uPred_empty w)
+    AbstractTradeWire3.commitTx_preserves_pred_of_dirtySlots u.b (UPred w) (fun _ _ _ h => h) (uPred_empty w)
       (uPred_old w hInv) (fun x hx => hFrame x (fun h => hx (h.imp_right u.b.inDirtyDataSlots_sub_inDirtySlots)))
       fun ⟨k, hk⟩ _ _ a hc => by
         rcases k with _ | _ | _ | k

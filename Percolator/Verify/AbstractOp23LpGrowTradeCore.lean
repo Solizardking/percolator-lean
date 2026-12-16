@@ -19,7 +19,7 @@ open Percolator.Verify.AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeHyps
 open Percolator.Verify.TypedAdlTradeStep Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall legPtrAt_inSpan_pfl)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall legPtrAt_inSpan_pfl)
 open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledStep
 open Percolator.Verify.AbstractOp23SettledSpMeta Percolator.Verify.AbstractOp23LpGrowSpMeta
 open Percolator.Verify.AbstractOp23LpGrowModel Percolator.Verify.AbstractOp23LpGrowPrims

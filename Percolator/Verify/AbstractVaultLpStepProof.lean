@@ -215,7 +215,7 @@ theorem vault_takeover_cpi_preserves_world_inv {cfg : VaultLpConfig} {c : Accoun
     cfg.w.Inv (commitTx (commitTx c pvMetas pvSigners tPv) coreMetas coreSigners postCore) := by
   have hInvPv := pv_takeover_preserves_world_inv cfg.hVaultNeCore cfg.hVaultNeSpl bPv hNd hPvK0 hw0
     hLive pvRun hInv
-  exact (TypedTradeWire2.handleLiquidate_pres cfg.w _ coreMetas coreSigners coreIx cpi postCore
+  exact (AbstractTradeWire2.handleLiquidate_pres cfg.w _ coreMetas coreSigners coreIx cpi postCore
     coreBounds hInvPv policy h22 hSig coreRun hScope).1
 
 end Percolator.Verify.AbstractVaultLpStepProof

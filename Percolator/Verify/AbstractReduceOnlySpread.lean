@@ -9,7 +9,7 @@ open LeanSVM.Verify.HandlerAuto LeanSVM.Verify.WireAuto Percolator Percolator.Co
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.AbstractLiqMode1HelpersA
 open Percolator.Verify.AbstractLiqMode1HelpersB Percolator.Verify.AbstractLiqMode1StackFrame
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractReduceOnlyGuard AbstractReduceOnlyCoreHelpers
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractReduceOnlyGuard AbstractReduceOnlyCoreHelpers
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
 
 def execSpreadNat (qty execPrice markPrice : Nat) : Nat :=

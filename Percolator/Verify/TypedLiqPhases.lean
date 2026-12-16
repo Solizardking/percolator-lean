@@ -133,7 +133,7 @@ theorem mode0_conditional {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (
   all_goals first
     | obtain ⟨_, ctx, ⟨mkt, frozen, -⟩, -⟩ := closeSingleLegSide_preserves_inv pf hi (side == SIDE_LONG)
         rawClose true s mid rfl rfl rfl rfl (room.mono (by omega)) market dex close
-      have step := (TypedTradeWire1.closeSingleLegSide_frame pf (side == SIDE_LONG) rawClose true
+      have step := (AbstractTradeWire1.closeSingleLegSide_frame pf (side == SIDE_LONG) rawClose true
         (room.mono (by omega)) close).2
     | obtain ⟨_, ctx, mkt, frozen, step⟩ :=
         adlActive_inv pf hi Ctx.init (room.mono (by omega)) market dex side rawClose close
@@ -143,7 +143,7 @@ theorem mode0_conditional {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (
     exact ⟨fm ▸ db.mkt.1 (ctx.rm ▸ mkt), (congrArg mktFrozenFields fm).trans (db.mkt.2.trans (ctx.rm ▸ frozen)),
       fd ▸ db.dex (ctx.rd ▸ dex), fp ∘ db.1 ∘ pflMm_of_ctx pf hi ctx rfl rfl,
       ((ctx.w.weaken fun _ hx => wall_pflFoot pf hi hx).trans_same db.2.2.2).trans_same
-        (fw.weaken fun _ h => .inr (.inr (TypedTradeWire3.legPtrAt_inSpan_pfl pf hi h)))⟩
+        (fw.weaken fun _ h => .inr (.inr (AbstractTradeWire3.legPtrAt_inSpan_pfl pf hi h)))⟩
 theorem liq_mode0_phase_preserves {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64}
     (hi : slotIdx.toNat < 8) (side : UInt8) (rawClose curSlot : UInt64) {s s' : SvmState}
     (hSp : StackRoom s 128) (h : mode0Phase m p slotIdx side rawClose curSlot s = .ok () s') :

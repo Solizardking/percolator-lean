@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractCoreRelWireLaw
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire3
 import Percolator.Verify.AbstractCoreLiveOps
 import Percolator.Verify.AbstractCoreSpecDefs
 import LeanSVM.Verify.Hygiene
@@ -16,9 +16,9 @@ law. The others consult one field each (`settle`, `premium`, `tradeFee`, `book`)
 namespace Percolator.Verify.AbstractCoreRelWireRules
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
+open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto AbstractTradeWire3
 open TxCommitFrame Classical
-open TypedTradeWire1 (dmp_dex_mem dmp_mkt_mem)
+open AbstractTradeWire1 (dmp_dex_mem dmp_mkt_mem)
 open Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps

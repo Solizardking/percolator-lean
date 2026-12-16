@@ -7,7 +7,7 @@ namespace Percolator.Verify.AbstractResolveDebtT2F0
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt
-open TypedTradeWire1 TypedTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
+open AbstractTradeWire1 AbstractTradeWire2 TypedLiqPhases AbstractLiqMode1Base TypedLiqId TypedLiqEnv4
 open TypedKernelInvPfl AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT2
 open AgaveAuto TxCommitFrame
 open AbstractResolveDebtBase AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame
@@ -126,7 +126,7 @@ theorem key7_of_agree6 {c : AccountDb} {metas : List TxAccMeta} {signers : List 
   have hAgree : ∀ x, inSpan (AccountView.keyPtr (b8.slotPtr 7)) 32 x →
       sF.mem x = b8.sPre.mem x := fun x hx =>
     (hAg x (Nat.le_trans hge (Nat.le_trans hSub.1 hx.1))).trans (congrFun (b8.sPreCpi_mem hCpi) x)
-  have h1 := TypedTradeWire1.rdPk_eq hNW hAgree
+  have h1 := AbstractTradeWire1.rdPk_eq hNW hAgree
   have h2 := b8.lift_read_keyPtr (i := ⟨7, by decide⟩) hNd7
   exact h1.trans h2
 

@@ -18,7 +18,7 @@ open LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAu
 open Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition TypedTradeWire3
+open Percolator.Verify.TypedChainComposition AbstractTradeWire3
 open TypedChainSums TxCommitFrame CpiInvokeAuto Classical
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw AbstractCoreRelWireRules AbstractCoreRelWireCore
 open AbstractCoreRelWireT3
@@ -87,7 +87,7 @@ theorem prepLink {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey
             ((fullBundle hB progId).slotPtr (6 + i.toNat)).toNat + 88 := dataPtr_toNat_of_lt (by omega)
         have hdo : (AccountView.dataPtr ((fullBundle hB progId).slotPtr (6 + i.toNat)) + Market.dexOff).toNat =
             ((fullBundle hB progId).slotPtr (6 + i.toNat)).toNat + 88 + 16 := by
-          have := TypedTradeWire1.n_mdex
+          have := AbstractTradeWire1.n_mdex
           rw [u64_add_toNat_noWrap (by omega), hd, this]
         have h1 := readPubkey_eq_of_memEqRange (s1 := s) (s2 := (fullBundle hB progId).sPre)
           (a := AccountView.dataPtr ((fullBundle hB progId).slotPtr (6 + i.toNat)) + Market.dexOff) (by omega)

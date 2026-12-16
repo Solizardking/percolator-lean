@@ -16,8 +16,8 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedResolveFront
 open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolveDebtSteps
 open Percolator.Verify.AbstractResolveDebtT2C Percolator.Verify.AbstractResolveDebtLiqFeeStage
 open Percolator.Verify.AbstractResolveDebtLiqFinish1 Percolator.Verify.AbstractResolveDebtMatcherPre
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractMarketSumsT3
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractMarketSumsT3
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqEnv4 LeanSVM.Verify.FrameAuto
 open LeanSVM.Verify.SymExec
 

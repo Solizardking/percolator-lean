@@ -14,7 +14,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeState
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractWindDownAndLiveness (op17_wall_of_ctx)
 
 /-- The six records a bilateral `Trade` kernel reads and writes. -/

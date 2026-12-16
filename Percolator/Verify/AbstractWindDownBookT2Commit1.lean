@@ -9,8 +9,9 @@ Proves `book_commit_mode1`, committing `TwoPflBookRel` + `BookFeeAccounting` thr
 
 namespace Percolator.Verify.AbstractWindDownBookT2Commit1
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums TypedTradeWire1
-  TypedTradeWire2 Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.AgaveAuto
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator
+  TypedChainComposition TypedChainSums AbstractTradeWire1
+  AbstractTradeWire2 Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.AgaveAuto
   AbstractMarketSumsTransport TypedChainSums.Transport AbstractWindDownBookBase AbstractWindDownBookTransport
   AbstractWindDownBookTransport3 AbstractWindDownBookT2Fee AbstractWindDownBookTwoPfl AbstractWindDownBookT2Commit0
 

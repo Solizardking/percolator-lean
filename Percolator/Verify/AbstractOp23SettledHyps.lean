@@ -19,7 +19,7 @@ open Percolator.Verify.AbstractReduceOnlyMultiFresh Percolator.Verify.AbstractRe
 open Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedGeneralLiveness (SyncFits)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadWall)
 open Percolator.Verify.AbstractOp23SettledMath Percolator.Verify.AbstractOp23SettledDeltas
 
 /-- Complete post-ADL (`oi ≤ rawBasis`), arbitrary-`allowWide`, multi-leg reducing-close hypotheses

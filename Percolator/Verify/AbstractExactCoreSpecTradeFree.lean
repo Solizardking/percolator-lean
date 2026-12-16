@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeFree
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedTradeWire3 (QuadFrame legPtrAt_inSpan_pfl)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame legPtrAt_inSpan_pfl)
 open Percolator.Verify.AbstractLiqMode1ExistsA (hdr_pfl)
 open Percolator.Verify.AbstractExactCoreSpecTradeState Percolator.Verify.AbstractExactCoreSpecTradeModel
 
@@ -26,7 +26,7 @@ theorem freeL_exact (qf : QuadFrame d m pL pS) (hiL : iL.toNat < 8) (hiS : iS.to
     Reads t d m pL pS iL iS (freeL T) ∧ t.stackSp = s.stackSp ∧
       OtherLegs s t pL iL ∧ OtherLegs s t pS iS := by
   obtain ⟨-, clear, keep, others, hdr, dex, mkt⟩ := freeLegIfEmpty_spec qf.pfL iL hiL s t h
-  obtain ⟨-, -, -, -, -, mem, hsp, -⟩ := TypedTradeWire3.freeLegIfEmpty_pres qf.pfL hiL h
+  obtain ⟨-, -, -, -, -, mem, hsp, -⟩ := AbstractTradeWire3.freeLegIfEmpty_pres qf.pfL hiL h
   have w := mem.to_memStackOr hHi
   have hS : PortfolioHeader.read t pS = PortfolioHeader.read s pS :=
     PortfolioHeader.read_eq_of_memStackOr (qf.pfS.leg hiS).vp w fun _ hx hW =>

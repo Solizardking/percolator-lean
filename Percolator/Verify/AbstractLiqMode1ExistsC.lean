@@ -28,7 +28,7 @@ theorem handleLiquidate_mode1_exists {input : Ptr} {s : SvmState} (h : Mode1Cond
   generalize Leg.read t (legPtrAt (AccountView.dataPtr h.victim) h.i) = L1 at ct eL
   generalize PortfolioHeader.read t (AccountView.dataPtr h.victim) = H1 at ct eH
   have st1 : StackStep h.sIn t 56 :=
-    ((TypedTradeWire1.settle_idk pfT h.idx h.slot false).run (fun _ => h.room.mono (by omega)) settle).1
+    ((AbstractTradeWire1.settle_idk pfT h.idx h.slot false).run (fun _ => h.room.mono (by omega)) settle).1
   have roomT : StackRoom t 1992 := st1.room_after (h.room.mono (by omega))
   obtain ⟨-, nz, ast, amem⟩ := freshSetup_exists h.mkt h.pid 0 0 t (roomT.mono (by omega))
   have setup := mode1_setup (mkt := h.mkt) (pid := h.pid) (tp := h.tokProg) (kp := h.kp) (ko := h.ko)
@@ -50,7 +50,7 @@ theorem handleLiquidate_mode1_exists {input : Ptr} {s : SvmState} (h : Mode1Cond
   obtain ⟨b, fresh, cb, broom⟩ := checkAllLegsFreshLoop_single_live_exists pfT h.idx ca _ h.slot nz
     (aroom.mono (by omega)) (by rw [eL]) h.other
     (suppliedOf h.mkt h.nonzero factsT r2 r1 r3 (mkey.trans (congrArg Leg.market (ca.rl.trans eL)).symm))
-  have bstep := TypedTradeWire3.checkAllLegsFreshLoop_stepB pfT _ h.slot 0 false
+  have bstep := AbstractTradeWire3.checkAllLegsFreshLoop_stepB pfT _ h.slot 0 false
     (aroom.mono (by decide)) fresh
   obtain ⟨eff, e, effRun, effVal, effStep⟩ := sideEffQty_exists cb.rm h.L sideNe h.risk (broom.mono (by omega))
   have eroom : StackRoom e 72 := effStep.1.room_after (broom.mono (by omega))
@@ -61,9 +61,9 @@ theorem handleLiquidate_mode1_exists {input : Ptr} {s : SvmState} (h : Mode1Cond
   have cv := ((cb.stackOnly fT effStep.2.1).stackOnly fT (memStackOr_false_of_stack notMem))
   have b192 : StackStep (freshSetupState h.mkt h.pid 0 0 t) b 192 := bstep.1.1
   have vroom : StackRoom v 1000 := (b192.trans (effStep.1.trans notStep)).room_after (aroom.mono (by omega))
-  have belowAV := ((show Below (freshSetupState h.mkt h.pid 0 0 t) b (TypedTradeWire3.QuadWall
+  have belowAV := ((show Below (freshSetupState h.mkt h.pid 0 0 t) b (AbstractTradeWire3.QuadWall
       (AccountView.dataPtr h.dex) (AccountView.dataPtr h.mkt) (AccountView.dataPtr h.victim)
-      (AccountView.dataPtr h.kp)) from ⟨TypedTradeWire3.StepOKB.weaken bstep.1, bstep.1.1.2⟩).trans
+      (AccountView.dataPtr h.kp)) from ⟨AbstractTradeWire3.StepOKB.weaken bstep.1, bstep.1.1.2⟩).trans
     (sideEffQty_belowSp (broom.mono (by omega)) effRun)).trans (mulDiv64Ceil_belowSp (eroom.mono (by omega)) notRun)
   have kleg (j : UInt64) (hj : j.toNat < 8) : Leg.read v (legPtrAt h.pK j) = Leg.read h.sIn (legPtrAt h.pK j) :=
     foreign_leg qf h.idx hj (op17_wall_of_ctx fT cv)

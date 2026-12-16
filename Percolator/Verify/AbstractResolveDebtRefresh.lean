@@ -13,7 +13,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtKernels AbstractResolveDebtLegOps AbstractResolveDebtDmp
-open TypedTradeWire1 AbstractExactCoreSpecRefreshLeg AbstractResolveDebtSlot Classical
+open AbstractTradeWire1 AbstractExactCoreSpecRefreshLeg AbstractResolveDebtSlot Classical
 
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {sPost : SvmState} {hCpi : VerifyCpiHandler} {pKeys : List Pubkey} {U : Pubkey → Nat}

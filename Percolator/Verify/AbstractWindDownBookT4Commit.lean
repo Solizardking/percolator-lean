@@ -6,7 +6,7 @@ namespace Percolator.Verify.AbstractWindDownBookT4Commit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
   LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TxCommitFrame Classical AbstractMarketSumsTransport
-  AbstractMarketSumsT3 AbstractMarketSumsT4 TypedTradeWire3
+  AbstractMarketSumsT3 AbstractMarketSumsT4 AbstractTradeWire3
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractWindDownBookBase AbstractWindDownBookTransport AbstractWindDownBookTransport2
   AbstractWindDownBookTransport3 AbstractWindDownBookTwoPfl AbstractWindDownBookT2Fee AbstractWindDownBookT2Commit0

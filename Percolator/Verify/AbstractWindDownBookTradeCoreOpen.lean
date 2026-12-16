@@ -8,7 +8,7 @@ Proves `findOrAlloc_book_quad`, `settle_book_quad`, and `open_book` (`tradeCore`
 
 namespace Percolator.Verify.AbstractWindDownBookTradeCoreOpen
 
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums LeanSVM.Verify.MathSpecs TypedTradeWire3
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums LeanSVM.Verify.MathSpecs AbstractTradeWire3
   AbstractMarketSumsTransport AbstractMarketSumsT1 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.TradeAndLiqOps AbstractPoolBucketTradeRules TypedKernelInvPfl AbstractWindDownBookBase

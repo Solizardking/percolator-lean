@@ -19,7 +19,7 @@ open Percolator.Verify.AbstractWindDownTrace Percolator.Verify.TypedGeneralLiven
 open Percolator.Verify.AbstractLiqForwardHelpers
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
-open Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractTradeWire3
 
 private theorem step_zero {s : SvmState} {k : Nat} : StackStep s s k :=
   ⟨Nat.sub_le _ _, Nat.le_refl _⟩

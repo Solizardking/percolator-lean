@@ -18,7 +18,7 @@ open Percolator.Core.TradeAndLiqOps Percolator.Verify.AbstractReduceOnlyMatcherF
 open Percolator.Verify.AbstractReduceOnlyMultiFresh Percolator.Verify.AbstractReduceOnlySeq
 open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.TypedEntrypointDispatch
 open Percolator.Verify.AbstractWindDownAndLiveness Percolator.Verify.TypedMatcherBatchLoop
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.TypedOp23BatchDispatch Percolator.Verify.TypedOp23OracleAmmQuote
 open Percolator.Verify.AbstractOp23SettledHyps Percolator.Verify.AbstractOp23SettledDispatchOffer

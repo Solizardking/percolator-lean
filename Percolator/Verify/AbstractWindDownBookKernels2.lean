@@ -9,7 +9,7 @@ Proves `settleAndRefreshLeg_book`: full `SettleBookRel` preservation across all 
 
 namespace Percolator.Verify.AbstractWindDownBookKernels2
 
-open LeanSVM LeanSVM.Verify Percolator TypedTradeWire1 AbstractWindDownBookKernels1 Percolator.Core.Kernels
+open LeanSVM LeanSVM.Verify Percolator AbstractTradeWire1 AbstractWindDownBookKernels1 Percolator.Core.Kernels
   Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs AbstractWindDownBookKernels2Aux
 
 private theorem tailToSettle {d m p i : Ptr} {s t : SvmState}

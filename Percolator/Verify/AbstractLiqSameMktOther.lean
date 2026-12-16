@@ -11,7 +11,7 @@ open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
 open Percolator.Verify.TypedLiqTailPost
@@ -115,15 +115,15 @@ theorem mode0Phase_other_and_self {d m p : Ptr} (pf : PFrame d m p) {slotIdx : U
   replace hRun := bind_loadU8_ok hRun
   rw [← ite_bind_solana, ← ite_bind_solana] at hRun
   obtain ⟨_, sMid, hClose, hDF⟩ := (bind_ok_iff ..).mp hRun
-  have hq3 : StackStep sFee sMid 64 ∧ TypedTradeWire1.Q3 false d m sFee sMid :=
-    TypedTradeWire1.IdK.run (hr := fun _ => room.mono (by omega)) (hok := hClose) (by
-      have c := TypedTradeWire1.cl3 false d m
-      apply TypedTradeWire1.IdK.mono
+  have hq3 : StackStep sFee sMid 64 ∧ AbstractTradeWire1.Q3 false d m sFee sMid :=
+    AbstractTradeWire1.IdK.run (hr := fun _ => room.mono (by omega)) (hok := hClose) (by
+      have c := AbstractTradeWire1.cl3 false d m
+      apply AbstractTradeWire1.IdK.mono
       unfold adlActive proportionalOiForRawU64 deriveAdlU64
       ikunf
       repeat' first
-        | exact TypedTradeWire1.close_idk3_long pf _ _
-        | exact TypedTradeWire1.close_idk3_short pf _ _
+        | exact AbstractTradeWire1.close_idk3_long pf _ _
+        | exact AbstractTradeWire1.close_idk3_short pf _ _
         | ik3s
         | omega)
   have hW1 := hq3.2.weaken fun _ hx => hx.elim (fun h => absurd h.1 (by decide)) id
@@ -162,12 +162,12 @@ theorem mode1Rest_victim_and_taker_legs {dex mkt pfl lq : AccountView}
   obtain ⟨hs8, hSlotPre, hMid4, hOth4⟩ := findOrAllocLegSlot_other_and_mid tf.pf hfind
   obtain ⟨_, _, _, _, hW4⟩ :=
     findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW sFee s4 hfind
-  obtain ⟨_, hA4, _, _, _, _, hsp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
+  obtain ⟨_, hA4, _, _, _, _, hsp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
   have hR4 : StackRoom s4 (56 + 40 + 320 + 40) := room.of_sp_eq hsp4
   obtain ⟨_, hRun⟩ := bind_require_ok (bind_loadU8_ok hRun)
   obtain ⟨_, s6, hset, hRun⟩ := (bind_ok_iff ..).mp hRun
   obtain ⟨_, _, _, _, _, _, st6, _⟩ :=
-    TypedTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset
+    AbstractTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset
   obtain ⟨_, hMid6, hOth6⟩ := settleAndRefreshLeg_leg_id tf.pf hs8 (hR4.mono (by omega)) hset
   have hR6 : StackRoom s6 (40 + 320 + 40) := st6.room_after (need := 40 + 320 + 40) hR4
   obtain ⟨_, s7, hcr, hRun⟩ := (bind_ok_iff ..).mp hRun

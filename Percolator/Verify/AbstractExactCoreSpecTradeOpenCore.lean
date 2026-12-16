@@ -17,7 +17,7 @@ namespace Percolator.Verify.AbstractExactCoreSpecTradeOpenCore
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
-open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractCoreSpecDefs (step_clock settle_step)
 open Percolator.Verify.AbstractCoreLiveRules (oracle_rule oracle_ite)
 open Percolator.Verify.AbstractExactCoreSpecTradeState Percolator.Verify.AbstractExactCoreSpecTradeOpen
@@ -74,8 +74,8 @@ theorem tradeCore_open_exact {d m pL pS args : Ptr} (qf : QuadFrame d m pL pS) {
       OpenOk (TradeState.ofState s5 d m pL pS iL iS) (s.readU64 (args + TradeArgs.qtyOff))
         (s.readU64 (args + TradeArgs.execPriceOff)) ∧ StackStep s s' 1056 := by
   obtain ⟨s1, s2, s3, s4, s5, iL, iS, pre, tail⟩ := tradeCore_open_split room hm h
-  obtain ⟨hiL, -, -, -, -, -, sp2, -⟩ := TypedTradeWire3.findOrAllocLegSlot_pres qf.pfL _ _ pre.allocL
-  obtain ⟨hiS, -, -, -, -, -, sp3, -⟩ := TypedTradeWire3.findOrAllocLegSlot_pres qf.pfS _ _ pre.allocS
+  obtain ⟨hiL, -, -, -, -, -, sp2, -⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres qf.pfL _ _ pre.allocL
+  obtain ⟨hiS, -, -, -, -, -, sp3, -⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres qf.pfS _ _ pre.allocS
   obtain ⟨x4, set1⟩ := pre.settleL
   obtain ⟨x5, set2⟩ := pre.settleS
   have room1 : StackRoom s1 1016 := StackStep.room_after (need := 1016) room pre.clockStack

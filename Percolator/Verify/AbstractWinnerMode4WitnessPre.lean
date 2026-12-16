@@ -20,7 +20,7 @@ open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedTradeCloseStep Percolator.Verify.AbstractReduceOnlyMatcherCpi
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlyMultiFresh
 open Percolator.Verify.TypedMatcherBatchLoop (offerLimitOk)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame)
 open Percolator.Verify.AbstractVaultLpOracleAmmFront
 open Percolator.Verify.AbstractOp23LpGrowModel Percolator.Verify.AbstractOp23LpGrowHyps
 open Percolator.Verify.AbstractOp23LpGrowPreHyps Percolator.Verify.AbstractOp23LpGrowMatcher

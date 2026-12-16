@@ -7,9 +7,9 @@ import Percolator.Verify.AbstractPoolBucketTrace
 namespace Percolator.Verify.AbstractWindDownBookT3Commit
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-  LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3 TxCommitFrame
+  LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto AbstractTradeWire3 TxCommitFrame
   Classical
-open TypedTradeWire1 (dmp_dex_mem dmp_mkt_mem)
+open AbstractTradeWire1 (dmp_dex_mem dmp_mkt_mem)
 open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT3
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps AbstractWindDownBookBase

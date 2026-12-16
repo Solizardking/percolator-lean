@@ -12,7 +12,7 @@ namespace Percolator.Verify.AbstractCore21ForeignNonSpl
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.SimpleOps Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedSimpleSpecs
 open Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedSimpleWire Percolator.Verify.TypedTradeWire1
+open Percolator.Verify.TypedSimpleWire Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.TypedTradeAndLiqSpecs
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreStep Percolator.Verify.AbstractCorePoolOps

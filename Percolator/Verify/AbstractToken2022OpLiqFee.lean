@@ -3,7 +3,7 @@
   for compiled `handleLiquidate` (Op 12) in both mode 0 and mode 1.
 -/
 import Percolator.Verify.AbstractToken2022VaultBase
-import Percolator.Verify.TypedTradeWire2
+import Percolator.Verify.AbstractTradeWire2
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.AbstractToken2022OpLiqFee
 open LeanSVM LeanSVM.Math LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SplTokenSpecs
@@ -12,7 +12,7 @@ open Percolator.Core.TradeAndLiqOps Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Verify.AbstractToken2022VaultCpi Percolator.Verify.AbstractToken2022VaultBase
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedLiqEnv4
 
 variable {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}

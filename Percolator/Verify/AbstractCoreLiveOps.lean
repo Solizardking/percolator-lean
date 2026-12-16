@@ -5,8 +5,8 @@ namespace Percolator.Verify.AbstractCoreLiveOps
 open AbstractCoreLiveInsBuf AbstractCoreLiveFields AbstractCoreLiveRefresh AbstractCoreLiveSweep AbstractCoreLiveClaim
 open AbstractCoreLiveTradeSettle AbstractCoreLiveMatcherPrefix AbstractCoreLiveLiqEffects LeanSVM LeanSVM.Verify
 open TypedChainComposition AbstractInsuranceSpecs TypedInsCoreLiveOpsLaw TypedBufferNavAndBounty TypedBufferExitLiveness
-open LeanSVM.Verify.AgaveAuto TypedTradeWire3 TypedCoreInsBufLink TypedTradeWire1 Percolator.Core.Kernels.Specs
-open Percolator.Core.Kernels TypedTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4
+open LeanSVM.Verify.AgaveAuto AbstractTradeWire3 TypedCoreInsBufLink AbstractTradeWire1 Percolator.Core.Kernels.Specs
+open Percolator.Core.Kernels AbstractTradeWire2 AbstractLiqMode1Base TypedLiqPhases TypedLiqId TypedLiqEnv4
 
 variable (w : TypedWorld) {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
     {hCpi : VerifyCpiHandler} {post : SvmState}
@@ -20,13 +20,13 @@ theorem compiled_trade_ins_buf_laws
       CoreLiveOpRecord .trade sg m1 m2 ∧ CoreBufLiveOpRecord .trade sg m1 m2 ∧
       MktInsStepLaw w.progId sg m1 m2 ∧ MktBufStepLaw w.progId sg m1 m2 ∧
       (ResolvedFrontedZero m1 → ResolvedFrontedZero m2) := by
-  obtain ⟨len, k, dex, market, left, right, body⟩ := TypedTradeWire3.handleTrade_core_spec w bounds run
+  obtain ⟨len, k, dex, market, left, right, body⟩ := AbstractTradeWire3.handleTrade_core_spec w bounds run
   let b := fullBundle bounds w.progId
   have quad := owned_quad dex market left right
     (by simp) (by simp) (by simp) (by simp) (by simp) (by simp)
   obtain ⟨effect, -⟩ := trade_md w bounds run quad
   have memory : MemStackOr b.sPre post (b.inDirtyDataSlots [0, 1, 2, 4]) :=
-    (body.frame.to_memStackOr (Nat.le_refl _)).weaken (TypedTradeWire3.dataSlots_wall dex market left right)
+    (body.frame.to_memStackOr (Nat.le_refl _)).weaken (AbstractTradeWire3.dataSlots_wall dex market left right)
   obtain ⟨m2, hm2, -, -, -, read⟩ := Market.readBytes_commitTx b rfl memory
     market.nd market.old market.fits market.wr
   have eff : SettleEffect (Market.read b.sPre (b.dataPtr 1)) (Market.read post (b.dataPtr 1)) :=
@@ -42,7 +42,7 @@ theorem compiled_tradeWithMatcher_ins_buf_laws
       (serializeTxWithCpi c metas sg ix w.progId hCpi) = .ok () post) :
     ∃ (k : Nat) (len : 6 + k ≤ metas.length),
       k = ((serializeTxWithCpi c metas sg ix w.progId hCpi).readU8
-        (afterAccsPtr ACC_MEM_LO (TypedTradeWire3.fullBundle bounds w.progId).specs + 8 + 1)).toNat ∧
+        (afterAccsPtr ACC_MEM_LO (AbstractTradeWire3.fullBundle bounds w.progId).specs + 8 + 1)).toNat ∧
       0 < k ∧ k ≤ 8 ∧
       ∀ (j : Nat) (hj : j < k), ∃ m1 m2 : ChainAcct,
         c.accts ((fullBundle bounds w.progId).key ⟨6 + j, by omega⟩) = some m1 ∧

@@ -139,7 +139,7 @@ theorem simpleOps_coreOpFrames {hCpi : VerifyCpiHandler} {post : SvmState} (op :
     exact congrArg Market.marketId hR
   · obtain ⟨b, d, m, mid, hd, hm, hDl, hMkt, -, pf, hFr, -, rf4, hSw⟩ := (resolveMarket_effect hB hDef).2
     have hT : MemStackOr b.tx.sPre t (fun x => inSpan b.dexData Dex.size x ∨ inSpan b.mktData Market.size x) :=
-      (hFr.weaken fun _ => Or.inr).trans_same ((TypedTradeWire1.sweepResolvedDust_frame pf hSw).weaken fun _ h =>
+      (hFr.weaken fun _ => Or.inr).trans_same ((AbstractTradeWire1.sweepResolvedDust_frame pf hSw).weaken fun _ h =>
         h.imp (Percolator.Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
           (Percolator.Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide)))
     obtain ⟨hD, hAF⟩ := simple_dexMkt_af (b.allNonDup 0) (b.allNonDup 1) hd hm hDl.2.1 hMkt.2.1 hT

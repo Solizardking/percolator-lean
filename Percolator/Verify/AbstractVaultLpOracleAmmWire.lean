@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractReduceOnlyMatcherCpi
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire3
 import Percolator.Verify.AbstractVaultLpDeferredCpi
 
 /-!
@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractVaultLpOracleAmmWire
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractReduceOnlyMatcherFront
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractReduceOnlyMatcherFront
 
 private theorem notIn {p x : Ptr} {n : Nat} (h : x.toNat < p.toNat ∨ p.toNat + n ≤ x.toNat) :
     ¬ inSpanNat p n x := fun hin => h.elim (Nat.not_lt.mpr hin.1) (Nat.not_le.mpr hin.2)

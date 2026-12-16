@@ -32,7 +32,7 @@ theorem Below.trans {a b c : SvmState} {W : Ptr → Prop} (h1 : Below a b W) (h2
   ⟨MemBelowSpOr.trans_same h1.1 h2.1 h1.2, Nat.le_trans h2.2 h1.2⟩
 theorem Below.weaken {a b : SvmState} {W V : Ptr → Prop} (sub : ∀ x, W x → V x) (h : Below a b W) :
     Below a b V := ⟨h.1.weaken sub, h.2⟩
-open TypedTradeWire3 in
+open AbstractTradeWire3 in
 theorem stack_not_wall {d m pA pB : Ptr} (qf : QuadFrame d m pA pB) {x : Ptr} (hx : x.toNat < STACK_MEM_HI.toNat) :
     ¬ QuadWall d m pA pB x := by
   rintro (h | h | h | h)
@@ -46,12 +46,12 @@ theorem cell_eq {a u : SvmState} {Q : Ptr → Prop} (hb : Below a u Q) {c : Ptr}
     unfold inSpan at hx
     have : (8 : UInt64).toNat = 8 := rfl
     omega)
-open TypedTradeWire3 in
+open AbstractTradeWire3 in
 theorem quadL {d m pA pB : Ptr} (qf : QuadFrame d m pA pB) {i : UInt64} (hi : i.toNat < 8) {s t : SvmState}
     (w : MemStackOr s t (Op17Wall d m pA (legPtrAt pA i))) : MemStackOr s t (QuadWall d m pA pB) :=
   w.weaken fun _ hx => hx.elim Or.inl fun h => h.elim (Or.inr ∘ Or.inl) fun h => h.elim
     (fun h => Or.inr (Or.inr (Or.inl (hdr_pfl h)))) fun h => Or.inr (Or.inr (Or.inl (legPtrAt_inSpan_pfl qf.pfL hi h)))
-open TypedTradeWire3 in
+open AbstractTradeWire3 in
 theorem quadR {d m pA pB : Ptr} (qf : QuadFrame d m pA pB) {i : UInt64} (hi : i.toNat < 8) {s t : SvmState}
     (w : MemStackOr s t (Op17Wall d m pB (legPtrAt pB i))) : MemStackOr s t (QuadWall d m pA pB) :=
   w.weaken fun _ hx => hx.elim Or.inl fun h => h.elim (Or.inr ∘ Or.inl) fun h => h.elim
@@ -75,13 +75,13 @@ def Mode1Post {input : Ptr} {s : SvmState} (h : Mode1Conditions input s) (post :
       { kl with cachedMm := nM, cachedIm := nI, lastRefreshSlot := h.slot, bankruptMark := 0,
                 postOracle := if h.M.lastOracleSlot == h.slot then 1 else 0, lockedMm := nM }) ∧
   (∀ j : UInt64, j.toNat < 8 → j ≠ h.k → Leg.read post (legPtrAt pK j) = Leg.read h.sIn (legPtrAt pK j)) ∧
-  MemStackOr h.sIn post (TypedTradeWire3.QuadWall (AccountView.dataPtr h.dex) (AccountView.dataPtr h.mkt) pT pK)
+  MemStackOr h.sIn post (AbstractTradeWire3.QuadWall (AccountView.dataPtr h.dex) (AccountView.dataPtr h.mkt) pT pK)
 /-- Shared Mode 1 keeper takeover sequence: allocate the keeper's leg slot, settle the flat leg,
 credit the victim's raw basis, enforce the keeper's portfolio IM check, and transport the victim
 context across the keeper's writes. Reused by single-leg Mode 1 and multi-leg Mode 1/Cover. -/
 theorem mode1_keeper_takeover_exists {dex mkt victim kp : AccountView} {pid trailStart trailCount i k slot : UInt64}
     {sIn t v : SvmState} {D D2 : Dex} {M M1 : Market} {H1 HK : PortfolioHeader} {L L1 LK : Leg}
-    (qf : TypedTradeWire3.QuadFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
+    (qf : AbstractTradeWire3.QuadFrame (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
       (AccountView.dataPtr victim) (AccountView.dataPtr kp)) (hi : i.toNat < 8) (hk : k.toNat < 8)
     (cv : Ctx sIn v (AccountView.dataPtr dex) (AccountView.dataPtr mkt)
       (AccountView.dataPtr victim) (legPtrAt (AccountView.dataPtr victim) i) D2 M1 H1 L1)
@@ -96,9 +96,9 @@ theorem mode1_keeper_takeover_exists {dex mkt victim kp : AccountView} {pid trai
     (r2 : (freshSetupState mkt pid trailStart trailCount t).readU64
       ((freshSetupState mkt pid trailStart trailCount t).stackSp + 16) = 1)
     (r3 : (freshSetupState mkt pid trailStart trailCount t).readU64 (t.stackSp - 8) = mkt)
-    (belowAV : Below (freshSetupState mkt pid trailStart trailCount t) v (TypedTradeWire3.QuadWall
+    (belowAV : Below (freshSetupState mkt pid trailStart trailCount t) v (AbstractTradeWire3.QuadWall
       (AccountView.dataPtr dex) (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)))
-    (pubkeys : ∀ u, MemStackOr sIn u (TypedTradeWire3.QuadWall (AccountView.dataPtr dex)
+    (pubkeys : ∀ u, MemStackOr sIn u (AbstractTradeWire3.QuadWall (AccountView.dataPtr dex)
         (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) →
       readPubkey u (AccountView.ownerPtr mkt) = readPubkey u pid ∧
       u.readU64 (mkt + ABI.accDataLenOffset) = Market.size ∧ readPubkey u (AccountView.keyPtr mkt) = L.market)
@@ -158,7 +158,7 @@ theorem mode1_keeper_takeover_exists {dex mkt victim kp : AccountView} {pid trai
       L.rawBasis) (bumped M1) (bumped M1).imBps := hIK
   have fcr := TypedKernelInvPfl.rawLeg_frame (side := some L.side) pfK hk (room2.mono (by omega)) credit
   have room3 : StackRoom u3 960 := fcr.stack.room_after (room2.mono (by omega))
-  have belowAU3 : Below a u3 (TypedTradeWire3.QuadWall (AccountView.dataPtr dex)
+  have belowAU3 : Below a u3 (AbstractTradeWire3.QuadWall (AccountView.dataPtr dex)
       (AccountView.dataPtr mkt) (AccountView.dataPtr victim) (AccountView.dataPtr kp)) :=
     ((belowAV.trans (Below.weaken (fun _ hx => Or.inr (Or.inr (Or.inr hx)))
       (findOrAllocLegSlot_belowSp pfK alloc))).trans

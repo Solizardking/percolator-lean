@@ -14,7 +14,7 @@ open Percolator.Verify.AbstractReduceOnlyMatcherCpi Percolator.Verify.AbstractRe
 open Percolator.Verify.TypedMatcherBatchLoop Percolator.Verify.AbstractOp23SettledSpMeta
 open Percolator.Verify.AbstractOp23SettledBatchModel Percolator.Verify.AbstractOp23SettledBatchMktFrame
 open Percolator.Verify.AbstractOp23SettledBatchHyps
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall)
 
 /-- Inductive invariant holding at the start of iteration `n ≤ f.k.toNat` of `settleMatcherOffersLoop`. -/
 structure BatchLoopInv {f : MatcherFront} {sLoop : SvmState}
@@ -143,7 +143,7 @@ theorem batch_read_preserved {f : MatcherFront} {sLoop sN : SvmState}
     readPubkey sN (AccountView.keyPtr (B.off idx).o.mkt) =
       readPubkey sLoop (AccountView.keyPtr (B.off idx).o.mkt) := by
   let O := B.off idx
-  have hMS := TypedTradeWire3.MemBelowBoundOr.to_memStackOr (Nat.le_trans (Nat.le_add_right _ 40) B.ctxHi) I.hMem
+  have hMS := AbstractTradeWire3.MemBelowBoundOr.to_memStackOr (Nat.le_trans (Nat.le_add_right _ 40) B.ctxHi) I.hMem
   have hMktEq : sN.readU64 (O.o.mktArr + UInt64.ofNat idx.val * 8) =
       sLoop.readU64 (O.o.mktArr + UInt64.ofNat idx.val * 8) := by
     have hi := idx.isLt

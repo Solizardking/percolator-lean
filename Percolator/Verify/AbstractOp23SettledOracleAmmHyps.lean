@@ -17,7 +17,7 @@ open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.AbstractReduceOnlyMatcherCpi
 open Percolator.Verify.AbstractReduceOnlyMatcherFront Percolator.Verify.AbstractReduceOnlyMultiFresh
 open Percolator.Verify.AbstractReduceOnlySpread Percolator.Verify.TypedGeneralLiveness
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedAdlReduceMath
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedAdlReduceMath
 open Percolator.Verify.TypedOp23OracleAmmQuote Percolator.Verify.TypedMatcherBatchLoop
 open Percolator.Verify.AbstractOp23SettledMath
 

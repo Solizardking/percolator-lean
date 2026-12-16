@@ -2,9 +2,9 @@ import Percolator.Verify.TypedBufferNavAndBounty
 import Percolator.Verify.TypedCoreExactRules
 import Percolator.Verify.TypedSimpleWire
 import Percolator.Verify.TypedVaultWire
-import Percolator.Verify.TypedTradeWire1
-import Percolator.Verify.TypedTradeWire2
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire1
+import Percolator.Verify.AbstractTradeWire2
+import Percolator.Verify.AbstractTradeWire3
 import Percolator.Verify.TypedComposition
 import Percolator.Verify.TypedCommitAndSplBridge
 import LeanSVM.Verify.DispatchFrameTactic

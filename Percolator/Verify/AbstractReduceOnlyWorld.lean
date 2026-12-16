@@ -8,7 +8,7 @@ namespace Percolator.Verify.AbstractReduceOnlyWorld
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs Percolator.Verify.AbstractWorld
 open Percolator.Verify.TypedSimpleSpecs (zeroMarket zeroHeader)
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire3 Percolator.Verify.AbstractCoreHelpers
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire3 Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreTradeOps Percolator.Verify.AbstractCoreWitness
 open Percolator.Verify.AbstractCore21Helpers AbstractCore21MultiDex AbstractCore21ForeignNonSpl
 open Percolator.Verify.AbstractCore21CapHelpers AbstractCore21TierASlices AbstractCore21TierA

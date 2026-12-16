@@ -113,7 +113,7 @@ theorem simple_preserves_portfolioSums {o : LiveOp}
     case resolveMarket =>
       obtain ⟨b, d, m, mid, hd, hm, dl, ml, _, pf, mem, read, _, tail⟩ :=
         (resolveMarket_effect bounds run).2
-      have fr := (TypedTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
+      have fr := (AbstractTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
         hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
           (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
       exact dex_market_pres b.tx 0 1 (b.allNonDup 0) (b.allNonDup 1) b.dex_writable b.mkt_writable

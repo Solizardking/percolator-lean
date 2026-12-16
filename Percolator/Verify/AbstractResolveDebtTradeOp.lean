@@ -14,9 +14,9 @@ is commit lifting to `AccountDb` (`AbstractResolveDebtTradeOpCommit.trade_commit
 -/
 namespace Percolator.Verify.AbstractResolveDebtTradeOp
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
+open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto AbstractTradeWire3
 open TxCommitFrame Classical
-open TypedTradeWire1 (dmp_mkt_mem)
+open AbstractTradeWire1 (dmp_mkt_mem)
 open AbstractMarketSumsTransport AbstractMarketSumsT1 AbstractMarketSumsT3
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps

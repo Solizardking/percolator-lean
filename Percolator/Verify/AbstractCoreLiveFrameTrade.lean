@@ -9,8 +9,8 @@ on live markets across the 4 CPI-free TradeAndLiqOps (`refreshLeg`, `clearDeadLe
 namespace Percolator.Verify.AbstractCoreLiveFrameTrade
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.AgaveAuto LeanSVM.Verify.MathSpecs Percolator.Core.Kernels.Specs
-open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire1
-open Percolator.Verify.TypedTradeWire3 Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedCoreMarketIdKernels
+open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1
+open Percolator.Verify.AbstractTradeWire3 Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedCoreMarketIdKernels
 open Percolator.Verify.TypedCoreMarketIdLiq Percolator.Verify.TypedCoreMarketIdTrade
 open Percolator.Verify.AbstractCoreLiveFrameVault
 
@@ -101,7 +101,7 @@ private theorem refreshLeg_frames (hB : AgaveTxBounds c metas sg ix)
 private theorem clearDeadLeg_frames (w : TypedWorld) (hB : AgaveTxBounds c metas sg ix)
     (hRun : handleClearDeadLeg ACC_MEM_LO (serializeTxWithCpi c metas sg ix w.progId hCpi) = .ok () post) :
     CoreOpFrames w.progId c (commitTx c metas sg post) := by
-  obtain ⟨u0, -, -, -, -, cert0⟩ := TypedTradeWire1.handleClearDeadLeg_core_spec w hB hRun
+  obtain ⟨u0, -, -, -, -, cert0⟩ := AbstractTradeWire1.handleClearDeadLeg_core_spec w hB hRun
   obtain ⟨⟨dex, mkt, pfl, slice, prog⟩, sP, parse, h⟩ := (bind_ok_iff ..).mp hRun
   obtain ⟨_, s1, chk, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨_, s2, r1, h⟩ := (bind_ok_iff ..).mp h
@@ -134,7 +134,7 @@ private theorem clearDeadLeg_frames (w : TypedWorld) (hB : AgaveTxBounds c metas
 private theorem claimResolved_frames (w : TypedWorld) (hB : AgaveTxBounds c metas sg ix)
     (hRun : handleClaimResolved ACC_MEM_LO (serializeTxWithCpi c metas sg ix w.progId hCpi) = .ok () post) :
     CoreOpFrames w.progId c (commitTx c metas sg post) := by
-  obtain ⟨u0, cert0⟩ := TypedTradeWire1.handleClaimResolved_cert w hB hRun
+  obtain ⟨u0, cert0⟩ := AbstractTradeWire1.handleClaimResolved_cert w hB hRun
   obtain ⟨⟨dex, mkt, pfl, slice, prog⟩, sP, parse, h⟩ := (bind_ok_iff ..).mp hRun
   obtain ⟨_, s1, chk, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨_, s2, r1, h⟩ := (bind_ok_iff ..).mp h

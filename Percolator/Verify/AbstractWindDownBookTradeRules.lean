@@ -12,7 +12,7 @@ Proves `TwoPflBookRel` and book-field preservation for every building block of `
 
 namespace Percolator.Verify.AbstractWindDownBookTradeRules
 
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractPoolBucketTradeRules
 

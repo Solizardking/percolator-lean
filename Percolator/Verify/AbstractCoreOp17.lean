@@ -13,7 +13,7 @@ namespace Percolator.Verify.AbstractCoreOp17
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathAuto Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire1
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.TypedTradeAndLiqSpecs Percolator.Verify.AbstractWorld
 open Percolator.Verify.AbstractCoreHelpers Percolator.Verify.AbstractCoreKernelBridge
 

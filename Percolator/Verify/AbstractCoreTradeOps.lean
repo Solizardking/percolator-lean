@@ -20,7 +20,7 @@ namespace Percolator.Verify.AbstractCoreTradeOps
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.Kernels.Specs (minU)
 open Percolator.Core.Kernels.Specs.InvMkt Percolator.Core.TradeAndLiqOps
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractCoreHelpers
 open Percolator.Verify.AbstractCoreTradeBridge
 open Percolator.Verify.AbstractCoreLiqBridge Percolator.Verify.AbstractCoreOp10Op11

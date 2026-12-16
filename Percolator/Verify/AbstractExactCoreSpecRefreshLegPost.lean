@@ -10,7 +10,7 @@ Composes the handler factorization `RefreshRun` with the exact kernel specs: the
 namespace Percolator.Verify.AbstractExactCoreSpecRefreshLegPost
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedTradeWire1
+open TypedChainComposition AbstractTradeWire1
 open AbstractExactCoreSpecSettleModel AbstractExactCoreSpecSettle AbstractExactCoreSpecRefreshLeg
 open TypedPnlSolvent (poolNet)
 

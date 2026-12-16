@@ -15,7 +15,7 @@ open Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator
 
 section LiqMode1Dispatch
 open LeanSVM.Verify.AgaveAuto Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1
+open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.AbstractTradeWire1
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqMeta Percolator.Verify.AbstractLiqMode1Exact
 open Percolator.Verify.AbstractLiqMode1HeadlineA Percolator.Verify.AbstractLiqMode1HeadlineC
   Percolator.Verify.AbstractLiqMode1AgaveHyps

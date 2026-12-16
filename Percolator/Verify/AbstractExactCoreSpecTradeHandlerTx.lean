@@ -12,7 +12,7 @@ pointer at the hand-off state is the key of slot 1.
 -/
 namespace Percolator.Verify.AbstractExactCoreSpecTradeHandlerTx
 open LeanSVM LeanSVM.Verify Percolator TypedChainComposition TypedChainSums
-open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto TypedTradeWire3
+open LeanSVM.Verify.MathSpecs LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitAuto AbstractTradeWire3
 open TxCommitFrame Classical
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
 open AbstractExactCoreSpecTradeHandlerArgs AbstractExactCoreSpecTradeHandler

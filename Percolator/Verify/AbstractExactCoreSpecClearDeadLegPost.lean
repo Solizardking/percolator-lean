@@ -14,7 +14,7 @@ record-level effect, stepped once here:
 namespace Percolator.Verify.AbstractExactCoreSpecClearDeadLegPost
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.TypedAccounts
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open TypedChainComposition TypedTradeWire1
+open TypedChainComposition AbstractTradeWire1
 
 /-- `o13Rest` is `closeSingleLegSide` on the leg's side followed by the flatten / sync / free tail. -/
 theorem o13Rest_split {m p i slot raw : UInt64} {side : UInt8} {wd : Bool} {s t : SvmState}

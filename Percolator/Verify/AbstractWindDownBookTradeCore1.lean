@@ -10,7 +10,7 @@ and proves `open_book` for `tradeCore` (`mode = 0`).
 
 namespace Percolator.Verify.AbstractWindDownBookTradeCore1
 
-open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs TypedTradeWire3 Percolator.Core.Kernels.Specs
+open LeanSVM LeanSVM.Verify Percolator LeanSVM.Verify.MathSpecs AbstractTradeWire3 Percolator.Core.Kernels.Specs
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractWindDownBookBase AbstractWindDownBookKernels1 AbstractWindDownBookTwoPfl AbstractWindDownBookTradeRules
 

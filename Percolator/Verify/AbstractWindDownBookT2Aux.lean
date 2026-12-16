@@ -10,7 +10,7 @@ Proves `legs_disj_pflFoot`, `adlActive_book`, and `mode0Phase_book` (→ `DmpBoo
 
 namespace Percolator.Verify.AbstractWindDownBookT2Aux
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator TypedTradeWire1 TypedLiqPhases
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math Percolator AbstractTradeWire1 TypedLiqPhases
   TypedKernelInvPfl Percolator.Core.Kernels Percolator.Core.Kernels.Specs AbstractMarketSumsT2 AbstractWindDownBookBase
   AbstractWindDownBookKernels1 AbstractWindDownBookKernels3 AbstractWindDownBookT1Aux
 

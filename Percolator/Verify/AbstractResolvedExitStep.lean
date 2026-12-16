@@ -1,5 +1,5 @@
 import Percolator.Verify.AbstractWindDownClaimDrain
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 
 /-!
 Single-step ordinary & final Op 17 (`ClaimResolved`) lemma for any unpaid claimant (Issue #193).
@@ -12,7 +12,7 @@ open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedChainSums AbstractWindDownAndLiveness TypedOutageExit
 open AbstractWindDownComplete AbstractWindDownPlan AbstractWindDownReachableAux
 open AbstractWindDownBookBase AbstractWindDownBookTrace AbstractWindDownClaimInv
-open TypedTradeWire1
+open AbstractTradeWire1
 
 theorem perm_cons_of_mem {α : Type} {a : α} : ∀ {xs : List α}, a ∈ xs → ∃ rest, xs.Perm (a :: rest)
   | [], h => by cases h

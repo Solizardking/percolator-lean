@@ -1,11 +1,11 @@
 import Percolator.Verify.AbstractPortfolioSumsKernels
-import Percolator.Verify.TypedTradeWire3
+import Percolator.Verify.AbstractTradeWire3
 import LeanSVM.Verify.Hygiene
 /-! `PortfolioSums` over `trade` and `tradeWithMatcher` from the checked `TradeCreditEvidence` (percolator-lean#78). -/
 namespace Percolator.Verify.AbstractPortfolioSumsT3
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator
 open LeanSVM.Verify.MathSpecs LeanSVM.Verify.Hygiene
-open TypedChainComposition TypedChainSums TypedChainSums.Transport TypedTradeWire3
+open TypedChainComposition TypedChainSums TypedChainSums.Transport AbstractTradeWire3
 /-- Two distinct changed credits, without natural-number subtraction. -/
 theorem of_two_update {p d k1 k2 : Pubkey} {db post : AccountDb}
     (h : PortfolioSums p db d) (ne : k1 ≠ k2)

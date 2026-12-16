@@ -13,7 +13,7 @@ open Percolator.Core Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps
 open Percolator.Verify Percolator.Verify.TypedCoreExactRules Percolator.Verify.TypedLiqPhases
 open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId Percolator.Verify.TypedKernelInvPfl
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeWire2
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.AbstractTradeWire2
 open Percolator.Verify.TypedChainComposition
 open Percolator.Verify.TypedLiqPartialBase Percolator.Verify.TypedLiqSettleSpec
 open Percolator.Verify.TypedLiqTailPost Percolator.Verify.TypedLiqFeeCpi
@@ -173,12 +173,12 @@ theorem mode1Rest_partial_leg_id {dex mkt pfl lq : AccountView}
   obtain ⟨liqSlot, s4, hfind, hRun⟩ := (bind_ok_iff ..).mp hRun
   obtain ⟨hs8, _, _, _, hW4⟩ :=
     findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW sFee s4 hfind
-  obtain ⟨_, hA4, _, _, _, _, hsp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
+  obtain ⟨_, hA4, _, _, _, _, hsp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
   have hR4 : StackRoom s4 (56 + 40 + 320 + 40) := room.of_sp_eq hsp4
   obtain ⟨_, hRun⟩ := bind_require_ok (bind_loadU8_ok hRun)
   obtain ⟨_, s6, hset, hRun⟩ := (bind_ok_iff ..).mp hRun
   obtain ⟨_, _, _, _, _, _, st6, _⟩ :=
-    TypedTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset
+    AbstractTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset
   have hR6 : StackRoom s6 (40 + 320 + 40) := st6.room_after (need := 40 + 320 + 40) hR4
   obtain ⟨_, s7, hcr, hRun⟩ := (bind_ok_iff ..).mp hRun
   have st7 : StackStep s6 s7 40 := creditLegRaw_stack tf.pf hs8 s6 s7 (hR6.mono (by omega)) hcr

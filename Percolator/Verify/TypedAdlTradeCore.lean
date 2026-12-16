@@ -16,7 +16,7 @@ open Percolator.Verify.AbstractReduceOnlyCoreHelpers Percolator.Verify.AbstractR
 open Percolator.Verify.TypedAdlReduceMath Percolator.Verify.TypedAdlTradeHyps
 open Percolator.Verify.TypedAdlTradeStep Percolator.Verify.AbstractWindDownAndLiveness
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall legPtrAt_inSpan_pfl)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall legPtrAt_inSpan_pfl)
 
 private theorem stackStep_combine {s t u v w : SvmState} {k1 k2 k3 : Nat}
     (h1 : StackStep s t k1) (h2 : StackStep t u k2) (h3 : v.stackSp = u.stackSp)

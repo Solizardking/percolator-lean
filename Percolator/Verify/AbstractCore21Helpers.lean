@@ -255,7 +255,7 @@ theorem mktFrz_remove {dexKey : Pubkey} {w : AbstractWorld} {kM : Pubkey} :
 
 theorem mktGlobal_updList {dexKey : Pubkey} {w : AbstractWorld} {upds : List (Pubkey × Market)}
     (hG : ∀ k m, w.markets k = some m → m.dex = dexKey → MktGlobalInv m) (hNd : (upds.map Prod.fst).Nodup)
-    (hMkts : ∀ kv ∈ upds, ∃ m, w.markets kv.1 = some m ∧ TypedTradeWire3.MktPres m kv.2) :
+    (hMkts : ∀ kv ∈ upds, ∃ m, w.markets kv.1 = some m ∧ AbstractTradeWire3.MktPres m kv.2) :
     ∀ k mk, AbstractCoreTradeBridge.mapUpdateList w.markets upds k = some mk →
       mk.dex = dexKey → MktGlobalInv mk := fun k mk hmk hDex => by
   by_cases hMem : ∃ kv ∈ upds, kv.1 = k
@@ -269,7 +269,7 @@ theorem mktGlobal_updList {dexKey : Pubkey} {w : AbstractWorld} {upds : List (Pu
 
 theorem mktFrz_updList {dexKey : Pubkey} {w : AbstractWorld} {upds : List (Pubkey × Market)}
     (hNd : (upds.map Prod.fst).Nodup)
-    (hMkts : ∀ kv ∈ upds, ∃ m, w.markets kv.1 = some m ∧ TypedTradeWire3.MktPres m kv.2) :
+    (hMkts : ∀ kv ∈ upds, ∃ m, w.markets kv.1 = some m ∧ AbstractTradeWire3.MktPres m kv.2) :
     ∀ k x x', w.markets k = some x → x.dex = dexKey →
       AbstractCoreTradeBridge.mapUpdateList w.markets upds k = some x' →
       mktFrozenFields x' = mktFrozenFields x := fun k x x' hx _ hx' => by

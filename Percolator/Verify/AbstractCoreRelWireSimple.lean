@@ -84,7 +84,7 @@ theorem simple_preserves (law : SumLaw L) {o : LiveOp}
     case resolveMarket =>
       obtain ⟨b, d, m, mid, hd, hm, dl, ml, link, pf, mem, rd, rm, tail⟩ :=
         (resolveMarket_effect bounds run).2
-      have fr := (TypedTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
+      have fr := (AbstractTradeWire1.sweepResolvedDust_frame pf tail).weaken fun _ hx =>
         hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
           (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
       apply two_update b.tx 0 1 (b.allNonDup 0) (b.allNonDup 1) b.dex_writable b.mkt_writable
@@ -94,7 +94,7 @@ theorem simple_preserves (law : SumLaw L) {o : LiveOp}
         L.creditAt w.progId w.dexKey c b.mktKey = _
       have rmMagic := congrArg Market.magic rm
       have rmDex := congrArg Market.dex rm
-      have ident := (TypedTradeWire1.sweepResolvedDust_id pf tail).1.2
+      have ident := (AbstractTradeWire1.sweepResolvedDust_id pf tail).1.2
       have magic : (mktOf a).magic = (mktOf m).magic :=
         (congrArg Market.magic hr).trans (ident.1.trans rmMagic)
       have dex : (mktOf a).dex = (mktOf m).dex :=

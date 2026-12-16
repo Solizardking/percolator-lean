@@ -218,7 +218,7 @@ theorem multiLeg_settleAndRefreshLeg_loss_exists {d m p : Ptr} (pf : PFrame d m 
         (bind_step hPpRun (bind_step hSyncRun rfl))))))
   exact ⟨sf, t, nM, nI, hRunFull, hsfPosNat, by omega, (c9.trans cSync).cc rfl rfl (by simp [H4, L4, hlockZ])
       (by simp [L4, H4, hlockZ, show M4.lastOracleSlot = M.lastOracleSlot from hSlot]),
-    ((TypedTradeWire1.settle_idk pf hi curSlot true).run (fun _ => room) hRunFull).1,
+    ((AbstractTradeWire1.settle_idk pf hi curSlot true).run (fun _ => room) hRunFull).1,
     hnM.trans (hMmBps ▸ hnew9 M.mmBps), hnI.trans (hImBps ▸ hnew9 M.imBps)⟩
 
 end Percolator.Verify.AbstractLiqMultiExistsE

@@ -12,7 +12,7 @@ structure TwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey pid : Pubk
     (S : LocalTxSetup c metas [koKey] liqMode1Ix pid) (hml : metas.length = 10)
     (slot : UInt64) (D : Dex) (M0 M1 : Market) (H HK : PortfolioHeader) (L0 L1 : Leg) where
   (clk : SvmState)
-  (qf : TypedTradeWire3.QuadFrame (S.slots.dataPtr 0) (S.slots.dataPtr 1) (S.slots.dataPtr 2) (S.slots.dataPtr 7))
+  (qf : AbstractTradeWire3.QuadFrame (S.slots.dataPtr 0) (S.slots.dataPtr 1) (S.slots.dataPtr 2) (S.slots.dataPtr 7))
   (clock : Core.Kernels.getClockSlot S.slots.sPre = .ok slot clk) (spClk : clk.stackSp = STACK_MEM_HI - 40)
   (ctx : Ctx clk clk (S.slots.dataPtr 0) (S.slots.dataPtr 1) (S.slots.dataPtr 2)
     (legPtrAt (S.slots.dataPtr 2) 0) D M0 H L0)
@@ -50,7 +50,7 @@ structure TwoLegMode1Core {c : Chain} {metas : List TxAccMeta} {koKey pid : Pubk
       then AccountView.nextCursor (S.slots.slotPtr 8) else pure 0) u = .ok (S.slots.slotPtr 9) u ∧
     AbstractLiqMode1Base.TakerGuards (S.slots.slotPtr 0) (S.slots.slotPtr 2) (S.slots.slotPtr 7)
       (S.slots.slotPtr 8) S.slots.progIdPtr u)
-  (pubkeys : ∀ u, MemStackOr clk u (TypedTradeWire3.QuadWall (S.slots.dataPtr 0)
+  (pubkeys : ∀ u, MemStackOr clk u (AbstractTradeWire3.QuadWall (S.slots.dataPtr 0)
       (S.slots.dataPtr 1) (S.slots.dataPtr 2) (S.slots.dataPtr 7)) →
     readPubkey u (AccountView.ownerPtr (S.slots.slotPtr 1)) = readPubkey u S.slots.progIdPtr ∧
     u.readU64 (S.slots.slotPtr 1 + ABI.accDataLenOffset) = Market.size ∧

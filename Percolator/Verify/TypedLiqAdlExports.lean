@@ -15,7 +15,7 @@ Clean, directly usable theorems distilled from the exact compiled rules in
 open LeanSVM LeanSVM.Verify LeanSVM.Math LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open Percolator Percolator.Core.SimpleOps Percolator.TypedAccounts Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedLiqPhases
-open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedCoreExactRules
 
 namespace Percolator.Verify.TypedLiqAdlExports

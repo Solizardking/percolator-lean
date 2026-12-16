@@ -230,13 +230,13 @@ theorem mode1Rest_mfe {dex mkt pfl lq : AccountView}
   obtain ⟨liqSlot, s4, hfind, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨hs8, _, _, hMk4, _⟩ :=
     findOrAllocLegSlot_preserves_lockedMm tf.pf tf.keyDisj tf.keyNW sFee s4 hfind
-  obtain ⟨_, hA4, _, _, _, _, hsp4, _⟩ := TypedTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
+  obtain ⟨_, hA4, _, _, _, _, hsp4, _⟩ := AbstractTradeWire3.findOrAllocLegSlot_pres tf.pf _ _ hfind
   have hR4 : StackRoom s4 (56 + 40 + 320 + 40) := room.of_sp_eq hsp4
   obtain ⟨_, h⟩ := bind_require_ok (bind_loadU8_ok h)
   obtain ⟨_, s6, hset, h⟩ := (bind_ok_iff ..).mp h
   have hMfe6 := (settleAndRefreshLeg_margin_and_settled tf.pf hs8 (hR4.mono (by omega)) hset).1
   obtain ⟨_, _, _, _, _, _, st6, _⟩ :=
-    TypedTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset
+    AbstractTradeWire3.settleAndRefreshLeg_pres tf.pf hs8 curSlot hA4 (hR4.mono (by omega)) hset
   have hR6 : StackRoom s6 (40 + 320 + 40) := st6.room_after (need := 40 + 320 + 40) hR4
   obtain ⟨_, s7, hcr, h⟩ := (bind_ok_iff ..).mp h
   obtain ⟨_, _, _, c7, _⟩ := rawLeg_effect (side := some side) tf.pf hs8 (hR6.mono (by omega)) hcr

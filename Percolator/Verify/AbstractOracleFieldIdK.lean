@@ -1,9 +1,10 @@
 /- Kernel oracle-field framing (`MarketOracleFieldsEq`, `ROracle`, `QOracle`, `Frozen`, `Keeps`, `UpdateOK`). -/
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import Percolator.Verify.TypedChainComposition
 import LeanSVM.Verify.Hygiene
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Core.Kernels Core.Kernels.Specs Verify.TypedTradeWire1
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator
+  Core.Kernels Core.Kernels.Specs Verify.AbstractTradeWire1
 namespace Percolator.Verify.AbstractOracleFieldIdK
 
 structure MarketOracleFieldsEq (M1 M2 : Market) : Prop where
@@ -44,7 +45,7 @@ theorem QOracle.of_memStackOr {m : Ptr} (vm : SpanValid m Market.size) {W : Ptr 
     (f : MemStackOr s t W) (avoid : ∀ x, ROracle m x → ¬ W x) : QOracle m s t :=
   fun x hx => f x (not_or.mpr ⟨Nat.not_lt_of_ge ((clOracle vm).nstack x hx), avoid x hx⟩)
 theorem QOracle.of_memBelowSpOr {m : Ptr} (vm : SpanValid m Market.size) {W : Ptr → Prop} {s t : SvmState}
-    (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (f : TypedTradeWire3.MemBelowSpOr s t W)
+    (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (f : AbstractTradeWire3.MemBelowSpOr s t W)
     (avoid : ∀ x, ROracle m x → ¬ W x) : QOracle m s t :=
   fun x hx => f x (not_or.mpr ⟨Nat.not_lt_of_ge (Nat.le_trans hHi ((clOracle vm).nstack x hx)), avoid x hx⟩)
 theorem QOracle.of_stackOnly {m : Ptr} (vm : SpanValid m Market.size) {s t : SvmState}

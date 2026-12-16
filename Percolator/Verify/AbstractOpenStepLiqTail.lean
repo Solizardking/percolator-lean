@@ -3,8 +3,8 @@ namespace Percolator.Verify.AbstractOpenStepLiqTail
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Math LeanSVM.Verify.TxCommitFrame
 open LeanSVM.Verify.AgaveAuto Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
-open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.TypedTradeWire1
-open Percolator.Verify.TypedTradeWire2 Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.TypedKernelInvPfl Percolator.Verify.AbstractTradeWire1
+open Percolator.Verify.AbstractTradeWire2 Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.TypedLiqPhases Percolator.Verify.AbstractLiqMode1Base Percolator.Verify.TypedLiqId
 open Percolator.Verify.TypedLiqEnv4 Percolator.Verify.AbstractOpenOwnerBase
 open Percolator.Verify.TypedOpenEquityKernels Percolator.Verify.AbstractLiqMode1Helpers2

@@ -9,7 +9,7 @@ open LeanSVM LeanSVM.Input LeanSVM.Math LeanSVM.CPI LeanSVM.Verify LeanSVM.Verif
   LeanSVM.Verify.TxCommitAuto LeanSVM.Verify.FrameAuto LeanSVM.Verify.AgaveAuto Percolator
 open Percolator.Core.Kernels hiding getClockSlot
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps Percolator.Verify.TypedChainComposition
-  TypedTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3 AbstractMarketSumsT4 TypedChainSums
+  AbstractTradeWire3 AbstractMarketSumsT1 AbstractMarketSumsT3 AbstractMarketSumsT4 TypedChainSums
   AbstractMarketSumsTransport TxCommitFrame CpiInvokeAuto Classical AbstractWindDownBookBase
   AbstractWindDownBookTwoPfl AbstractWindDownBookT4Loop AbstractWindDownBookT4Commit
 

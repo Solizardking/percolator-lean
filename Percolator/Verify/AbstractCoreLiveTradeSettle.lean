@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractCoreLiveTradeCore
 namespace Percolator.Verify.AbstractCoreLiveTradeSettle
 
 open AbstractCoreLiveClaim AbstractCoreLiveTradeCore LeanSVM LeanSVM.Verify TypedChainComposition TypedCoreInsBufLink
-open Percolator.Core.Kernels TypedTradeWire3 Core.TradeAndLiqOps
+open Percolator.Core.Kernels AbstractTradeWire3 Core.TradeAndLiqOps
 variable {s s' : SvmState} {Q : Quad} {b : Bool}
 
 private theorem netted_md {args : Ptr} (qf : Q.QF) (room : MathSpecs.StackRoom s 3368)

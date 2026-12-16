@@ -34,7 +34,7 @@ theorem multiLeg_mode1_constructive_framed {input : Ptr} {s : SvmState} (h : Mul
   generalize Leg.read t (legPtrAt h.pT h.i) = L1 at ct eL
   generalize PortfolioHeader.read t h.pT = H1 at ct eH
   have st1 : StackStep h.sIn t 56 :=
-    ((TypedTradeWire1.settle_idk pfT h.idx h.slot false).run (fun _ => h.room.mono (by omega)) settle).1
+    ((AbstractTradeWire1.settle_idk pfT h.idx h.slot false).run (fun _ => h.room.mono (by omega)) settle).1
   have roomT : StackRoom t 1992 := st1.room_after (h.room.mono (by omega))
   let a := freshSetupState h.mkt h.pid h.trailStart (if h.nAcc > 9 then h.nAcc - 9 else 0) t
   have hfmFit : (if h.H.totalMm ≥ h.L.cachedMm then h.H.totalMm - h.L.cachedMm else 0).toNat + nM.toNat < 2 ^ 64 :=

@@ -10,7 +10,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator Percolator.Typed
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
 open TypedChainComposition TypedPnlSolvent TypedResolveFrontedDebt AbstractResolveDebtBase
 open AbstractResolveDebtSettle AbstractExactCoreSpecSettleFrame AbstractResolveDebtKernels AbstractResolveDebtLegOps
-open AbstractResolveDebtLegRaw AbstractResolveDebtSimpleA TypedTradeWire1 AbstractMarketSumsT1
+open AbstractResolveDebtLegRaw AbstractResolveDebtSimpleA AbstractTradeWire1 AbstractMarketSumsT1
 open AbstractOiLeRawBase AbstractOiLeRawKernels AgaveAuto TxCommitFrame Classical
 theorem same_mkt_dmp {m : Ptr} (vm : SpanValid m Market.size) {u v : SvmState}
     (fr : SymExec.SymFrame (fun _ => False) u v) (hi : u.stackSp.toNat ≤ STACK_MEM_HI.toNat) :
@@ -59,7 +59,7 @@ theorem closeSingleLegSide_debt {d m p : Ptr} (pf : PFrame d m p) {s t : SvmStat
       (Market.read t m).oiShort = (Market.read s m).oiShort) ∧
     (∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j)) := by
   have hOi := closeSingleLegSide_preserves_oiLeRaw pf long raw wd room h preOi
-  have hFr := TypedTradeWire1.closeSingleLegSide_frame pf long raw wd room h
+  have hFr := AbstractTradeWire1.closeSingleLegSide_frame pf long raw wd room h
   have hLegs : ∀ j : UInt64, j.toNat < 8 → Leg.read t (legPtrAt p j) = Leg.read s (legPtrAt p j) :=
     fun j hj => Leg.read_eq_of_structMemWrites (pf.leg hj).vl pf.vm Market.fieldSpans_fit
       (spansDisjoint_symm (pf.leg hj).ml) hFr.1

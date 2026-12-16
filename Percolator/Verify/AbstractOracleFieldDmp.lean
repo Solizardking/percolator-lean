@@ -3,7 +3,7 @@ import Percolator.Verify.AbstractOracleFieldTrade
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator TypedAccounts Core Core.Kernels Core.Kernels.Specs
 open Percolator.Verify TypedChainComposition AbstractCoreLiveInsBuf AbstractCoreLiveClaim AbstractCoreLiveTradeCore
-open TypedTradeWire1 TypedTradeWire2 AbstractOracleFieldIdK AbstractOracleFieldSimpleOps AbstractOracleFieldTrade
+open AbstractTradeWire1 AbstractTradeWire2 AbstractOracleFieldIdK AbstractOracleFieldSimpleOps AbstractOracleFieldTrade
 namespace Percolator.Verify.AbstractOracleFieldDmp
 
 theorem dmp_frozen_of_oracleEq (w : TypedWorld) {c ms sg ix hCpi sPost} (u : DMPCtx c ms sg ix w.progId)

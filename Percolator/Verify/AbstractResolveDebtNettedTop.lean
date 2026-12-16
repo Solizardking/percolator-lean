@@ -11,7 +11,7 @@ steps derived from their own factorizations (`AbstractResolveDebtTradeOpen.mode0
 `tradeCore_debt`, `tradeNettedCore_debt` and `trade_dispatch_debt`.
 -/
 namespace Percolator.Verify.AbstractResolveDebtNettedTop
-open LeanSVM LeanSVM.Verify Percolator TypedChainComposition LeanSVM.Verify.MathSpecs TypedTradeWire3
+open LeanSVM LeanSVM.Verify Percolator TypedChainComposition LeanSVM.Verify.MathSpecs AbstractTradeWire3
 open Percolator.Core.Kernels hiding getClockSlot
 open AbstractResolveDebtTradeRules AbstractResolveDebtTradeCoreA AbstractResolveDebtNetted
 

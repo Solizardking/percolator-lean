@@ -184,7 +184,7 @@ theorem resolveMarket_winner_haircut_le_uncovered_debt
     rw [read]
     rfl
   obtain ⟨hSwNum, hSwDen, hSwTot, hSwSt, hSwFr, _⟩ := compiled_sweep_resolved_fields pf hMidSt hMidFr sweep
-  have frTail := (TypedTradeWire1.sweepResolvedDust_frame pf sweep).weaken fun _ hx =>
+  have frTail := (AbstractTradeWire1.sweepResolvedDust_frame pf sweep).weaken fun _ hx =>
     hx.imp (Core.Kernels.Specs.inFieldSpans_inSpan pf.vd (by decide))
       (Core.Kernels.Specs.inFieldSpans_inSpan pf.vm (by decide))
   have frame := ((mem.weaken fun _ => Or.inr).trans_same frTail).weaken fun x hx => by

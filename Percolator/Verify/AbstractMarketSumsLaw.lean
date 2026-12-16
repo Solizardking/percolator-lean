@@ -4,7 +4,7 @@ import Percolator.Verify.AbstractCoreRelWireTrace
 /-! `msLaw`: the market-credit measure is a `SumLaw`, so `MarketSums` inherits the `AbstractCoreRelWire` wiring. -/
 namespace Percolator.Verify.AbstractMarketSumsT1
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.ChainLegSum Percolator TypedChainComposition TypedChainSums
-open TypedTradeWire1 AgaveAuto TxCommitFrame AbstractMarketSumsTransport
+open AbstractTradeWire1 AgaveAuto TxCommitFrame AbstractMarketSumsTransport
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs LeanSVM.Verify.MathSpecs Classical
 open AbstractCoreRelWireBase AbstractCoreRelWireLaw
 theorem claim_tail_mktDelta {d m p i : Ptr} (pf : PFrame d m p) (hi : i.toNat < 8) {s t : SvmState} (pay pp : UInt64)

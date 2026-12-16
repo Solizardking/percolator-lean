@@ -3,14 +3,14 @@
   Kernel-level postconditions for `sweepResolvedDust` and the `handleClaimResolved` tail,
   connecting compiled Core state updates directly to exact typed records.
 -/
-import Percolator.Verify.TypedTradeWire1
+import Percolator.Verify.AbstractTradeWire1
 import LeanSVM.Verify.Hygiene
 
 namespace Percolator.Verify.AbstractCoreKernelBridge
 
 open LeanSVM LeanSVM.Verify Percolator
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedTradeWire1
+open Percolator.Verify.TypedChainComposition Percolator.Verify.AbstractTradeWire1
 
 /-! ## 1. Pure Dust-Sweep Postcondition -/
 

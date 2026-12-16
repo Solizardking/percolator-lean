@@ -54,7 +54,7 @@ private theorem open_withdraw_fresh {c metas signers ix pid hCpi} {post : SvmSta
     dsimp only [input, open_run_input]
     simp (disch := decide) only [keep]
   have initial := TypedCommitAndSplBridge.serializeTxWithCpi_stackRoom c metas signers ix pid hCpi (k := 41) (by decide)
-  exact ⟨fresh, ((TypedTradeWire1.o13_clock initial clock).1.trans_same setup).trans_same
+  exact ⟨fresh, ((AbstractTradeWire1.o13_clock initial clock).1.trans_same setup).trans_same
     (frame.toSymFrame.to_memStackOr room.2),
     ((TypedLiqMeta.mp_cafl (b.dataPtr 1) (STACK_MEM_HI - 80) (b.sPreCpi hCpi).slot true _ 0 rfl).cpiHandler loop).trans
       clockHand, frame.stack.room_after (need := 449) room, next⟩

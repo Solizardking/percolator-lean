@@ -9,7 +9,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.HandlerAuto 
 open AbstractReduceOnlyCoreHelpers AbstractReduceOnlyGuard AbstractReduceOnlyMatcherCpi AbstractReduceOnlyMatcherFront
 open AbstractReduceOnlyMultiFresh AbstractReduceOnlySpread TypedAdlReduceMath TypedMatcherBatchLoop
 open AbstractOp23SettledMath AbstractOp23SettledBatchModel AbstractOp23SettledBatchMktFrame TypedGeneralLiveness
-open TypedTradeWire3 (QuadFrame)
+open AbstractTradeWire3 (QuadFrame)
 
 /-- Static step-0 data for offer `i : Fin f.k.toNat` read solely from `sLoop`. -/
 structure BatchStep0Offer (f : MatcherFront) (sLoop : SvmState) (i : Fin f.k.toNat) where

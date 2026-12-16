@@ -17,7 +17,7 @@ open Percolator.Verify.AbstractResolveDebtBase Percolator.Verify.AbstractResolve
 open Percolator.Verify.AbstractResolveDebtTrace Percolator.Verify.AbstractResolveDebtTraceNoSat
 open Percolator.Verify.TypedResolveWinnerHaircut Percolator.Verify.TypedResolveWinnerMath
 open Percolator.Verify.TypedResolveWinnerClaimStep
-open Percolator.Verify.TypedTradeWire1 Percolator.Verify.TypedTradeAndLiqSpecs
+open Percolator.Verify.AbstractTradeWire1 Percolator.Verify.TypedTradeAndLiqSpecs
 open LeanSVM.Verify.AgaveAuto LeanSVM.Verify.TxCommitFrame
 
 /-- Derived accounting record for one compiled Op 17 (`ClaimResolved`) step. -/

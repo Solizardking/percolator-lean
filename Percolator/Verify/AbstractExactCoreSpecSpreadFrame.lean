@@ -9,7 +9,7 @@ Proved generically in the transferred amount, so no consumer unfolds the spread 
 -/
 namespace Percolator.Verify.AbstractExactCoreSpecSpreadFrame
 open LeanSVM LeanSVM.Verify Percolator Percolator.Core.Kernels Percolator.Core.Kernels.Specs
-open Percolator.Verify.AbstractExactCoreSpecSettleModel Percolator.Verify.TypedTradeWire3
+open Percolator.Verify.AbstractExactCoreSpecSettleModel Percolator.Verify.AbstractTradeWire3
 open Percolator.Verify.AbstractExactCoreSpecDuo Percolator.Verify.AbstractExactCoreSpecSpread
 
 /-- `y` differs from `x` at most in the `capital` of the two headers. -/

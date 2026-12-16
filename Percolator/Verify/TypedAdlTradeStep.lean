@@ -20,7 +20,7 @@ open Percolator.Verify.TypedGeneralLiveness (SyncFits)
 open Percolator.Verify.AbstractLiqMode1ExistsB (Below)
 open Percolator.Verify.AbstractLiqMode1ExistsA (foreign_leg hdr_pfl)
 open Percolator.Verify.AbstractLiqMode1StackFrame (settleAndRefreshLeg_belowSp)
-open Percolator.Verify.TypedTradeWire3 (QuadFrame QuadWall legPtrAt_inSpan_pfl)
+open Percolator.Verify.AbstractTradeWire3 (QuadFrame QuadWall legPtrAt_inSpan_pfl)
 
 theorem c_max : MAX_LEGS.toNat = 8 := rfl
 
