@@ -123,9 +123,9 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
     (`PromiseCoreWaveHandlersTradeMatcher`), op 12 and `LiqMode1Auth` with `core_wave_handlers : WaveHandlers w`,
     `core_handler_kept`, and unconditional Core trace corollaries (`PromiseCoreWaveHandlersLiqFee`,
     `PromiseCoreWaveHandlersLiq`), plus both `MktInsStepLaw` and `MktBufStepLaw` for all 21 Core opcodes
-    (`core_op_mktStepLaws`, `core_dispatch_mktInsStepLaw`, `core_dispatch_mktBufStepLaw`) and unconditional
-    insurance and buffer LP share conservation (`ins_lp_share_conservation_unconditional_core`,
-    `buf_lp_share_conservation_unconditional_core` in `PromiseCoreMktInsLaw`).
+    (`core_op_mktStepLaws`, `core_dispatch_mktInsStepLaw`, `core_dispatch_mktBufStepLaw`) and insurance and
+    non-bad-debt buffer LP share conservation (`ins_lp_share_conservation_unconditional_core`,
+    `buf_lp_share_conservation_noBadDebt_core` in `PromiseCoreMktInsLaw`).
 -/
 
 set_option autoImplicit false

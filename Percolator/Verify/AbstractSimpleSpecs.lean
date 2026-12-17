@@ -283,7 +283,8 @@ theorem resolveMarket_effect {c metas signers ix p t} (bounds : AgaveTxBounds c 
               insFronted := 0 })) ∧
     (∃ (b : Lifecycle.ResolveMarketAccs.Bundle c metas signers ix p) (d m : ChainAcct) (mid : SvmState),
       c.accts b.dexKey = some d ∧ c.accts b.mktKey = some m ∧ IsDexAcct p d ∧ IsMktAcct p m ∧
-      (mktOf m).dex = b.dexKey ∧ Core.Kernels.Specs.PFrame b.dexData b.mktData STACK_MEM_HI ∧
+      ((mktOf m).dex = b.dexKey ∧ (mktOf m).status = STATUS_WINDDOWN) ∧
+      Core.Kernels.Specs.PFrame b.dexData b.mktData STACK_MEM_HI ∧
       MemStackOr b.tx.sPre mid (inSpan b.mktData Market.size) ∧ Dex.read mid b.dexData = dexOf d ∧
       Market.read mid b.mktData = {mktOf m with
         status := STATUS_RESOLVED, insFronted := 0
@@ -322,7 +323,8 @@ theorem resolveMarket_effect {c metas signers ix p t} (bounds : AgaveTxBounds c 
   have linked := (congrArg Market.dex mp).trans (mdl.trans (b.tx.lift_read_keyPtr (i := (0 : Fin 2)) ni))
   refine ⟨⟨b, d, m, hd, hm, linked, mp ▸ ‹(Market.read b.tx.sPre b.mktData).status = STATUS_WINDDOWN›,
     mp ▸ hl, mp ▸ hs, mp ▸ hrl, mp ▸ hrs, mp ▸ hal, fun hPnl => ?_⟩,
-    b, d, m, s₄, hd, hm, ⟨od, sd, md⟩, ⟨om, sm, mm⟩, linked,
+    b, d, m, s₄, hd, hm, ⟨od, sd, md⟩, ⟨om, sm, mm⟩,
+    ⟨linked, (congrArg Market.status mp).trans ‹(Market.read b.tx.sPre b.mktData).status = STATUS_WINDDOWN›⟩,
     ⟨vd, vm, ⟨Nat.le_refl _, by decide⟩, disj, Or.inr (above (i := 0) ni), Or.inr (above (i := 1) nj)⟩, beforeSweep,
     dexPre, upd, run⟩
   obtain rfl : t = s₄ := by

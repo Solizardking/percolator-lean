@@ -1,4 +1,5 @@
 import Percolator.Verify.AbstractInsuranceSpecsModel
+import Percolator.Verify.AbstractKernelSpecsCtx
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.MathSpecs LeanSVM.Input
 open Percolator Percolator.InsuranceModule
@@ -989,17 +990,46 @@ def MktInsStepLaw (progId : Pubkey) (signers : List Pubkey) (a1 a2 : ChainAcct) 
 def acctMktBuffer (a : ChainAcct) : UInt64 := byteArrayReadU64 a.data MktOff.buffer.toNat
 def acctMktCumBadDebtPaid (a : ChainAcct) : UInt64 := byteArrayReadU64 a.data MktOff.cumBadDebtPaid.toNat
 def acctMktBufferAuth (a : ChainAcct) : Pubkey := byteArrayReadPubkey a.data MktOff.bufferAuth.toNat
+/-- Status stays unchanged or flips from `STATUS_ACTIVE` to `STATUS_WINDDOWN`. -/
+def BufStatusMono (m1 m2 : ChainAcct) : Prop :=
+  acctMktStatus m2 = acctMktStatus m1 ∨
+    (acctMktStatus m1 = STATUS_ACTIVE ∧ acctMktStatus m2 = STATUS_WINDDOWN)
+/-- Pre-sweep market record for `resolveMarket` and `claimResolved`. -/
+def bufPreSweep (m1 m2 : ChainAcct) : Market :=
+  Core.Kernels.Specs.bufPreSweepM (Market.readBytes m1.data) (Market.readBytes m2.data)
+/-- Exact deterministic resolved-dust routing (`Core.Kernels.Specs.dustSweepSpec`). -/
+def BufResolvedRouting (m1 m2 : ChainAcct) : Prop :=
+  Core.Kernels.Specs.BufResolvedRoutingM (Market.readBytes m1.data) (Market.readBytes m2.data)
+/-- Resolution and subsequent claim-resolved sweep law. -/
+def BufResolvedSweep (m1 m2 : ChainAcct) : Prop :=
+  (acctMktStatus m1 = STATUS_WINDDOWN ∨ acctMktStatus m1 = STATUS_RESOLVED) ∧
+  acctMktStatus m2 = STATUS_RESOLVED ∧
+  (acctMktStatus m1 ≠ STATUS_RESOLVED ∨ (acctMktInsFronted m1).toNat = 0 → (acctMktInsFronted m2).toNat = 0) ∧
+  (acctMktBuffer m2).toNat ≤ (acctMktBuffer m1).toNat ∧ BufResolvedRouting m1 m2
+/-- Full buffer step law across all 21 Core opcodes (#200 / #220): signed buffer-authority withdrawal (with
+    insurance/fronted/bad-debt frame), buffer top-up / non-buffer-changing step, non-resolution buffer charge
+    preserving `I + F`, `BufStatusMono`, and exact `cumBadDebtPaid` increase, or `BufResolvedSweep`. -/
 def MktBufStepLaw (progId : Pubkey) (signers : List Pubkey) (a1 a2 : ChainAcct) : Prop :=
   isLiveMktAcct progId a1 → isLiveMktAcct progId a2 →
     let B1 := (acctMktBuffer a1).toNat
     let B2 := (acctMktBuffer a2).toNat
     (acctMktStatus a1 = STATUS_RESOLVED → acctMktStatus a2 = STATUS_RESOLVED) ∧
+    (acctMktStatus a2 = STATUS_RESOLVED →
+      (acctMktStatus a1 ≠ STATUS_RESOLVED ∨ (acctMktInsFronted a1).toNat = 0) →
+      (acctMktInsFronted a2).toNat = 0) ∧
     ((acctMktBufferAuth a1 ≠ Pubkey.zero ∧ acctMktBufferAuth a1 ∈ signers ∧
-        acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1 ∧ B2 ≤ B1) ∨
-     ((acctMktStatus a2 ≠ STATUS_RESOLVED →
-        (B1 ≤ B2 ∧ acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1) ∨
-        (B2 < B1 ∧ acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1 + (acctMktBuffer a1 - acctMktBuffer a2))) ∧
-      (acctMktStatus a2 = STATUS_RESOLVED → acctMktBufferAuth a1 ≠ Pubkey.zero → B1 ≤ B2)))
+        B2 ≤ B1 ∧ acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1 ∧
+        (acctMktInsurance a2).toNat = (acctMktInsurance a1).toNat ∧
+        (acctMktInsFronted a2).toNat = (acctMktInsFronted a1).toNat) ∨
+      (B1 ≤ B2 ∧ (acctMktInsFronted a2).toNat ≤ (acctMktInsFronted a1).toNat ∧
+        acctMktStatus a2 = acctMktStatus a1 ∧
+        acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1) ∨
+      (B2 ≤ B1 ∧
+        (B2 < B1 → acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1 + (acctMktBuffer a1 - acctMktBuffer a2)) ∧
+        (acctMktInsurance a1).toNat + (acctMktInsFronted a1).toNat ≤
+          (acctMktInsurance a2).toNat + (acctMktInsFronted a2).toNat ∧
+        BufStatusMono a1 a2) ∨
+      BufResolvedSweep a1 a2)
 private theorem singleTo {m : Nat} {a b : Nat × Nat × Nat × Bool} (b' : Nat × Nat × Nat × Bool)
     (h : InsPoolStep m a b) (e : b = b') : InsPoolTrace m a b' := e ▸ .single h
 private theorem donateTo {m I F S I' : Nat} {r : Bool} (h : I ≤ I') : InsPoolTrace m (I, F, S, r) (I', F, S, r) :=

@@ -173,6 +173,7 @@ structure MktRel (D D' : Dex) (M M' : Market) (stable : Prop := True) : Prop whe
   inv : MktGlobalInv M → MktGlobalInv M'
   keys : settlementKeys D' M' = settlementKeys D M
   status : stable → M'.status = M.status
+  mono : BufStatusMonoM M M'
   ins : InsRel M M'
   badDebt : ∃ sf : UInt64, (stable → sf = 0) ∧
     M'.buffer = M.buffer - minU sf M.buffer ∧
@@ -187,17 +188,19 @@ private theorem minU_split (x y : UInt64) :
   have hSum : (minU x y).toNat + (x - minU x y).toNat = x.toNat := by omega
   exact ⟨hSum, UInt64.toNat_inj.mp ((toNat_add_eq (hSum.symm ▸ x.toNat_lt)).trans hSum)⟩
 theorem MktRel.refl {D : Dex} {M : Market} {stable : Prop} : MktRel D D M M stable :=
-  ⟨id, rfl, fun _ => rfl, .refl, ⟨0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩, .refl _⟩
+  ⟨id, rfl, fun _ => rfl, .inl rfl, .refl,
+    ⟨0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩, .refl _⟩
 theorem MktRel.trans {D D1 D2 : Dex} {M M1 M2 : Market} {stable : Prop}
     (a : MktRel D D1 M M1 stable) (b : MktRel D1 D2 M1 M2) : MktRel D D2 M M2 stable := by
   obtain ⟨sf, hsf, hb1, hc1⟩ := a.badDebt
   obtain ⟨sf2, hsf2, hb2, hc2⟩ := b.badDebt
-  exact ⟨b.inv ∘ a.inv, b.keys.trans a.keys, fun hs => (b.status trivial).trans (a.status hs), a.ins.trans b.ins,
+  exact ⟨b.inv ∘ a.inv, b.keys.trans a.keys, fun hs => (b.status trivial).trans (a.status hs),
+    a.mono.trans b.mono, a.ins.trans b.ins,
     ⟨sf, hsf, by grind [minU_zero_left], by grind [minU_zero_left]⟩,
     a.dex.trans (b.dex.mono fun _ h => h.imp_right fun h => h.imp_right fun ⟨_, hF⟩ => absurd trivial hF)⟩
 
 theorem MktRel.bufRel {D D' : Dex} {M M' : Market} {st : Prop} (rel : MktRel D D' M M' st)
-    (hRes : M'.status = STATUS_RESOLVED → st) : BufRel M M' := by
+    (hNs : M'.status ≠ STATUS_RESOLVED) : BufRel M M' := by
   obtain ⟨-, -, -, -, -, -, -, -, kf, -⟩ :
       _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ := by
     simpa only [settlementKeys, Prod.mk.injEq] using rel.keys
@@ -209,9 +212,7 @@ theorem MktRel.bufRel {D D' : Dex} {M M' : Market} {st : Prop} (rel : MktRel D D
     have hB2 := toNat_sub_eq (show (M.buffer - minU sf M.buffer).toNat ≤ M.buffer.toNat from hB1 ▸ Nat.sub_le _ _)
     refine ⟨by omega, ?_⟩
     rw [show M.buffer - (M.buffer - minU sf M.buffer) = minU sf M.buffer from UInt64.toNat_inj.mp (by omega)]
-  refine ⟨rel.ins.st.mpr, congrArg (·.1.2.2.1) kf, fun _ => hSub, fun hr _ => ?_⟩
-  rw [kBuf, zero (hRes hr), minU_zero_left, UInt64.sub_zero]
-  exact Nat.le_refl _
+  exact ⟨rel.ins.st.mpr, .inl rel.mono, congrArg (·.1.2.2.1) kf, fun _ => hSub, fun hr => absurd hr hNs⟩
 
 set_option hygiene false in
 local notation "frontedMkt% " M:max pos:max rPool:max =>
@@ -793,7 +794,7 @@ theorem firewall_outcome : FirewallAccounting ∧ MktRel D (Dex.read s' d) M (Ma
   refine ⟨⟨rfl, rfl, hab, hpbLe, _, _, _, _, c, rfl, rfl, rfl, rfl, rfl, rfl, hb3.trans hb2,
       fun h5 => (hb3.trans hb2).trans (h5.trans (congrArg UInt64.toNat (hv3.trans hv2)).symm),
       fun hs => hs3 (hs2 (by grind [MktPnlSolvent])), fun hne => by grind [minU]⟩,
-    c.rd ▸ c.rm ▸ ⟨fun hI => credit_mkt_inv_spec (credit_mkt_inv_spec hI), rfl, fun _ => rfl, hi,
+    c.rd ▸ c.rm ▸ ⟨fun hI => credit_mkt_inv_spec (credit_mkt_inv_spec hI), rfl, fun _ => rfl, .inl rfl, hi,
       ⟨_, id, rfl, rfl⟩, ?_⟩⟩
   refine Star.trans ?_ (hd3.mono fun _ hk => Or.inr (Or.inl hk))
   let pb := if loss < posPnl then loss else posPnl
@@ -855,7 +856,7 @@ theorem winner_norm_rel {s s2 : SvmState} {d m p lp : Ptr} {D : Dex} {M : Market
       MktRel D D2 M M2 ∧ (H2.magic, H2.dex) = (H.magic, H.dex) := by
   rcases wo with ⟨-, c⟩ | ⟨hr0, hp, D2, M2, H2, c, -, hb, hV, hsol, ⟨hle, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, hf⟩⟩
   · exact ⟨D, M, H, c, rfl, rfl, rfl, id, MktRel.refl, rfl⟩
-  all_goals refine ⟨_, _, _, c, rfl, hb, hV, hsol, ⟨fun hI => ?_, rfl, fun _ => rfl,
+  all_goals refine ⟨_, _, _, c, rfl, hb, hV, hsol, ⟨fun hI => ?_, rfl, fun _ => rfl, .inl rfl,
     by first | exact .ofEq rfl | exact .front rfl rfl rfl rfl hf,
     ⟨0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩,
     (hdex c).mono fun _ h => .inl h⟩, rfl⟩
@@ -981,7 +982,8 @@ theorem settleFirewallLoss_mktRel {d m p lp : Ptr} (f : Frame d m p lp) (posPnl 
   (firewall_outcome f posPnl loss ab s s' ret hD hM hH hL h).2
 private theorem mktRel_totPnl {stable : Prop} {D : Dex} {M : Market} {x : UInt64} :
     MktRel D D M { M with totalPosPnl := M.totalPosPnl + x } stable :=
-  ⟨id, rfl, fun _ => rfl, .ofEq rfl, ⟨0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩, .refl _⟩
+  ⟨id, rfl, fun _ => rfl, .inl rfl, .ofEq rfl,
+    ⟨0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩, .refl _⟩
 section Refresh
 variable {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
     (curSlot : UInt64) (ab : Bool) (s s' : SvmState) (rr : UInt64) {D : Dex} {M : Market} {H : PortfolioHeader}
@@ -1044,6 +1046,7 @@ theorem settleAndRefreshLeg_core :
             simp only [Bool.and_eq_true, beq_iff_eq] at act
             setM Market.read_after_set_status
             refine mkFin c ⟨fun hI => ?_, rel.keys, fun hz => absurd hz (UInt64.pos_iff_ne_zero.mp ‹_›),
+              rel.mono.trans (.inr ⟨act.1, rfl⟩),
               rel.ins.trans (.setStatus (fun e => absurd (act.1.symm.trans e) (by decide)) (by decide)),
               rel.badDebt, rel.dex⟩
               (StackStep.of_sp hst (storeU8_sp hk)) hsol h

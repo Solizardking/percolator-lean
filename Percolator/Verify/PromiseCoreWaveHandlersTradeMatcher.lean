@@ -51,7 +51,10 @@ theorem call_rel (g : SG d tk lp M ctx arr args) {m : Ptr} (hm : M m) {c : Prop}
     {u v : SvmState} (run : tradeCore d m (if c then tk else lp) (if c then lp else tk) a u = .ok () v ∨
       tradeNettedCore d m (if c then tk else lp) (if c then lp else tk) a u = .ok () v)
     (hr : 6400 ≤ u.stackSp.toNat) (hH : u.stackSp.toNat ≤ STACK_MEM_HI.toNat) :
-    (∀ m', M m' → TR (quad d tk lp m') u v) ∧ SymFrame (CallW d tk lp m) u v ∧ StackStep u v 6400 := by
+    (∀ m', M m' → TR (quad d tk lp m') u v) ∧
+      (∀ m', M m' → BufRel (Market.read u m') (Market.read v m')) ∧
+      (∀ m', M m' → (Market.read u m').status ≠ STATUS_RESOLVED ∨ Market.read v m' = Market.read u m') ∧
+      SymFrame (CallW d tk lp m) u v ∧ StackStep u v 6400 := by
   have q := g.qf m hm
   obtain ⟨fr, st⟩ : SymFrame (CallW d tk lp m) u v ∧ StackStep u v 6400 := run.elim
     (fun r => ⟨(tradeCore_foot (by omega) r).1.weaken fun _ => tradeW_swap,
@@ -64,16 +67,30 @@ theorem call_rel (g : SG d tk lp M ctx arr args) {m : Ptr} (hm : M m) {c : Prop}
     · simp only [hc, ↓reduceIte] at run
       exact run.elim (fun r => tradeCore_pres q false (by omega) hH r) fun r =>
         (tradeNettedCore_pres q.flip hr hH r).unflip
-  refine ⟨fun m' hm' => ?_, fr, st⟩
-  by_cases e : m' = m
-  · exact e ▸ tr
-  · have q' := g.qf m' hm'
-    refine tr.other (Market.read_eq_of_memStackOr (q'.f true).vm (fr.mem.to_memStackOr hH) fun x hx hw => ?_)
+  have hLive : (Market.read u m).status ≠ STATUS_RESOLVED := by
+    by_cases hc : c
+    · simp only [hc, ↓reduceIte] at run
+      exact run.elim (fun r => tradeCore_live r) fun r => tradeNettedCore_live (q.f true).vm (by omega) hH r
+    · simp only [hc, ↓reduceIte] at run
+      exact run.elim (fun r => tradeCore_live r) fun r => tradeNettedCore_live (q.f true).vm (by omega) hH r
+  have eqOther {m'} (hm' : M m') (ne : m' ≠ m) : Market.read v m' = Market.read u m' := by
+    have q' := g.qf m' hm'
+    refine Market.read_eq_of_memStackOr (q'.f true).vm (fr.mem.to_memStackOr hH) fun x hx hw => ?_
     rcases callW_spans q hw with h | h | h | h
-    · exact not_inSpan_of_spansDisjoint (g.sep m' m hm' hm e) h hx
+    · exact not_inSpan_of_spansDisjoint (g.sep m' m hm' hm ne) h hx
     · exact not_inSpan_of_spansDisjoint (spansDisjoint_symm (q'.f true).dm) h hx
     · exact not_inSpan_of_spansDisjoint (q'.f true).mp h hx
     · exact not_inSpan_of_spansDisjoint (q'.f false).mp h hx
+  refine ⟨fun m' hm' => ?_, fun m' hm' => ?_, fun m' hm' => ?_, fr, st⟩
+  · by_cases e : m' = m
+    · exact e ▸ tr
+    · exact tr.other (eqOther hm' e)
+  · by_cases e : m' = m
+    · exact e ▸ tr.dm.bufRel hLive
+    · exact .ofEq (by rw [eqOther hm' e])
+  · by_cases e : m' = m
+    · exact .inl (e ▸ hLive)
+    · exact .inr (eqOther hm' e)
 /-- Account bytes the settle loop may write: `CallW` of some offered market. -/
 def LoopW (d tk lp : Ptr) (M : Ptr → Prop) (x : Ptr) : Prop := ∃ m, M m ∧ CallW d tk lp m x
 
@@ -85,12 +102,14 @@ theorem settle_rel {k : UInt64} (ctx i : UInt64) (s t : SvmState) (g : SG d tk l
     (hr : 6400 * (8 - i.toNat) ≤ s.stackSp.toNat) (sp : s.stackSp.toNat ≤ args.toNat)
     (c8 : s.readU64 (ctx + 8) = arr) (c24 : s.readU64 (ctx + 24) = k) (c32 : s.readU64 (ctx + 32) = args)
     (hk : k ≤ MAX_LEGS) (ent : ∀ j, i ≤ j → j < k → M (AccountView.dataPtr (s.readU64 (arr + j * 8))))
-    (h : settleMatcherOffersLoop d tk lp ctx i s = .ok () t) : (∀ m, M m → TR (quad d tk lp m) s t) ∧
+    (h : settleMatcherOffersLoop d tk lp ctx i s = .ok () t) :
+    (∀ m, M m → TR (quad d tk lp m) s t) ∧ (∀ m, M m → BufRel (Market.read s m) (Market.read t m)) ∧
       SymFrame (fun x => LoopW d tk lp M x ∨ inSpanNat args 40 x) s t ∧ StackStep s t (6400 * (8 - i.toNat)) := by
   rw [settleMatcherOffersLoop] at h
   svm_symexec +split h using [validateMatcherLeg]
   all_goals first
-    | exact (show t = s from by assumption) ▸ ⟨fun _ _ => .refl, SymFrame.refl _ _, StackStep.refl _ _⟩
+    | exact (show t = s from by assumption) ▸
+        ⟨fun _ _ => .refl, fun _ _ => .refl, SymFrame.refl _ _, StackStep.refl _ _⟩
     | skip
   all_goals
     have i8 : i.toNat < 8 := UInt64.lt_iff_toNat_lt.mp hc
@@ -106,7 +125,7 @@ theorem settle_rel {k : UInt64} (ctx i : UInt64) (s t : SvmState) (g : SG d tk l
       have := x.toNat_lt
       simp (disch := decide) only [wspan_off, UInt64.toNat_sub, UInt64.reduceToNat] at hx
       exact ⟨by omega, by omega⟩
-    obtain ⟨rel, fr, st⟩ := call_rel g hm (by
+    obtain ⟨rel, bufR, liveOrEq, fr, st⟩ := call_rel g hm (by
       with_reducible first
         | exact .inl hT
         | exact .inr hT) (by omega) (by omega)
@@ -130,7 +149,7 @@ theorem settle_rel {k : UInt64} (ctx i : UInt64) (s t : SvmState) (g : SG d tk l
               (Nat.not_le.mpr (Nat.lt_of_lt_of_le (by omega : x.toNat < STACK_MEM_HI.toNat) (q.f false).vp.1))
         · exact absurd hw.2 (Nat.not_lt.mpr (by omega : args.toNat + 40 ≤ x.toNat))
     obtain ⟨a8, a24, a32, -⟩ := ctx_cells (ctx := ctx) (by omega)
-    obtain ⟨R, F, S⟩ := settle_rel ctx (i + 1) v t g (by omega) (by omega)
+    obtain ⟨R, BR, F, S⟩ := settle_rel ctx (i + 1) v t g (by omega) (by omega)
       ((keep _ (by omega) (by omega)).trans c8) ((keep _ (by omega) (by omega)).trans c24)
       ((keep _ (by omega) (by omega)).trans c32) hk (fun j lo hj => by
         have j8 : j.toNat < 8 := Nat.lt_of_lt_of_le (UInt64.lt_iff_toNat_lt.mp hj) (UInt64.le_iff_toNat_le.mp hk)
@@ -139,9 +158,19 @@ theorem settle_rel {k : UInt64} (ctx i : UInt64) (s t : SvmState) (g : SG d tk l
         exact ent j (UInt64.le_iff_toNat_le.mpr (by
           have := UInt64.le_iff_toNat_le.mp lo
           omega)) hj) h
+    have preM (m' : Ptr) (hm' : M m') : Market.read _ m' = Market.read s m' :=
+      Market.read_eq_of_memStackOr ((g.qf m' hm').f true).vm (pre.mem.to_memStackOr (by omega)) fun _ hx hw => by
+        have := hx.1
+        have := hw.2
+        have hlo : STACK_MEM_HI.toNat ≤ m'.toNat := ((g.qf m' hm').f true).vm.1
+        omega
     refine ⟨fun m hm => ((TA.ofStk (g.qf m hm) (by omega) pre fun _ hx => by
         have := hx.2
         omega).toTR.trans (rel m hm)).trans (R m hm),
+      fun m hm => (liveOrEq m hm).elim
+        (fun hNs => (preM m hm ▸ bufR m hm).transLive (BR m hm)
+          (mt (R m hm).dm.ins.st.mp (mt (rel m hm).dm.ins.st.mp hNs)))
+        (fun eq => (eq.trans (preM m hm)) ▸ BR m hm),
       (step.trans F).weaken fun _ hx => hx.elim id id, by
         simp only [StackStep] at S ⊢
         omega⟩
@@ -219,6 +248,7 @@ theorem matcherStep (hInv : w.Inv c) {iD iT iL iC : Fin n} {mk : Fin n → Prop}
     {i0 : Fin n} (h0 : mk i0) {ok : DexOp → Prop} (hOk : ∀ k, trOk k → ok k)
     (rel : ∀ im, mk im → TR (quad (b.dataPtr iD.val) (b.dataPtr iT.val) (b.dataPtr iL.val) (b.dataPtr im.val))
       b.sPre sPost)
+    (hBuf : ∀ im, mk im → BufRel (Market.read b.sPre (b.dataPtr im.val)) (Market.read sPost (b.dataPtr im.val)))
     (mem : MemStackOr b.sPre sPost fun x => b.inDirtySlots [iC.val] x ∨ b.inDirtyDataSlots dirty x)
     (hData : ∀ i : Fin n, i.val ∈ dirty → i = iD ∨ i = iT ∨ i = iL ∨ mk i) (ctxKey : b.key iC ≠ w.vaultKey)
     {oa : ChainAcct} (ctxOld : c.accts (b.key iC) = some oa) (ctxOwn : oa.owner ≠ w.progId)
@@ -268,15 +298,15 @@ theorem matcherStep (hInv : w.Inv c) {iD iT iL iC : Fin n} {mk : Fin n → Prop}
     · exact (not_sized tk.old ha tk.is.2.1 isA (by decide)).elim
     · exact (not_sized lp.old ha lp.is.2.1 isA (by decide)).elim
     · exact hS im him a a' ha ha'
-  refine commit_quad_tail hInv af dex.old (rb dex).lookup isD' dx
+  refine commit_quad_tail (fun _ => .refl) hInv af dex.old (rb dex).lookup isD' dx
     (fun _ hV token => clean hV token.2.1 (fun e => ctxKey e.symm) (fun _ => by decide) (by decide) (by decide))
     (fun _ hD isDex tracked => clean hD isDex.2.1 (fun e => ctxOwn (Option.some.inj
       (ctxOld.symm.trans (e ▸ hD)) ▸ isDex.1)) (fun e => (tracked e.symm).elim) (by decide) (by decide)) ?_
     (fun _ hk _ _ ha ha' isA => mkSlot (fun im him _ _ =>
-      mkt_ins (mkts im him).nd (mkts im him).old (mkts im him).is (rb (mkts im him)) (rel im him).dm.ins)
+      mkt_rel (mkts im him).nd (mkts im him).old (mkts im him).is (rb (mkts im him)) (rel im him).dm.ins)
       hk ha ha' isA)
     fun _ hk _ _ ha ha' isA => mkSlot (fun im him _ _ =>
-      mkt_rel (mkts im him).nd (mkts im him).old (mkts im him).is (rb (mkts im him)) (rel im him).dm.bufRel)
+      mkt_rel (mkts im him).nd (mkts im him).old (mkts im him).is (rb (mkts im him)) (hBuf im him))
       hk ha ha' isA
   rintro k (rfl | rfl | rfl | rfl | ⟨im, him, rfl⟩)
   · exact ⟨fun _ ha hm _ => (ctxPost _ ha).elim (fun lt => absurd (hm.2.1 ▸ lt) (by decide))
@@ -323,7 +353,7 @@ theorem tail_rel {d tk lp mc seq pidPtr ixPtr after trail ctxBuf mktArr k : UInt
     (g1 : ctxBuf.toNat + 56 ≤ mktArr.toNat) (g3 : mktArr.toNat + 64 ≤ STACK_MEM_HI.toNat) (hk : k ≤ MAX_LEGS)
     (ent : ∀ j, j < k → M (AccountView.dataPtr (sC.readU64 (mktArr + j * 8))))
     (run : twmTail d tk lp mc seq pidPtr ixPtr after trail ctxBuf mktArr k sC = .ok () post) :
-    (∀ m, M m → TR (quad d tk lp m) sC post) ∧
+    (∀ m, M m → TR (quad d tk lp m) sC post) ∧ (∀ m, M m → BufRel (Market.read sC m) (Market.read post m)) ∧
       (∀ x : Ptr, STACK_MEM_HI.toNat ≤ x.toNat → ¬ LoopW d tk lp M x → post.mem x = sC.mem x) ∧
       sC.readU32 (mc + Percolator.MatcherRetHeader.magicOff) = Percolator.MAGIC_MRET := by
   have top : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
@@ -337,7 +367,7 @@ theorem tail_rel {d tk lp mc seq pidPtr ixPtr after trail ctxBuf mktArr k : UInt
   have d32 : sC₁₃.readU64 (ctxBuf + 32) = argsBuf := by svm_frame_close
   have fT : SymFrame (inSpanNat ctxBuf 40) sC sC₁₃ := hframe.weaken_below (by
     foot_sub [UInt64.toNat_sub _ freshCtx, UInt64.toNat_sub _ argsBuf, UInt64.toNat_sub _ ctxBuf, inSpanNat])
-  obtain ⟨R, fS, -⟩ := settle_rel ctxBuf 0 sC₁₃ post (arr := mktArr) (args := argsBuf) (k := k)
+  obtain ⟨R, BR, fS, -⟩ := settle_rel ctxBuf 0 sC₁₃ post (arr := mktArr) (args := argsBuf) (k := k)
     ⟨qf, sep, by omega, by omega, by omega⟩ (by omega) (by omega) d8 d24 d32 hk (fun j _ hj => by
       have j8 : j.toNat < 8 := Nat.lt_of_lt_of_le (UInt64.lt_iff_toNat_lt.mp hj) k8
       have ja := cell_toNat (arr := mktArr) j8 (by omega)
@@ -346,9 +376,16 @@ theorem tail_rel {d tk lp mc seq pidPtr ixPtr after trail ctxBuf mktArr k : UInt
         have := hw.2
         omega]
       exact ent j hj) run
+  have eqT (m : Ptr) (hm : M m) : Market.read sC₁₃ m = Market.read sC m :=
+    Market.read_eq_of_memStackOr ((qf m hm).f true).vm (fT.mem.to_memStackOr (by omega)) fun _ hx hw => by
+      have := hx.1
+      have := hw.2
+      have hlo : STACK_MEM_HI.toNat ≤ m.toNat := ((qf m hm).f true).vm.1
+      omega
   refine ⟨fun m hm => (TA.ofStk (qf m hm) (by omega) fT fun _ hx => by
       have := hx.2
       omega).toTR.trans (R m hm),
+    fun m hm => eqT m hm ▸ BR m hm,
     fun x lo hx => (fS.mem x fun h => ?_).trans (fT.mem x fun h => ?_), hreq.1.1⟩
   · rcases h with h | h | h
     · omega
@@ -692,7 +729,7 @@ theorem tradeWithMatcher_both (w : TypedWorld) : HandlerBoth InsRel w .tradeWith
     obtain ⟨h', o', -⟩ := M.mkt j' hj'
     have d := o.disj o' fun e => ne (by rw [show 6 + j.toNat = 6 + j'.toNat from congrArg Fin.val e])
     exact d
-  obtain ⟨R, fr, magic⟩ := tail_rel qf sep g0 g1 g2 g3 M.hk (fun j hj => by
+  obtain ⟨R, BR, fr, magic⟩ := tail_rel qf sep g0 g1 g2 g3 M.hk (fun j hj => by
     obtain ⟨_, -, cell⟩ := M.mkt j hj
     have j8 : j.toNat < 8 := Nat.lt_of_lt_of_le (UInt64.lt_iff_toNat_lt.mp hj) k8
     have ja := cell_toNat (arr := mktArr) j8 (by omega)
@@ -787,7 +824,13 @@ theorem tradeWithMatcher_both (w : TypedWorld) : HandlerBoth InsRel w .tradeWith
       rw [ei]
       exact o) (i0 := ⟨6, by omega⟩) ⟨0, M.k1, rfl⟩
     (fun _ hk => hk.elim (· ▸ .inr (.inl rfl)) (·.elim (· ▸ .inr (.inr rfl)) (· ▸ .inl rfl)))
-    rel mem hData M.ctxKey hMc notPid ctxPost
+    rel (fun i hi => by
+      obtain ⟨j, hj, e⟩ := hi
+      obtain ⟨_, o, -⟩ := M.mkt j hj
+      rw [e]
+      have hm : ∃ j' : UInt64, j' < k ∧ b.dataPtr (6 + j.toNat) = b.dataPtr (6 + j'.toNat) := ⟨j, hj, rfl⟩
+      have uM := Market.read_eq_of_mem_agree o.valid (unch o (show 6 + j.toNat ≠ 5 by omega))
+      exact uM ▸ BR _ hm) mem hData M.ctxKey hMc notPid ctxPost
 
 /-- Taker/LP/matcher authorization enforced by Core Op 23 (`TradeWithMatcher`). -/
 def MatcherAuth (pid : Pubkey) (c : AccountDb) (ms : List TxAccMeta) (sg : List Pubkey) : Prop :=

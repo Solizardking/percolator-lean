@@ -244,7 +244,7 @@ theorem TR.unflip (x : TR Q.flip s t) : TR Q s t :=
 /-- The relation for another market of the same dex whose record the step left unchanged. -/
 theorem TR.other {m : Ptr} (x : TR Q s t) (e : Market.read t m = Market.read s m) :
     TR ⟨Q.d, m, Q.p⟩ s t :=
-  ⟨⟨x.dm.dex, x.dm.buckets, fun h => e ▸ h, by rw [e], .ofEq (by rw [e]), .ofEq (by rw [e]), x.dm.dexStep⟩,
+  ⟨⟨x.dm.dex, x.dm.buckets, fun h => e ▸ h, by rw [e], .ofEq (by rw [e]), fun _ => .ofEq (by rw [e]), x.dm.dexStep⟩,
     x.pp, x.sp⟩
 
 /-- An offset-form record bound is a span bound when the record does not wrap. -/
@@ -269,7 +269,7 @@ local macro "wr_close " b:term ", " i:term ", " hi:term " with " dm:term : tacti
 /-- A market write that touches no field of `MktGlobalInv` and no frozen field. -/
 local macro "wr_mk " f:ident : tactic => `(tactic| wr_close true, 0, (by decide) with DM.ofEq (by svm_struct_update)
   (by svm_struct_update : Market.read _ Q.m = { Market.read s Q.m with $f:ident := v })
-  ⟨rfl, id, id, rfl, .ofEq rfl, .ofEq rfl, .refl _⟩)
+  ⟨rfl, id, id, rfl, .ofEq rfl, fun _ => .ofEq rfl, .refl _⟩)
 
 /-- Writing an open-interest, raw-basis, leg-count or premium field of the market. -/
 theorem wr_mkt (qf : QF Q) {off : UInt64} (ok : off ∈ [Market.oiLongOff, Market.oiShortOff, Market.rawBasisLongOff,
@@ -287,10 +287,10 @@ theorem wr_adl (qf : QF Q) (hv : v ≤ ADL_ONE) :
   constructor
   · wr_close true, 0, (by decide) with DM.ofEq (by svm_struct_update)
       (by svm_struct_update : Market.read _ Q.m = { Market.read s Q.m with adlLong := v })
-      ⟨rfl, id, fun i => ⟨hv, i.2⟩, rfl, .ofEq rfl, .ofEq rfl, .refl _⟩
+      ⟨rfl, id, fun i => ⟨hv, i.2⟩, rfl, .ofEq rfl, fun _ => .ofEq rfl, .refl _⟩
   · wr_close true, 0, (by decide) with DM.ofEq (by svm_struct_update)
       (by svm_struct_update : Market.read _ Q.m = { Market.read s Q.m with adlShort := v })
-      ⟨rfl, id, fun i => ⟨i.1, hv, i.2.2⟩, rfl, .ofEq rfl, .ofEq rfl, .refl _⟩
+      ⟨rfl, id, fun i => ⟨i.1, hv, i.2.2⟩, rfl, .ofEq rfl, fun _ => .ofEq rfl, .refl _⟩
 /-- Writing a portfolio's free capital. -/
 theorem wr_cap (qf : QF Q) : TA Q s (s.writeU64 (Q.p b + PortfolioHeader.capitalOff) v) := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _⟩ := (qf.f b).leg (i := 0) (by decide)
@@ -439,7 +439,7 @@ theorem fee_rule {fee : UInt64} (qf : QF Q) (h : creditTradeFee Q.d Q.m fee s = 
   refine ⟨fr, st, TA.ofCtx qf (by decide) c ⟨rfl, fun hb => by
     dsimp only [DexBucketsConserved] at *
     rw [MathAuto.toNat_sub_eq hCapN, MathAuto.toNat_add_eq hRew]
-    omega, id, rfl, .ofEq rfl, .ofEq rfl, ?_⟩ rfl (fun _ => rfl) id st.2⟩
+    omega, id, rfl, .ofEq rfl, fun _ => .ofEq rfl, ?_⟩ rfl (fun _ => rfl) id st.2⟩
   by_cases hf : 0 < fee.toNat
   · exact Star.single ⟨.fee, .inr (.inr rfl), DexStep.chargeFee fee hf (UInt64.le_iff_toNat_le.mpr hCapN) hRew⟩
   · have h0 : fee = 0 := UInt64.toNat_inj.mp (Nat.eq_zero_of_not_pos hf)
@@ -578,6 +578,64 @@ theorem tradeNettedCore_pres (qf : QF Q) (hr : 6400 ≤ s.stackSp.toNat) (hH : s
     svm_symexec +split h
   all_goals net_step
 
+/-- Any successful `tradeCore` run starts on a non-`RESOLVED` market. -/
+theorem tradeCore_live {d m p q a : Ptr} {s t : SvmState}
+    (h : tradeCore d m p q a s = .ok () t) : (Market.read s m).status ≠ STATUS_RESOLVED := by
+  intro hr
+  unfold tradeCore at h
+  svm_peel_branches h
+  obtain ⟨_, _, _, h⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨_, _, _, h⟩ := (bind_ok_iff ..).mp h
+  svm_peel_branches h
+  all_goals exact absurd (by simpa [hr] using hreq_1) (by decide)
+
+/-- Any successful `tradeNettedCore` run starts on a non-`RESOLVED` market. -/
+theorem tradeNettedCore_live {d m p q a : Ptr} {s t : SvmState} (vm : SpanValid m Market.size)
+    (hr : 6400 ≤ s.stackSp.toNat) (hH : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+    (h : tradeNettedCore d m p q a s = .ok () t) : (Market.read s m).status ≠ STATUS_RESOLVED := by
+  have noPure {x y : UInt64} (hx : x > 0) (hz : ¬(if x < y then x else y) > 0)
+      (hd : ¬(x - if x < y then x else y) > 0) : False := by
+    by_cases hxy : x < y
+    · simp only [hxy, ↓reduceIte] at hz
+      exact hz hx
+    · simp only [hxy, ↓reduceIte] at hz hd
+      have hy0 : y = 0 := UInt64.toNat_inj.mp (Nat.eq_zero_of_not_pos fun p => hz (UInt64.lt_iff_toNat_lt.mpr p))
+      rw [hy0, UInt64.sub_zero] at hd
+      exact hd hx
+  have read_stk {W : Ptr → Prop} {u v : SvmState} (f : SymFrame W u v)
+      (hu : u.stackSp.toNat ≤ STACK_MEM_HI.toNat) (below : ∀ x, W x → x.toNat < STACK_MEM_HI.toNat) :
+      Market.read v m = Market.read u m :=
+    Market.read_eq_of_memStackOr vm (f.mem.to_memStackOr hu) fun x hx hw => by
+      have := vm.1
+      have := hx.1
+      have := below x hw
+      omega
+  unfold tradeNettedCore at h
+  svm_symexec +split h using [legCloseCapU64_foot]
+  all_goals
+    have := hF₁.spLe
+    have := hF₂.spLe
+    have hi : STACK_MEM_HI.toNat = 0x300000000 := rfl
+    rw [show (TradeArgs.size + 7 &&& 0xFFFFFFFFFFFFFFF8).toNat = 40 from rfl] at halloc
+    simp only [StackStep, show (TradeArgs.size + 7 &&& 0xFFFFFFFFFFFFFFF8).toNat = 40 from rfl] at hstack
+    have kMem := read_stk hframe hH (by foot_sub [UInt64.toNat_sub _ subArgs])
+    first
+      | exact (noPure hreq hc hc_1).elim
+      | (obtain ⟨_, _, hT, -⟩ := (bind_ok_iff ..).mp h
+         exact kMem ▸ tradeCore_live hT)
+      | (svm_symexec +split h using [legCloseCapU64_foot]
+         all_goals first
+           | exact absurd hc_1 (by assumption)
+           | (have k2 := read_stk hframe (by omega) (by foot_sub [UInt64.toNat_sub _ subArgs])
+              first | exact fun e => tradeCore_live h (k2 ▸ kMem ▸ e)
+                    | (obtain ⟨_, _, hT, -⟩ := (bind_ok_iff ..).mp h
+                       exact fun e => tradeCore_live hT (k2 ▸ kMem ▸ e)))
+           | (svm_symexec +split h
+              all_goals first
+                | exact absurd (by assumption : _ > 0) (by assumption)
+                | (have k2 := read_stk hframe (by omega) (by foot_sub [UInt64.toNat_sub _ subArgs])
+                   exact fun e => tradeCore_live h (k2 ▸ kMem ▸ e))))
+
 /-! ### Opcode 11 -/
 section Commit
 variable {w : TypedWorld} {o : LiveOp} {c : AccountDb}
@@ -655,14 +713,6 @@ theorem mkt_rel {R : Market → Market → Prop} {n : Nat} {b : TxSlotBundle c m
   rw [mR, rm]
   exact hR
 
-/-- The committed record of a market slot is `InsRel`-related to its pre-state when the typed reads are. -/
-theorem mkt_ins {n : Nat} {b : TxSlotBundle c metas signers ix w.progId n} {i : Fin n} (nd : b.nonDup i = true)
-    {m a a' : ChainAcct} {sPost : SvmState} (hm : c.accts (b.key i) = some m) (isM : IsMktAcct w.progId m)
-    (rb : TxCommitFrame.SlotReadback b sPost i)
-    (ins : InsRel (Market.read b.sPre (b.dataPtr i.val)) (Market.read sPost (b.dataPtr i.val)))
-    (ha : c.accts (b.key i) = some a) (ha' : (commitTx c metas signers sPost).accts (b.key i) = some a') :
-    InsRel (mktOf a) (mktOf a') :=
-  mkt_rel nd hm isM rb ins ha ha'
 /-- A market-sized account is not the account `x` of another size stored at the same key. -/
 theorem not_sized {k : Pubkey} {x a : ChainAcct} {sz : UInt64} (hx : c.accts k = some x) (ha : c.accts k = some a)
     (sx : x.data.size = sz.toNat) (isA : IsMktAcct w.progId a) (ne : sz.toNat ≠ Market.size.toNat) : False :=
@@ -710,7 +760,8 @@ theorem quadStep_of_slots {sPost : SvmState} (hInv : w.Inv c) {n : Nat} {b : TxS
     {ok : DexOp → Prop} (hOk : ∀ k, (k = .pnl ∨ k = .loser ∨
       (k = .fee ∧ (Dex.read sPost (b.dataPtr 0)).totalRewards ≠ (Dex.read b.sPre (b.dataPtr 0)).totalRewards)) →
       ok k)
-    (post : TR ⟨b.dataPtr 0, b.dataPtr 1, fun x => cond x (b.dataPtr iL.val) (b.dataPtr iS.val)⟩ b.sPre sPost) :
+    (post : TR ⟨b.dataPtr 0, b.dataPtr 1, fun x => cond x (b.dataPtr iL.val) (b.dataPtr iS.val)⟩ b.sPre sPost)
+    (hLive : (Market.read b.sPre (b.dataPtr 1)).status ≠ STATUS_RESOLVED) :
     StepBoth (DexBucketsRel ok) InsRel w (keptOf true true true) o c (commitTx c metas signers sPost) := by
   have af := accountFrame_of_avoid
     (dirty := fun k => k = b.key ⟨0, by omega⟩ ∨ k = b.key ⟨1, by omega⟩ ∨ k = b.key iL ∨ k = b.key iS) b.hB rfl
@@ -756,12 +807,13 @@ theorem quadStep_of_slots {sPost : SvmState} (hInv : w.Inv c) {n : Nat} {b : TxS
     · exact hS a a' ha ha'
     · exact (not_sized hp ha isP.2.1 isA (by decide)).elim
     · exact (not_sized hq ha isQ.2.1 isA (by decide)).elim
-  refine commit_quad_tail hInv af hd (rb _ m0).lookup
+  refine commit_quad_tail (fun _ => .refl) hInv af hd (rb _ m0).lookup
     ⟨od.trans isD.1, sd.trans isD.2.1, (Prod.mk.inj dm.dex).1.trans isD.2.2⟩ dm
     (fun _ hV token => clean hV token.2.1 (fun _ => by decide) (by decide) (by decide))
     (fun _ hD isDex tracked => clean hD isDex.2.1 (fun e => (tracked e.symm).elim) (by decide) (by decide)) ?_
-    (fun _ hk _ _ ha ha' isA => mkSlot (fun _ _ => mkt_ins (nd _ m1) hm isM (rb _ m1) post.dm.ins) hk ha ha' isA)
-    fun _ hk _ _ ha ha' isA => mkSlot (fun _ _ => mkt_rel (nd _ m1) hm isM (rb _ m1) post.dm.bufRel) hk ha ha' isA
+    (fun _ hk _ _ ha ha' isA => mkSlot (fun _ _ => mkt_rel (nd _ m1) hm isM (rb _ m1) post.dm.ins) hk ha ha' isA)
+    fun _ hk _ _ ha ha' isA =>
+      mkSlot (fun _ _ => mkt_rel (nd _ m1) hm isM (rb _ m1) (post.dm.bufRel hLive)) hk ha ha' isA
   rintro k (rfl | rfl | rfl | rfl)
   · exact DirtyOK.sized hd (rb _ m0).lookup (isD.2.1 ▸ by decide) (sd ▸ isD.2.1 ▸ by decide)
       (sd ▸ isD.2.1 ▸ by decide) (absurd · (not_retired isD.2.2))
@@ -921,10 +973,15 @@ private theorem trade_both_and_auth (w : TypedWorld)
         (commitTx c metas signers sPost) := by
     have still : MemStackOr b.sPre sK fun _ => False := fun x hx =>
       (pre x (Nat.le_of_not_lt fun lt => hx (.inl lt))).trans (hS ▸ congrFun (b.sPreCpi_mem hCpi) x)
-    obtain ⟨core, ft⟩ : TR ⟨b.dataPtr 0, b.dataPtr 1, fun x => cond x (b.dataPtr 2) (b.dataPtr 4)⟩ sK sPost ∧
-        SymFrame (TradeW SolventW (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4)) sK sPost :=
-      run.elim (fun r => ⟨tradeCore_pres qf true (by omega) (by omega) r, (tradeCore_foot (by omega) r).1⟩)
-        fun r => ⟨tradeNettedCore_pres qf (by omega) (by omega) r, (tradeNettedCore_foot (by omega) r).1⟩
+    obtain ⟨core, ft, liveK⟩ : TR ⟨b.dataPtr 0, b.dataPtr 1, fun x => cond x (b.dataPtr 2) (b.dataPtr 4)⟩ sK sPost ∧
+        SymFrame (TradeW SolventW (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) (b.dataPtr 4)) sK sPost ∧
+        (Market.read sK (b.dataPtr 1)).status ≠ STATUS_RESOLVED :=
+      run.elim (fun r => ⟨tradeCore_pres qf true (by omega) (by omega) r, (tradeCore_foot (by omega) r).1,
+          tradeCore_live r⟩)
+        fun r => ⟨tradeNettedCore_pres qf (by omega) (by omega) r, (tradeNettedCore_foot (by omega) r).1,
+          tradeNettedCore_live (qf.f true).vm (by omega) (by omega) r⟩
+    have livePre : (Market.read b.sPre (b.dataPtr 1)).status ≠ STATUS_RESOLVED :=
+      (Market.read_eq_of_memStackOr (qf.f true).vm still fun _ _ h => h) ▸ liveK
     refine quadStep_of_slots hInv (by decide) (iL := 2) (iS := 4) (fun i hi => nd i (sel i hi).1 (sel i hi).2)
       (fun i hi => wr i (sel i hi).1 (sel i hi).2) hd hm hp hq ⟨od, sd, md⟩ ⟨om, sm, mm⟩ ⟨op, sp, mp⟩ ⟨oq, sq, mq⟩
       (fun x hx => (ft.mem x fun h => hx (h.elim (fun lt => .inl (by omega)) fun h => .inr (by
@@ -936,7 +993,7 @@ private theorem trade_both_and_auth (w : TypedWorld)
         · exact slotDirty b n4 (by decide) (acctFit b hq sq) (rec_span vq (by decide) h)))).trans
         (still x fun h => hx (h.imp_right False.elim)))
       (fun _ hk => hk.elim (· ▸ .inr (.inl rfl)) (·.elim (· ▸ .inr (.inr rfl)) fun ⟨h, _⟩ => .inl h))
-      ((TA.ofMso qf still (Nat.le_trans le (Nat.le_of_eq sp0))).toTR.trans core)
+      ((TA.ofMso qf still (Nat.le_trans le (Nat.le_of_eq sp0))).toTR.trans core) livePre
   have e (i : Nat) : AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas signers) i) = b.dataPtr i := rfl
   simp only [e] at run
   svm_symexec +split run

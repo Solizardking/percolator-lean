@@ -241,7 +241,7 @@ structure FeePost (ok : DexOp → Prop) (bad buf : Bool) (fee : UInt64) (D D' : 
   mkt : (M'.magic, M'.dex, mktFrozenFields M', keptOf true bad buf M') =
     (M.magic, M.dex, mktFrozenFields M, keptOf true bad buf M)
   ins : InsRel M M'
-  bufRel : BufRel M M'
+  bufRel : M.status ≠ STATUS_RESOLVED → BufRel M M'
   dexStep : DexTrace ok D D'
 variable {ok : DexOp → Prop} {bad buf : Bool}
 
@@ -250,7 +250,8 @@ theorem FeePost.andThen {fee : UInt64} {D D1 D2 : Dex} {M M1 M2 : Market} (a : F
     (b : DM ok bad buf D1 D2 M1 M2) : FeePost ok bad buf fee D D2 M M2 :=
   ⟨(congrArg (fun t => (t.1, t.2.1, t.2.2.1)) b.dex).trans a.dex, a.funded,
     (congrArg (fun t => t.2.2.2) b.dex).trans a.debit, b.buckets ∘ a.buckets, b.mktInv ∘ a.mktInv,
-    b.mkt.trans a.mkt, a.ins.trans b.ins, a.bufRel.transOf b.bufRel b.ins.st.mp,
+    b.mkt.trans a.mkt, a.ins.trans b.ins,
+    fun h => (a.bufRel h).transLive (b.bufRel (mt a.ins.st.mp h)) (mt b.ins.st.mp (mt a.ins.st.mp h)),
     a.dexStep.trans b.dexStep⟩
 
 section Typed
@@ -355,7 +356,8 @@ theorem fee_core (hInv : w.Inv c) (h7 : 7 ≤ n) {q : Fin n} (hq : q.val = 2 ∨
       (Market.read b.sPre (b.dataPtr 1)) (Market.read sF (b.dataPtr 1)))
     (pp1 : PP b.sPre sF (b.dataPtr 2))
     (post2 : DM ok bad buf (Dex.read sC (b.dataPtr 0)) (Dex.read sPost (b.dataPtr 0)) (Market.read sC (b.dataPtr 1))
-        (Market.read sPost (b.dataPtr 1)) ∧ PP sC sPost (b.dataPtr 2) ∧ PP sC sPost (b.dataPtr q.val)) :
+        (Market.read sPost (b.dataPtr 1)) ∧ PP sC sPost (b.dataPtr 2) ∧ PP sC sPost (b.dataPtr q.val))
+    (hLive : (Market.read b.sPre (b.dataPtr 1)).status ≠ STATUS_RESOLVED) :
     CoreOut ok w bad buf b h7 q fee d sPost := by
   have ndc (i : Fin n) (hi : i.val ≤ 2 ∨ i = q) : b.nonDup i = true := nd i (hi.imp_left fun h => by omega)
   have noTok (i : Fin n) (hi : i.val ≤ 2 ∨ i = q) : i.val ∉ [5, 3] := by
@@ -399,8 +401,8 @@ theorem fee_core (hInv : w.Inv c) (h7 : 7 ≤ n) {q : Fin n} (hq : q.val = 2 ∨
   rw [← dR, ← rd] at post
   obtain ⟨dMagic, dMint, dPda⟩ := Prod.mk.inj post.dex |>.imp_right Prod.mk.inj
   refine ⟨fun k hk => others (fun j hj => ?_) (liq_frame pre xfer tail) hk, fun i hi => ?_,
-    fun a a' ha ha' => mkt_ins (ndc _ i1) hm isM (rb _ i1) post.ins ha ha',
-    fun a a' ha ha' => mkt_rel (ndc _ i1) hm isM (rb _ i1) post.bufRel ha ha',
+    fun a a' ha ha' => mkt_rel (ndc _ i1) hm isM (rb _ i1) post.ins ha ha',
+    fun a a' ha ha' => mkt_rel (ndc _ i1) hm isM (rb _ i1) (post.bufRel hLive) ha ha',
     _, (rb _ i0).lookup, ⟨od.trans isD.1, sd.trans isD.2.1, dMagic.trans isD.2.2⟩,
     dPda, dMint, post.buckets, post.funded, post.debit, post.dexStep⟩
   · have := q.isLt
@@ -443,14 +445,15 @@ theorem liq_fee_commit {hCpi : VerifyCpiHandler} {sF sC sPost : SvmState} {fee :
       (Market.read b.sPre (b.dataPtr 1)) (Market.read sF (b.dataPtr 1)))
     (pp1 : PP b.sPre sF (b.dataPtr 2))
     (post2 : DM ok bad buf (Dex.read sC (b.dataPtr 0)) (Dex.read sPost (b.dataPtr 0)) (Market.read sC (b.dataPtr 1))
-        (Market.read sPost (b.dataPtr 1)) ∧ PP sC sPost (b.dataPtr 2) ∧ PP sC sPost (b.dataPtr q.val)) :
+        (Market.read sPost (b.dataPtr 1)) ∧ PP sC sPost (b.dataPtr 2) ∧ PP sC sPost (b.dataPtr q.val))
+    (hLive : (Market.read b.sPre (b.dataPtr 1)).status ≠ STATUS_RESOLVED) :
     StepBoth (DexBucketsRel ok) InsRel w (keptOf true bad buf) .liquidate c (commitTx c metas signers sPost) := by
   have nd7 (i : Fin n) (hi : i.val < 7) : b.nonDup i = true := nd i (.inl hi)
   let b7 := view7 b h7 nd7
   have n7 : ∀ i, b7.nonDup i = true := fun _ => rfl
   have pre7 : MemStackOr b7.sPre sF (b7.inDirtyDataSlots [0, 1, 2]) := pre.weaken fun _ h => view7_data (by decide) h
   have hFr := (xfer_frame b h7 nd7 tokProg pre signer xfer).1
-  have core := fee_core hInv h7 hq nd hd hm hp hl isD isM isP isL wr pre hFr tail post1 pp1 post2
+  have core := fee_core hInv h7 hq nd hd hm hp hl isD isM isP isL wr pre hFr tail post1 pp1 post2 hLive
   have dR : dexOf d = Dex.read b.sPre (b.dataPtr 0) :=
     accountEq b hd ▸ Dex.readBytes_eq_read_pre b (nd7 _ (0 : Fin 7).isLt) (acctFit b hd isD.2.1)
   have hdrF (i : Fin 7) := b7.slot_hdr_info_of_unchanged (n7 i) (b7.hdr_unchanged_of_inDirtyDataSlots pre7 (n7 i))

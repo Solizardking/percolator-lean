@@ -372,9 +372,6 @@ theorem DexTrace.mono {P Q : DexOp → Prop} (h : ∀ k, P k → Q k) {D D' : De
     (t : DexTrace P D D') : DexTrace Q D D' :=
   match t with | .refl _ => .refl _ | .snoc h' s => .snoc (mono h h') ⟨s.choose, h _ s.choose_spec.1, s.choose_spec.2⟩
 
-theorem DexTrace.eq_of_false {D D' : Dex} (h : DexTrace (fun _ => False) D D') : D' = D :=
-  match h with | .refl _ => rfl | .snoc _ s => absurd s.choose_spec.1 id
-
 def DexBucketsEq (D D' : Dex) : Prop :=
   (D'.vaultBalance, D'.totalCapital, D'.totalInsurance, D'.totalBuffer, D'.totalResidual, D'.totalRewards) =
     (D.vaultBalance, D.totalCapital, D.totalInsurance, D.totalBuffer, D.totalResidual, D.totalRewards)
@@ -387,37 +384,139 @@ theorem DexBucketsRel.ofEq {ok : DexOp → Prop} {D D' : Dex} (h : DexBucketsEq 
 theorem DexBucketsRel.ofTrace {ok : DexOp → Prop} {D D' : Dex} (h : DexTrace ok D D') : DexBucketsRel ok D D' :=
   ⟨D, rfl, h⟩
 
+/-- Residual dust routing stage of `sweepResolvedDust`. -/
+def stageResidual (hasIns hasRew : Bool) (D : Dex) (M : Market) : Dex × Market :=
+  if M.realizedPool > 0 then
+    if hasIns then
+      ({ D with totalResidual := D.totalResidual - M.realizedPool,
+                totalInsurance := D.totalInsurance + M.realizedPool },
+       { M with realizedPool := 0, insurance := M.insurance + M.realizedPool })
+    else if hasRew then
+      ({ D with totalResidual := D.totalResidual - M.realizedPool,
+                totalRewards := D.totalRewards + M.realizedPool },
+       { M with realizedPool := 0, rewardAccrued := M.rewardAccrued + M.realizedPool })
+    else
+      ({ D with totalResidual := D.totalResidual - M.realizedPool,
+                totalInsurance := D.totalInsurance + M.realizedPool },
+       { M with realizedPool := 0, insurance := M.insurance + M.realizedPool })
+  else (D, M)
+
+/-- Orphan-insurance routing stage of `sweepResolvedDust` (`status = STATUS_RESOLVED`). -/
+def stageOrphanIns (hasIns hasRew : Bool) (D : Dex) (M : Market) : Dex × Market :=
+  if !hasIns && hasRew then
+    if M.insurance > 0 then
+      ({ D with totalInsurance := D.totalInsurance - M.insurance, totalRewards := D.totalRewards + M.insurance },
+       { M with insFronted := 0, insurance := 0, rewardAccrued := M.rewardAccrued + M.insurance })
+    else (D, { M with insFronted := 0 })
+  else (D, { M with insFronted := 0 })
+
+/-- Orphan-buffer routing stage of `sweepResolvedDust`. -/
+def stageOrphanBuf (hasIns hasBuf hasRew : Bool) (D : Dex) (M : Market) : Dex × Market :=
+  if !hasBuf && M.buffer > 0 then
+    if hasRew then
+      ({ D with totalBuffer := D.totalBuffer - M.buffer, totalRewards := D.totalRewards + M.buffer },
+       { M with buffer := 0, rewardAccrued := M.rewardAccrued + M.buffer })
+    else if hasIns then
+      ({ D with totalBuffer := D.totalBuffer - M.buffer, totalInsurance := D.totalInsurance + M.buffer },
+       { M with buffer := 0, insurance := M.insurance + M.buffer })
+    else (D, M)
+  else (D, M)
+
+/-- Exact three-stage specification of `sweepResolvedDust` when `totalPosPnl = 0` and `status = STATUS_RESOLVED`. -/
+def dustSweepSpec (hasIns hasBuf hasRew : Bool) (D : Dex) (M : Market) : Dex × Market :=
+  let r1 := stageResidual hasIns hasRew D M
+  let r2 := stageOrphanIns hasIns hasRew r1.1 r1.2
+  stageOrphanBuf hasIns hasBuf hasRew r2.1 r2.2
+
+/-- Status stays identical or flips from `STATUS_ACTIVE` to `STATUS_WINDDOWN`. -/
+def BufStatusMonoM (M M' : Market) : Prop :=
+  M'.status = M.status ∨ (M.status = STATUS_ACTIVE ∧ M'.status = STATUS_WINDDOWN)
+
+theorem BufStatusMonoM.trans {M M1 M2 : Market} (a : BufStatusMonoM M M1) (b : BufStatusMonoM M1 M2) :
+    BufStatusMonoM M M2 := by
+  rcases a with e1 | ⟨hA, hW⟩
+  · rcases b with e2 | ⟨hA2, hW2⟩
+    · exact .inl (e2.trans e1)
+    · exact .inr ⟨e1 ▸ hA2, hW2⟩
+  · rcases b with e2 | ⟨hA2, _⟩
+    · exact .inr ⟨hA, e2.trans hW⟩
+    · exact absurd (hW.symm.trans hA2) (by decide)
+
+/-- Pre-sweep market record reconstructed from pre/post accounts for `resolveMarket` and `claimResolved`. -/
+def bufPreSweepM (M M' : Market) : Market :=
+  if M.status = STATUS_WINDDOWN then
+    { M with
+      status := STATUS_RESOLVED
+      insFronted := 0
+      resolvedNum := min M.realizedPool M.totalPosPnl
+      resolvedDen := M.totalPosPnl }
+  else
+    let claimed := M.totalPosPnl.toNat - M'.totalPosPnl.toNat
+    let pay := if M.resolvedDen = 0 then 0 else
+      UInt64.ofNat (claimed * M.resolvedNum.toNat / M.resolvedDen.toNat)
+    { M with
+      totalPosPnl := UInt64.ofNat (M.totalPosPnl.toNat - claimed)
+      realizedPool := M.realizedPool - pay }
+
+/-- Exact deterministic resolved-dust routing on market records (`dustSweepSpec`). -/
+def BufResolvedRoutingM (M M' : Market) : Prop :=
+  let before := bufPreSweepM M M'
+  let after := if before.totalPosPnl = 0 then
+    (dustSweepSpec
+      (decide (before.insuranceAuth ≠ Pubkey.zero))
+      (decide (before.bufferAuth ≠ Pubkey.zero))
+      (decide (before.rewardRecipient ≠ Pubkey.zero)) (Dex.readBytes ByteArray.empty) before).2
+    else before
+  M'.totalPosPnl.toNat ≤ M.totalPosPnl.toNat ∧ M' = after
+
+/-- Resolution and subsequent claim-resolved sweep law on market records. -/
+def BufResolvedSweepM (M M' : Market) : Prop :=
+  (M.status = STATUS_WINDDOWN ∨ M.status = STATUS_RESOLVED) ∧
+  M'.status = STATUS_RESOLVED ∧
+  (M.status ≠ STATUS_RESOLVED ∨ M.insFronted.toNat = 0 → M'.insFronted.toNat = 0) ∧
+  M'.buffer.toNat ≤ M.buffer.toNat ∧ BufResolvedRoutingM M M'
+
 /-- Market buffer relation across non-vault Core ops. -/
 structure BufRel (M M' : Market) : Prop where
   st : M.status = STATUS_RESOLVED → M'.status = STATUS_RESOLVED
+  mono : BufStatusMonoM M M' ∨ (M.status = STATUS_WINDDOWN ∧ M'.status = STATUS_RESOLVED)
   auth : M'.bufferAuth = M.bufferAuth
   live : M'.status ≠ STATUS_RESOLVED →
     M'.buffer.toNat ≤ M.buffer.toNat ∧ M'.cumBadDebtPaid = M.cumBadDebtPaid + (M.buffer - M'.buffer)
-  res : M'.status = STATUS_RESOLVED → M.bufferAuth ≠ Pubkey.zero → M.buffer.toNat ≤ M'.buffer.toNat
+  res : M'.status = STATUS_RESOLVED →
+    (M'.status = M.status ∧ M'.buffer = M.buffer ∧ M'.insFronted.toNat ≤ M.insFronted.toNat ∧
+      M'.cumBadDebtPaid = M.cumBadDebtPaid) ∨
+    BufResolvedSweepM M M'
 
 theorem BufRel.ofEq {M M' : Market}
-    (h : (M'.status, M'.bufferAuth, M'.buffer, M'.cumBadDebtPaid) =
-      (M.status, M.bufferAuth, M.buffer, M.cumBadDebtPaid)) : BufRel M M' := by
-  obtain ⟨e1, e2, e3, e4⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [Prod.mk.injEq] using h
-  exact ⟨fun r => e1.trans r, e2,
+    (h : (M'.status, M'.bufferAuth, M'.buffer, M'.cumBadDebtPaid, M'.insFronted) =
+      (M.status, M.bufferAuth, M.buffer, M.cumBadDebtPaid, M.insFronted)) : BufRel M M' := by
+  obtain ⟨e1, e2, e3, e4, e5⟩ : _ ∧ _ ∧ _ ∧ _ ∧ _ := by simpa only [Prod.mk.injEq] using h
+  exact ⟨fun r => e1.trans r, .inl (.inl e1), e2,
     fun _ => ⟨Nat.le_of_eq (congrArg UInt64.toNat e3), by rw [e3, e4, UInt64.sub_self, UInt64.add_zero]⟩,
-    fun _ _ => Nat.le_of_eq (congrArg UInt64.toNat e3.symm)⟩
+    fun _ => .inl ⟨e1, e3, Nat.le_of_eq (congrArg UInt64.toNat e5), e4⟩⟩
 
 theorem BufRel.refl {M : Market} : BufRel M M := .ofEq rfl
 
-theorem BufRel.transOf {M M1 M2 : Market} (a : BufRel M M1) (b : BufRel M1 M2)
-    (hst : M2.status = STATUS_RESOLVED → M1.status = STATUS_RESOLVED) : BufRel M M2 := by
-  refine ⟨fun h => b.st (a.st h), b.auth.trans a.auth, fun hNs => ?_, fun hRes hAuth =>
-    Nat.le_trans (a.res (hst hRes) hAuth) (b.res hRes (a.auth ▸ hAuth))⟩
-  obtain ⟨hL1, hE1⟩ := a.live (mt b.st hNs)
-  obtain ⟨hL2, hE2⟩ := b.live hNs
-  have hB : (M.buffer - M1.buffer).toNat + (M1.buffer - M2.buffer).toNat < 2 ^ 64 := by
-    rw [toNat_sub_eq hL1, toNat_sub_eq hL2]
-    exact Nat.lt_of_le_of_lt (by omega) M.buffer.toNat_lt
-  have hSub : (M.buffer - M1.buffer) + (M1.buffer - M2.buffer) = M.buffer - M2.buffer := UInt64.toNat_inj.mp (by
-    rw [toNat_add_eq hB, toNat_sub_eq hL1, toNat_sub_eq hL2, toNat_sub_eq (Nat.le_trans hL2 hL1)]
-    omega)
-  exact ⟨Nat.le_trans hL2 hL1, by rw [hE2, hE1, UInt64.add_assoc, hSub]⟩
+theorem BufRel.transLive {M M1 M2 : Market} (a : BufRel M M1) (b : BufRel M1 M2)
+    (hNs : M2.status ≠ STATUS_RESOLVED) : BufRel M M2 := by
+  have h1 : M1.status ≠ STATUS_RESOLVED := mt b.st hNs
+  refine ⟨fun h => absurd hNs (not_not_intro (b.st (a.st h))), ?_, b.auth.trans a.auth, fun _ => ?_,
+    fun h => absurd h hNs⟩
+  · rcases a.mono with ma | ⟨_, hR1⟩
+    · rcases b.mono with mb | ⟨_, hR2⟩
+      · exact .inl (ma.trans mb)
+      · exact absurd hR2 hNs
+    · exact absurd hR1 h1
+  · obtain ⟨hL1, hE1⟩ := a.live h1
+    obtain ⟨hL2, hE2⟩ := b.live hNs
+    have hB : (M.buffer - M1.buffer).toNat + (M1.buffer - M2.buffer).toNat < 2 ^ 64 := by
+      rw [toNat_sub_eq hL1, toNat_sub_eq hL2]
+      exact Nat.lt_of_le_of_lt (by omega) M.buffer.toNat_lt
+    have hSub : (M.buffer - M1.buffer) + (M1.buffer - M2.buffer) = M.buffer - M2.buffer := UInt64.toNat_inj.mp (by
+      rw [toNat_add_eq hB, toNat_sub_eq hL1, toNat_sub_eq hL2, toNat_sub_eq (Nat.le_trans hL2 hL1)]
+      omega)
+    exact ⟨Nat.le_trans hL2 hL1, by rw [hE2, hE1, UInt64.add_assoc, hSub]⟩
 /-! ### 5. `mulHi64`, `StepOK`, saturating `mulDiv64*` -/
 private theorem u32_lo (x : UInt64) : (x &&& 0xFFFFFFFF).toNat = x.toNat % 2 ^ 32 := by
   rw [UInt64.toNat_and, show (0xFFFFFFFF : UInt64).toNat = 2 ^ 32 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]

@@ -236,7 +236,7 @@ theorem startWindDown_both (w : TypedWorld) : HandlerBoth InsRel w .startWindDow
       fun a' ha' _ => by
         cases Option.some.inj (ha.symm.trans ha')
         rw [(show mktOf a = _ from hR)]
-        exact ⟨fun e => absurd (act.symm.trans e) (by decide), rfl,
+        exact ⟨fun e => absurd (act.symm.trans e) (by decide), .inl (.inr ⟨act, rfl⟩), rfl,
           fun _ => ⟨Nat.le_refl _, by
             dsimp only [mktOf]
             rw [UInt64.sub_self, UInt64.add_zero]⟩,
@@ -494,12 +494,12 @@ theorem mktGlobalInv_resolved {m' m : Market} {a d : UInt64} (h : MktGlobalInv m
   rw [hN, hD, UInt64ArithAuto.toNat_min]
   exact Nat.min_le_right _ _
 /-- What `ResolveMarket` does to a market: nothing to its insurance ledger (`InsRel`), or it leaves it `RESOLVED`
-    with `insFronted = 0` and with `insurance` not lowered while an insurance authority is set. -/
-def ResolveRel (M M' : Market) : Prop := InsRel M M' ∨ (M'.status = STATUS_RESOLVED ∧ M'.insFronted.toNat = 0 ∧
-  (M.insuranceAuth ≠ Pubkey.zero → M.insurance.toNat ≤ M'.insurance.toNat))
+    with exact `BufResolvedSweepM` routing and `insurance` not lowered while an insurance authority is set. -/
+def ResolveRel (M M' : Market) : Prop :=
+  InsRel M M' ∨ (BufResolvedSweepM M M' ∧ (M.insuranceAuth ≠ Pubkey.zero → M.insurance.toNat ≤ M'.insurance.toNat))
 theorem resolveMarket_both (w : TypedWorld) : HandlerBoth ResolveRel w .resolveMarket :=
   pres_of_cpiFree (fun _ => by cpi_free) fun _ _ _ _ t hB hInv hRun => by
-    obtain ⟨b, d, m, _, hd, hm, hDl, hMkt, -, pf, hFr, dexPre, rf4, run⟩ := (resolveMarket_effect hB hRun).2
+    obtain ⟨b, d, m, _, hd, hm, hDl, hMkt, ⟨-, wdBase⟩, pf, hFr, dexPre, rf4, run⟩ := (resolveMarket_effect hB hRun).2
     have above {i : Fin 2} (nd : b.tx.nonDup i = true) : STACK_MEM_HI.toNat + 4096 ≤ (b.tx.dataPtr i.val).toNat :=
       Nat.le_trans (by decide) (Nat.le_trans (b.tx.slot_info nd).1
         (FrameAuto.slot_data_span (w := 0) nd (Nat.zero_le _)).1)
@@ -508,6 +508,7 @@ theorem resolveMarket_both (w : TypedWorld) : HandlerBoth ResolveRel w .resolveM
     have dm := kS.dm rfl
     obtain ⟨e1, e2, e3, e4⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [Prod.mk.injEq] using dm.dex
     obtain ⟨k1, k2, k3, k4⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [Prod.mk.injEq] using dm.mkt
+    have stRes : M'.status = STATUS_RESOLVED := congrArg (fun x => x.2.2.2.1) kS.mkt
     have dexF : DexPresFields (Dex.read t b.dexData) (dexOf d) := cS.rd ▸ ⟨e1, e2, e3, e4, dm.buckets⟩
     have mktK : MktKeep (keptOf true true false) (Market.read t b.mktData) (mktOf m) :=
       cS.rm ▸ ⟨k2, k3, k1, fun h => dm.mktInv (mktGlobalInv_resolved h rfl rfl rfl rfl rfl rfl), k4⟩
@@ -519,13 +520,38 @@ theorem resolveMarket_both (w : TypedWorld) : HandlerBoth ResolveRel w .resolveM
     let midM : Market := { base with
       status := STATUS_RESOLVED, insFronted := 0,
       resolvedNum := min base.realizedPool base.totalPosPnl, resolvedDen := base.totalPosPnl }
+    have hSwM := PromiseCoreWaveHandlersTrade.sweep_dust_spec (pf.leg (i := 0) (by decide))
+      (Ctx.init (s := _) (d := b.dexData) (m := b.mktData) (p := STACK_MEM_HI) (lp := legPtrAt STACK_MEM_HI 0))
+      (congrArg Market.status rf4) run
+    rw [rf4] at hSwM
+    have hTot : (Market.read t b.mktData).totalPosPnl = base.totalPosPnl := by
+      rw [hSwM]
+      split
+      · exact (PromiseCoreWaveHandlersTrade.dustSweepSpec_props _ _ _ _ _).1
+      · rfl
+    have hBufLe : (Market.read t b.mktData).buffer.toNat ≤ base.buffer.toNat := by
+      rw [hSwM]
+      split
+      · exact (PromiseCoreWaveHandlersTrade.dustSweepSpec_props _ _ _ _ _).2
+      · exact Nat.le_refl _
+    have hSweep : BufResolvedSweepM base (Market.read t b.mktData) := by
+      refine ⟨.inl wdBase, cS.rm ▸ stRes, fun _ => cS.rm ▸ kS.front rfl, hBufLe, hTot ▸ Nat.le_refl _, ?_⟩
+      have hPre : bufPreSweepM base (Market.read t b.mktData) = midM := by
+        dsimp only [bufPreSweepM]
+        rw [ite_eq_left wdBase]
+      rw [hPre]
+      change _ = if midM.totalPosPnl = 0 then _ else midM
+      rw [hSwM]
+      split
+      · exact PromiseCoreWaveHandlersTrade.dustSweepSpec_indep _ _ _ _ _ _
+      · rfl
     refine stepFacts_dexMkt hInv (b.allNonDup 0) (b.allNonDup 1) b.dex_writable b.mkt_writable hd hm hDl hMkt.2.1
       hMem (fun _ => .ofEq rfl) (fun _ => ⟨dexF, cS.rd ▸ .ofTrace dm.dexStep⟩)
       (fun _ hm' hO hS hR => dirtyOK_market hm hm' hO hS hMkt (hR ▸ mktK) (hMk _ _ hm hMkt))
       (fun _ => .inl .refl)
-      (fun _ => cS.rm ▸ .inr ⟨congrArg (·.2.2.2.1) kS.mkt, kS.front rfl, kS.ins⟩)
-      fun _ => (⟨fun _ => rfl, rfl, fun h => absurd rfl h,
-        fun _ _ => Nat.le_refl _⟩ : BufRel base midM).transOf (cS.rm ▸ dm.bufRel) fun _ => rfl
+      (fun _ => .inr ⟨hSweep, cS.rm ▸ kS.ins⟩)
+      fun _ => ⟨fun h => absurd wdBase (h ▸ by decide), .inr ⟨wdBase, cS.rm ▸ stRes⟩,
+        cS.rm ▸ kS.bufAuth, fun h => absurd (cS.rm ▸ stRes) h, fun _ => .inr hSweep⟩
 section
 variable {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {p : Pubkey}
 theorem clock_foot {r : UInt64} {s t : SvmState} (hr : 40 ≤ s.stackSp.toNat)

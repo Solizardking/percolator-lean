@@ -10,9 +10,7 @@
 import Percolator.Verify.PromiseCoreWaveHandlersLiqFee
 import Percolator.Verify.PromiseCoreWaveHandlersTradeMatcher
 import Percolator.Verify.PromiseCoreWaveHandlersSimple
-
 namespace Percolator.Verify.PromiseCoreWaveHandlersLiq
-
 open LeanSVM hiding getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.SymExec
 open Percolator.Core.Kernels Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps
@@ -24,11 +22,9 @@ open Percolator.Verify.AbstractSimpleSpecs (acctFit slotDirty)
 open Percolator.Verify.PromiseCoreWaveHandlersTradeCore
 open Percolator.Verify.PromiseCoreWaveHandlersLiqFee
 open Percolator.Verify.AbstractToken2022VaultCpi (VaultSigner)
-
 open Lean in
 local elab "ta_priv% " id:ident : term => pure (mkConst (mkPrivateNameCore `Percolator.Core.TradeAndLiqOps
     (`Percolator.Core.TradeAndLiqOps ++ id.getId)))
-
 /-- **`debitLegRaw`** is a `DM` step that keeps header identity and leg activity and moves the leg's lock together
     with the header's aggregate lock. -/
 theorem debit_dm {d m p i sub cur : UInt64} (pf : PFrame d m p) (hi : i.toNat < 8) {s0 s s' : SvmState} {D : Dex}
@@ -52,15 +48,13 @@ theorem debit_dm {d m p i sub cur : UInt64} (pf : PFrame d m p) (hi : i.toNat < 
   all_goals
     obtain ⟨newMm, newIm, -, -, c2, lf, -⟩ := syncLegMargins_spec pf hi cur _ _ c.rd c.rm c.rh c.rl (hSp.of_sp_eq e1) h
     exact ⟨_, _, _, c.trans c2, ⟨rfl, id, fun ⟨a1, a2, a3, a4, a5, a6⟩ => ⟨a1, a2, a3, a4, a5, a6⟩, rfl,
-      .ofEq rfl, .ofEq rfl, .refl _⟩, rfl, rfl, lf.2⟩
-
+      .ofEq rfl, fun _ => .ofEq rfl, .refl _⟩, rfl, rfl, lf.2⟩
 /-- Stack room left after a `StepOK` step of at most `k` bytes. -/
 theorem stepRoom {s t : SvmState} {k N : Nat} (h : StepOK s t k) (r : StackRoom s N) (n : Nat)
     (le : k + n ≤ N := by decide) : StackRoom t n := by
   have ⟨_, _⟩ := h.1
   have ⟨_, _⟩ := r
   exact ⟨by omega, by omega⟩
-
 /-- A typed run on one leg carries `PflMmExact`'s lock sum from the base state to the current state. -/
 theorem ctx_locks {d m p i : UInt64} (pf : PFrame d m p) (hi : i.toNat < 8) {s0 s : SvmState} {D : Dex} {M : Market}
     {H : PortfolioHeader} {L : Leg} (ctx : Ctx s0 s d m p (legPtrAt p i) D M H L)
@@ -73,7 +67,6 @@ theorem ctx_locks {d m p i : UInt64} (pf : PFrame d m p) (hi : i.toNat < 8) {s0 
     (Ctx.other_leg pf hi (Specs.ofNat_lt8 hj) (Specs.ofNat_ne hj hne).symm ctx)) (by
       rw [UInt64.ofNat_toNat]
       exact ctx.rl ▸ lock) h0
-
 /-- Extend a `legLock` balance across a step moving `lockedMm` and header total equally. -/
 theorem lock_of {H0 H1 H : PortfolioHeader} {L0 L1 L : Leg} (act : L1.active ≠ 0)
     (bal : legLock L0 ≤ H0.totalLockedMm.toNat →
@@ -84,7 +77,6 @@ theorem lock_of {H0 H1 H : PortfolioHeader} {L0 L1 L : Leg} (act : L1.active ≠
   have moved := bal hle
   simp only [legLock, actK ▸ act, act, ↓reduceIte] at moved ⊢
   omega
-
 /-- The part of the capped liquidation fee taken from the leg's lock is at most that lock. -/
 theorem feeLock_le {maxFee freeCap lockV fee : UInt64} (hadd : freeCap.toNat + lockV.toNat < 2 ^ 64)
     (hfee : (if maxFee < freeCap + lockV then maxFee else freeCap + lockV) = fee) :
@@ -99,7 +91,6 @@ theorem feeLock_le {maxFee freeCap lockV fee : UInt64} (hadd : freeCap.toNat + l
     exact Nat.zero_le _
   · rw [u64_sub_toNat (Nat.le_of_not_lt (mt UInt64.lt_iff_toNat_lt.mpr ‹_›))]
     omega
-
 /-- What the mode-0 close (market block and `debitLegRaw`) establishes from a typed context at its start: a
     `DM` step with the dex untouched, header identity, leg activity, the lock balance, and the final
     `freeLegIfEmpty` run. -/
@@ -111,16 +102,13 @@ abbrev TailOut (d m p i : UInt64) (s0 : SvmState) (D : Dex) (M0 : Market) (Hc : 
     L.active = Lc.active ∧
     H.totalLockedMm.toNat + Lc.lockedMm.toNat = Hc.totalLockedMm.toNat + L.lockedMm.toNat ∧
     freeLegIfEmpty p i sK = .ok () sPost
-
 section Entry
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
   {sPost : SvmState}
-
 /-- The three-slot view (dex, market, portfolio) of the seven-slot liquidation bundle. -/
 abbrev view3 (hB : AgaveTxBounds c metas signers ix) (b : TxSlotBundle c metas signers ix w.progId 7)
     (nd : ∀ i, b.nonDup i = true) : TxSlotBundle c metas signers ix w.progId 3 :=
   mkStrictBundle hB (Nat.le_trans (by decide) b.hLen) fun i => b.hNonDup ⟨i.val, by omega⟩ (nd _)
-
 /-- What the account checks of `handleLiquidate` establish about slots 0 to 6. -/
 structure LiqEntry (w : TypedWorld) (hB : AgaveTxBounds c metas signers ix)
     (b : TxSlotBundle c metas signers ix w.progId 7) (nd : ∀ i, b.nonDup i = true) (hCpi : VerifyCpiHandler) :
@@ -133,7 +121,6 @@ structure LiqEntry (w : TypedWorld) (hB : AgaveTxBounds c metas signers ix)
   tokProg : b.key 6 = splTokenProgId ∨ b.key 6 = splToken2022ProgId
   vault : b.key 5 = (Dex.read b.sPre (b.dataPtr 0)).vaultPda
   vaultOwner : (b.acct 5).owner = b.key 6
-
 /-- The takeover (mode 1) remainder of `handleLiquidate` after its fee block, as in the source: the checks on the
     liquidator portfolio (slot 7) and its owner (slot 8), the liquidator's leg lookup, settlement, credit and
     initial-margin check, then the victim's debit and leg release. -/
@@ -161,7 +148,6 @@ def takeover (b : TxSlotBundle c metas signers ix w.progId 7) (shortfall mid cur
   requirePortfolioIm (AccountView.dataPtr liqPfl) fc cur
   debitLegRaw (b.dataPtr 1) (b.dataPtr 2) i raw cur
   freeLegIfEmpty (b.dataPtr 2) i
-
 /-- What the mode fork of `handleLiquidate` does from state `s`: the mode-0 close in typed form (`TailOut`, from
     a typed context with base `s0` at `s`), or a successful run of the mode-1 `takeover`. The flag `m1` (the mode
     byte is 1) records which of the two ran. -/
@@ -169,7 +155,6 @@ abbrev LiqTail (b : TxSlotBundle c metas signers ix w.progId 7) (m1 : Bool) (i :
     (M0 : Market) (Hc : PortfolioHeader) (Lc : Leg) (sPost : SvmState) : Prop :=
   (m1 = false ∧ TailOut (b.dataPtr 0) (b.dataPtr 1) (b.dataPtr 2) i s0 D M0 Hc Lc sPost) ∨
     (m1 = true ∧ ∃ shortfall mid cur raw fc side, takeover b shortfall mid cur raw fc i side s = .ok () sPost)
-
 /-- The zero-fee path of a liquidation cut at the mode fork: the typed state `sM` there (dex and market in `DM`
     relation to the serialized state, portfolio header identity, the selected leg still active, the lock
     balance), 700 bytes of stack room, and the mode fork from `sM`. -/
@@ -187,8 +172,8 @@ structure LiqZero (b : TxSlotBundle c metas signers ix w.progId 7) (m1 : Bool) (
         legLock (Leg.read b.sPre (legPtrAt (b.dataPtr 2) i)) =
       (PortfolioHeader.read b.sPre (b.dataPtr 2)).totalLockedMm.toNat + legLock L
   room : StackRoom sM 700
+  livePre : (Market.read b.sPre (b.dataPtr 1)).status ≠ STATUS_RESOLVED
   tail : LiqTail b m1 i b.sPre sM D M H L sPost
-
 /-- The positive-fee path of a liquidation cut at the fee transfer: the typed state `sF` before the CPI (fee
     debited from the dex capital and vault ledger), the unchanged runtime metadata and stack room at `sF`, the
     transfer run to `sC`, and the mode fork from `sC` given stack room there. -/
@@ -214,18 +199,18 @@ structure LiqFeeRun (b : TxSlotBundle c metas signers ix w.progId 7) (m1 : Bool)
       (PortfolioHeader.read b.sPre (b.dataPtr 2)).totalLockedMm.toNat → H.totalLockedMm.toNat +
         legLock (Leg.read b.sPre (legPtrAt (b.dataPtr 2) i)) =
       (PortfolioHeader.read b.sPre (b.dataPtr 2)).totalLockedMm.toNat + legLock L
+  preActive : (Market.read b.sPre (b.dataPtr 1)).status = STATUS_ACTIVE
   live : M.status ≠ STATUS_RESOLVED
-  tail : StackRoom sC 128 → (Market.read sC (b.dataPtr 1)).status ≠ STATUS_RESOLVED →
+  tail : StackRoom sC 128 → ((Market.read sC (b.dataPtr 1)).status = STATUS_ACTIVE ∨
+      (Market.read sC (b.dataPtr 1)).status = STATUS_WINDDOWN) →
     LiqTail b m1 i sC sC (Dex.read sC (b.dataPtr 0)) (Market.read sC (b.dataPtr 1))
     (PortfolioHeader.read sC (b.dataPtr 2)) (Leg.read sC (legPtrAt (b.dataPtr 2) i)) sPost
-
 /-- Outcome of the one symbolic execution of `handleLiquidate`: a `LiqZero` when the capped fee is zero, a
     `LiqFeeRun` otherwise. -/
 abbrev LiqOut (b : TxSlotBundle c metas signers ix w.progId 7) (m1 : Bool) (hCpi : VerifyCpiHandler)
     (sPost : SvmState) : Prop :=
   (∃ i sM D M H L, LiqZero b m1 sPost i sM D M H L) ∨
     ∃ i fee dec bump sF sC D M H L, LiqFeeRun b m1 hCpi sPost i fee dec bump sF sC D M H L
-
 /-- The optional mode byte `handleLiquidate` loads is `ix[1]`, which reads as 0 past the end of `ix`. -/
 theorem mode_byte (hB : AgaveTxBounds c metas signers ix) (b : TxSlotBundle c metas signers ix w.progId 7)
     (hCpi : VerifyCpiHandler) :
@@ -241,7 +226,6 @@ theorem mode_byte (hB : AgaveTxBounds c metas signers ix) (b : TxSlotBundle c me
       long (UInt64.lt_iff_toNat_lt.mpr (show (1 : UInt64).toNat < (UInt64.ofNat ix.size).toNat from sz.symm ▸ fit))
     unfold byteArrayRead
     rw [ite_eq_right long, dite_eq_right short]
-
 /-- **Shared entry of opcode 12 (both modes).** After the seven accounts are parsed, a successful run of the
     account checks yields `LiqEntry` and the run of the handler's remainder `k` on the account count
     `metas.length`, the mode byte and the requested quantity. -/
@@ -289,7 +273,7 @@ theorem liq_entry {hCpi : VerifyCpiHandler} (hB : AgaveTxBounds c metas signers 
     b3.lift_disj_data (by decide) (nd3 1) (nd3 2) (acctFit b3 hm sm) (acctFit b3 hp sp)⟩
   have E : DmpEntry w b3 hCpi := by
     refine ⟨pf, fun x _ => congrFun (b3.sPreCpi_mem hCpi) x, fun {i x} hi hx => ?_,
-      dmpStep hInv nd3 wr3 hd hm hp ⟨od, sd, md⟩ ⟨om, sm, mm⟩ ⟨op, sp, mp⟩⟩
+      fun {R} hR => dmpStep hR hInv nd3 wr3 hd hm hp ⟨od, sd, md⟩ ⟨om, sm, mm⟩ ⟨op, sp, mp⟩⟩
     have leg (h : inSpan (legPtrAt (b3.dataPtr 2) i) Leg.size x) : b3.inDirtyDataSlots [0, 1, 2] x :=
       slotDirty b3 (nd3 2) (by decide) (acctFit b3 hp sp)
         (legLayout.elemSpan_sub_totalSpan vp hi ((legLayout_ptr _ i).symm ▸ h))
@@ -312,10 +296,8 @@ theorem liq_entry {hCpi : VerifyCpiHandler} (hB : AgaveTxBounds c metas signers 
       rw [← hn, ← mode_byte hB b hCpi]
       exact run⟩
 end Entry
-
 section Body
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-
 /-- **Opcode 12: the one symbolic execution, both modes.** A successful `handleLiquidate` gives the seven-slot
     bundle, `LiqEntry` and `LiqOut`: the typed state at the mode fork when the capped fee is zero, or at the fee
     transfer otherwise, each with what the mode fork does afterwards (`LiqTail`). -/
@@ -375,6 +357,11 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
       decide, rfl⟩)
   have rt := rt.trans (settleAndRefreshLeg_rt hSettle)
   have live1 : M1.status ≠ STATUS_RESOLVED := fun e => absurd (act0.symm.trans (dm.ins.st.mp e)) (by decide)
+  have hM1 : M1.status = STATUS_ACTIVE ∨ M1.status = STATUS_WINDDOWN := by
+    rcases (dm.bufRel (act0 ▸ by decide)).mono with (e | ⟨_, hw⟩) | ⟨_, hr⟩
+    · exact .inl (e.trans act0)
+    · exact .inr hw
+    · exact absurd hr live1
   have big : 100000 ≤ STACK_MEM_HI.toNat := by decide
   have s0 : STACK_MEM_HI.toNat - 40 ≤ clockPost.stackSp.toNat := cs.1
   obtain ⟨s1, s2⟩ := ss
@@ -422,10 +409,11 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
     generalize hK : (fun __r : Unit => if fee > 0 then _ else jpM ()) = K at run
     have hTail {s0 sC : SvmState} {D : Dex} {M0 : Market} {Hc : PortfolioHeader} {Lc : Leg}
         (c : Ctx s0 sC dP mP pP (legPtrAt pP slotIdx) D M0 Hc Lc) (room : StackRoom sC 128)
-        (live : M0.status ≠ STATUS_RESOLVED) (h : jpM () sC = .ok () sPost) :
+        (hM0 : M0.status = STATUS_ACTIVE ∨ M0.status = STATUS_WINDDOWN) (h : jpM () sC = .ok () sPost) :
         ((mode == 1) = false ∧ TailOut dP mP pP slotIdx s0 D M0 Hc Lc sPost) ∨
           ((mode == 1) = true ∧ ∃ shortfall mid cur raw fc side,
             takeover b shortfall mid cur raw fc slotIdx side sC = .ok () sPost) := by
+      have live : M0.status ≠ STATUS_RESOLVED := hM0.elim (· ▸ by decide) (· ▸ by decide)
       have fin {s : SvmState} {M : Market} (c : Ctx s0 s dP mP pP (legPtrAt pP slotIdx) D M Hc Lc)
           (dm : DM (fun k => k = .pnl ∨ k = .loser ∨ k = .badDebt) false false D D M0 M) (room : StackRoom s 40)
           (h : (debitLegRaw mP pP slotIdx rawClose slot >>= fun _ => freeLegIfEmpty pP slotIdx) s = .ok () sPost) :
@@ -441,9 +429,10 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
       refine .inl ⟨m0, ?_⟩
       have dm0 : DM (fun k => k = .pnl ∨ k = .loser ∨ k = .badDebt) false false D D M0 M0 := .refl
       ctx_peel_step h
-      rcases ifRun h with ⟨-, h⟩ | ⟨-, h⟩
+      rcases ifRun h with ⟨-, h⟩ | ⟨hNW, h⟩
       case' inl => have room := room.mono (show 64 ≤ 128 by decide)
       case' inr =>
+        have actM0 : M0.status = STATUS_ACTIVE := hM0.resolve_right fun hw => hNW (by simpa [c.rm] using hw)
         ctx_peel h
         obtain ⟨effProp, t1, hk, h⟩ := (bind_ok_iff ..).mp h
         have st := (proportionalOiForRawU64_spec (room.mono (by decide)) hk).2
@@ -466,9 +455,10 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
               DM (fun k => k = .pnl ∨ k = .loser ∨ k = .badDebt) false false D D M0 M2 :=
             ⟨_, c, rfl, id, fun ⟨a1, a2, a3, a4, a5, _⟩ => ⟨a1, a2, a3, a4, a5, fun e => absurd e
               (show STATUS_WINDDOWN ≠ STATUS_RESOLVED by decide)⟩, rfl, .setStatus live (by decide),
-              ⟨fun h => absurd h live, rfl, fun _ => ⟨Nat.le_refl _, ((congrArg (M0.cumBadDebtPaid + ·)
-                (UInt64.sub_self M0.buffer)).trans (UInt64.add_zero _)).symm⟩,
-                fun e _ => absurd (show STATUS_WINDDOWN = STATUS_RESOLVED from e) (by decide)⟩, .refl _⟩
+              fun _ => ⟨fun h => absurd h live, .inl (.inr ⟨actM0, rfl⟩), rfl,
+                fun _ => ⟨Nat.le_refl _, ((congrArg (M0.cumBadDebtPaid + ·)
+                  (UInt64.sub_self M0.buffer)).trans (UInt64.add_zero _)).symm⟩,
+                fun e => absurd (show STATUS_WINDDOWN = STATUS_RESOLVED from e) (by decide)⟩, .refl _⟩
         case inr =>
           ctx_peel_step h
           iterate 4
@@ -487,8 +477,8 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
           ctx_peel_step h
           have room := StackRoom.of_sp_eq room (storeU64_sp hk)
           exact fin c ⟨rfl, id, fun ⟨_, _, a3, a4, a5, a6⟩ => ⟨UInt64.le_iff_toNat_le.mpr (c_adl_one ▸ le1),
-            UInt64.le_iff_toNat_le.mpr (c_adl_one ▸ le2), a3, a4, a5, a6⟩, rfl, .ofEq rfl, .ofEq rfl, .refl _⟩
-            (room.mono (by decide)) h
+            UInt64.le_iff_toNat_le.mpr (c_adl_one ▸ le2), a3, a4, a5, a6⟩, rfl, .ofEq rfl, fun _ => .ofEq rfl,
+            .refl _⟩ (room.mono (by decide)) h
       all_goals
         rcases ifRun h with ⟨-, h⟩ | ⟨-, h⟩
         all_goals
@@ -497,7 +487,7 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
           obtain ⟨M3, c, relC⟩ := close_rel f c (room.mono (by decide)) hClose (by
             first | exact .inl rfl | exact .inr rfl)
           have ⟨r3, r4⟩ := room
-          exact fin c (dm0.trans (DM.ofRel relC rfl rfl (absurd · (by decide)) (fun _ => trivial)
+          exact fin c (dm0.trans (DM.ofRel relC rfl rfl (absurd · (by decide))
             fun _ hk => hk.imp_right (·.imp_right And.left))) ⟨by omega, by omega⟩ h
     have hFee {sM : SvmState} (kM : StepOK sL sM 64) (rt : RtMeta (b.sPreCpi hCpi) sM)
         (run : K () sM = .ok () sPost) : LiqOut b (mode == 1) hCpi sPost := by
@@ -549,14 +539,15 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
             ctx_peel h
             obtain ⟨_, sC, hX, h⟩ := (bind_ok_iff ..).mp h
             have lock := lock_of act1 bal a3 l3
-            have tail (roomC : StackRoom sC 128) (live : (Market.read sC mP).status ≠ STATUS_RESOLVED) :=
-              hTail Ctx.init roomC live h
+            have tail (roomC : StackRoom sC 128) (hStC : (Market.read sC mP).status = STATUS_ACTIVE ∨
+                (Market.read sC mP).status = STATUS_WINDDOWN) := hTail Ctx.init roomC hStC h
             subst hH hL hdP hmP hpP
             exact .inr ⟨slotIdx, fee, _, _, _, sC, D1, M1, H3, L3, hi, u64_pos_iff.mp hfPos, rt, room, hX, c, dm,
-              capLe, vbLe, e3.trans hp1, fun e => act1 (a3 ▸ e), lock, live1, tail⟩
-      have tail := hTail c (stepRoom kM roomL 128) live1 run
+              capLe, vbLe, e3.trans hp1, fun e => act1 (a3 ▸ e), lock, act0, live1, tail⟩
+      have tail := hTail c (stepRoom kM roomL 128) hM1 run
       subst hH hL hdP hmP hpP
-      exact .inl ⟨slotIdx, _, D1, M1, H1, L1, hi, c, dm, hp1, act1, bal, stepRoom kM roomL 700, tail⟩
+      exact .inl ⟨slotIdx, _, D1, M1, H1, L1, hi, c, dm, hp1, act1, bal, stepRoom kM roomL 700,
+        act0 ▸ by decide, tail⟩
     rcases ifRun run with ⟨-, run⟩ | ⟨-, run⟩
     · svm_symexec run 4
       obtain ⟨remEff, s4, hk, run⟩ := (bind_ok_iff ..).mp run
@@ -576,11 +567,8 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
     | exact hA _ run
     | omega
 end Body
-
-
 section Takeover
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {n : Nat}
-
 /-- **Mode-1 takeover body of `handleLiquidate`.** With the victim's portfolio at `Q.p true` (leg `i`, active)
     and the liquidator's at `Q.p false`, a successful run of the handler's tail (open-interest guard, liquidator
     leg lookup or allocation, side check, settlement, credit of `raw`, initial-margin check, then the victim's
@@ -591,19 +579,16 @@ private theorem dex_eq_of_frame {d : Ptr} (vd : SpanValid d Dex.size) {W : Ptr �
     (fr : SymFrame W s t) (hH : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (disj : ∀ x, W x → ¬ inSpan d Dex.size x) : Dex.read t d = Dex.read s d :=
   Dex.read_eq_of_memStackOr vd (fr.mem.to_memStackOr hH) fun x hx hw => disj x hw hx
-
 private theorem notD_rec {Q : Quad} (qf : QF Q) (b : Bool) :
     ∀ x, Rec (Q.p b) 976 x → ¬ inSpan Q.d Dex.size x := fun x hx =>
   not_inSpan_of_spansDisjoint (qf.f b).dp (rec_span (qf.f b).vp (by decide)
     (TxCpiFrameAuto.Rec.iff_sub.mp hx))
-
 private theorem notD_sol {Q : Quad} (qf : QF Q) :
     ∀ x, SolventW Q.m x → ¬ inSpan Q.d Dex.size x := fun x hx =>
   not_inSpan_of_spansDisjoint (qf.f true).dm (rec_span (qf.f true).vm (by decide : 456 ≤ Market.size.toNat) (by
     have := hx
     simp only [SolventW] at this
     exact this.2.1))
-
 theorem liq_mode1_body_pres {Q : Quad} {s t : SvmState} {i key mid fc cur raw : UInt64} {side : UInt8} (qf : QF Q)
     (hi : i < MAX_LEGS) (act : (Leg.read s (legPtrAt (Q.p true) i)).active ≠ 0) (hr : 608 ≤ s.stackSp.toNat)
     (hH : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
@@ -641,8 +626,6 @@ theorem liq_mode1_body_pres {Q : Quad} {s t : SvmState} {i key mid fc cur raw : 
          dex_eq_of_frame vd hF₆ (Nat.le_trans hF₅.spLe sp4) (notD_rec qf true)
        exact (congrArg Dex.totalRewards (eF.trans (eD.trans (eI.trans eC)))).trans
          (hsettleAndRefreshLeg_2.trans (congrArg Dex.totalRewards eAlloc)))
-
-
 /-- A non-duplicate slot with its 88-byte header, data and realloc padding fits in its serialized stride. -/
 theorem slot_stride (b : TxSlotBundle c metas signers ix w.progId n) {i : Fin n} (hnd : b.nonDup i = true)
     (hk : i.val < b.specs.length) :
@@ -659,7 +642,6 @@ theorem slot_stride (b : TxSlotBundle c metas signers ix w.progId n) {i : Fin n}
   simp only [hNd, Bool.false_eq_true, ↓reduceIte]
   dsimp only at bound
   omega
-
 /-- The slots of a bundle lie between the start of the account region and the slot pointer of every later
     account: that pointer is in no dirty slot of the bundle. -/
 theorem next_clean (b : TxSlotBundle c metas signers ix w.progId n) {k : Nat} (hn : n ≤ k) (hk : k < metas.length)
@@ -676,14 +658,12 @@ theorem next_clean (b : TxSlotBundle c metas signers ix w.progId n) {k : Nat} (h
   rw [accOffsetNat_succ hi] at mono
   unfold inSlotFull inSpanNat TxSlotBundle.slotPtr at hIn
   omega
-
 /-- The dirty-slot predicates of the seven-slot bundle hold for any longer bundle of the same transaction whose
     first seven slots are non-duplicates. -/
 theorem dirty_up (b : TxSlotBundle c metas signers ix w.progId 7) (b' : TxSlotBundle c metas signers ix w.progId n)
     (h7 : 7 ≤ n) (nd' : ∀ j : Fin n, j.val < 7 → b'.nonDup j = true) {l : List Nat} {x : UInt64} :
     (b.inDirtySlots l x → b'.inDirtySlots l x) ∧ (b.inDirtyDataSlots l x → b'.inDirtyDataSlots l x) :=
   ⟨fun ⟨j, hj, _, hm⟩ => ⟨j.castLE h7, hj, nd' _ j.isLt, hm⟩, fun ⟨j, hj, _, hm⟩ => ⟨j.castLE h7, hj, nd' _ j.isLt, hm⟩⟩
-
 /-- What a successful `takeover` establishes: the nine-slot bundle `b9` whose slot 7 is the liquidator's
     portfolio (a non-duplicate, writable, program-owned portfolio account `l`), the layout `QF` of the four
     records, the trade relation over the run, and the frame of the run on the data of slots 0, 1, 2 and 7. -/
@@ -698,7 +678,6 @@ structure Taken (w : TypedWorld) (b : TxSlotBundle c metas signers ix w.progId 7
   tr : TR ⟨b.dataPtr 0, b.dataPtr 1, fun x => cond x (b.dataPtr 2) (b9.dataPtr 7)⟩ s sPost
   rewardsEq : (Dex.read sPost (b.dataPtr 0)).totalRewards = (Dex.read s (b.dataPtr 0)).totalRewards
   frame : MemStackOr s sPost (b9.inDirtyDataSlots [0, 1, 2, 7])
-
 private theorem takeover_slot8_hdr {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {pid : Pubkey} {hCpi : VerifyCpiHandler} (b9 : TxSlotBundle c metas signers ix pid 9)
     {s : SvmState} {liqOwner : Ptr} (h8 : 8 < metas.length) (n7 : b9.nonDup 7 = true)
@@ -712,7 +691,6 @@ private theorem takeover_slot8_hdr {c : AccountDb} {metas : List TxAccMeta} {sig
     hMem (fun _ => (b9.slot_hdr_info_of_unchanged n7 keep7).2.2.1.trans info7.2.2.2.2.2.2.1.symm)
     ((b9.validInputWithCpi hCpi).nextCursor_at (k := 7) (txAccSpecs_length .. ▸ Nat.lt_of_succ_lt h8))
   exact (SvmStep.ok.inj (nc7.symm.trans hcur)).1
-
 private theorem takeover_keep8 {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {w : TypedWorld} {hCpi : VerifyCpiHandler} (b : TxSlotBundle c metas signers ix w.progId 7)
     (b9 : TxSlotBundle c metas signers ix w.progId 9) {s : SvmState} {l : ChainAcct} {liqOwner : Ptr}
@@ -757,7 +735,6 @@ private theorem takeover_keep8 {c : AccountDb} {metas : List TxAccMeta} {signers
     rfl
   rw [congrArg PortfolioHeader.owner rL7, ← hHdr7, hOw7, hkey]
   exact (b9.slot_hdr_info_of_unchanged n8 keep8).1
-
 /-- **Mode-1 takeover from a mid-run state.** If account memory outside slots 0, 1, 2, 5 and 3 is still as
     serialized at `s`, the victim's leg `i` is active there and 608 bytes of stack are left, a successful
     `takeover` yields `Taken`: slot 7 follows slot 6 by the cursor, its marker byte makes it a non-duplicate,
@@ -858,12 +835,10 @@ theorem liq_takeover {hCpi : VerifyCpiHandler} (hB : AgaveTxBounds c metas signe
   · exact slotDirty b9 (nd9 2 (.inl (by decide))) (by decide) (acctFit b9 hp isP.2.1) (rec_span pf.vp (by decide) h)
   · exact slotDirty b9 n7 (by decide) (acctFit b9 hl' sl) (rec_span vl (by decide) h)
 end Takeover
-
 /-- Mode-1 liquidation takeover authorization (`Op 12` when `ix[1] = 1`): liquidator portfolio and signing owner. -/
 def LiqMode1Auth (w : TypedWorld) (c : AccountDb) (ms : List TxAccMeta) (sg : List Pubkey) : Prop :=
   ∃ pL, c.accts (slotKey ms 7) = some pL ∧ IsPflAcct w.progId pL ∧ (pflOf pL).owner = slotKey ms 8 ∧
     slotKey ms 8 ∈ sg
-
 private theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCpi sPost}
     (hB : AgaveTxBounds c metas signers ix) (hInv : w.Inv c) (hPol : CpiPolicyAgave w.progId hCpi)
     (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
@@ -910,10 +885,10 @@ private theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCp
     hj.elim (fun h => En.writable ⟨j.val, by omega⟩ h) fun h => h ▸ h7
   rcases out with ⟨i, sM, D, M, H, L, R⟩ | ⟨i, fee, dec, bump, sF, sC, D, M, H, L, R⟩
   · rcases R.tail with ⟨rfl, sK, M', H', L', cK, dmK, hpK, actK, lkK, hFree⟩ | ⟨rfl, _, _, _, _, _, _, tk⟩
-    · exact ⟨E.finish R.leg cK ((R.dm.trans (dmK.mono fun _ hk =>
+    · exact ⟨E.finish (fun _ => .refl) R.leg cK ((R.dm.trans (dmK.mono fun _ hk =>
           hk.elim .inl (·.elim (fun e => .inr (.inl e)) fun h => .inr (.inr ⟨rfl, h⟩)))).mono
-        fun _ => ok_of_dm) (hpK.trans R.pfl) (lock_of R.active R.lock actK lkK) hFree Ctx.init .refl,
-        fun h => Bool.noConfusion h⟩
+        fun _ => ok_of_dm) (hpK.trans R.pfl) (lock_of R.active R.lock actK lkK) hFree Ctx.init
+        .refl id (.inl R.livePre), fun h => Bool.noConfusion h⟩
     · have pre : MemStackOr b.sPre sM (b.inDirtyDataSlots [0, 1, 2]) :=
         R.ctx.w.weaken fun _ hx => dirty R.leg (.inl hx)
       obtain ⟨b9, l, T⟩ := liq_takeover hB b nd En R.leg (still pre) (R.ctx.rl ▸ R.active) (R.room.mono (by decide)) tk
@@ -933,7 +908,7 @@ private theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCp
           (·.elim (fun e => .inr (.inr (.inl e))) fun ⟨_, hne⟩ => absurd rewEq hne))
         ((TA.ofCtx T.qf (b := true) R.leg R.ctx (R.dm.mono fun _ hk =>
           hk.elim .inl (·.elim (fun e => .inr (.inl e)) fun ⟨hf, _⟩ => absurd hf (by decide)))
-          R.pfl R.lock (fun _ => R.active) R.room.2).toTR.trans T.tr), fun _ => m1_auth T⟩
+          R.pfl R.lock (fun _ => R.active) R.room.2).toTR.trans T.tr) R.livePre, fun _ => m1_auth T⟩
   have hi := R.leg
   have pre : MemStackOr b.sPre sF (b.inDirtyDataSlots [0, 1, 2]) := R.ctx.w.weaken fun _ hx => dirty hi (.inl hx)
   have signer : VaultSigner hCpi w.progId b.sPre.callerSlotPrivileges b.sPre.callerSlotOrigDataLens sF :=
@@ -973,14 +948,21 @@ private theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCp
   have mC : Market.read sC (b.dataPtr 1) = Market.read sF (b.dataPtr 1) :=
     Market.read_eq_of_mem_agree pf.vm fun x hx => clean_of_slots hFr (FrameAuto.slot_data_span (nd 1)
       (Nat.le_add_right_of_le (acctFit b hm isM.2.1))) (nd 1) (by decide) x hx
-  rcases R.tail (roomC.mono (by decide)) (mC ▸ R.ctx.rm ▸ R.live) with
+  have hStC : (Market.read sC (b.dataPtr 1)).status = STATUS_ACTIVE ∨
+      (Market.read sC (b.dataPtr 1)).status = STATUS_WINDDOWN := by
+    rw [mC, R.ctx.rm]
+    rcases (R.dm.bufRel (R.preActive ▸ by decide)).mono with (e | ⟨_, hw⟩) | ⟨_, hr⟩
+    · exact .inl (e.trans R.preActive)
+    · exact .inr hw
+    · exact absurd hr R.live
+  rcases R.tail (roomC.mono (by decide)) hStC with
     ⟨rfl, sK, M', H', L', cT, dmT, hpT, actT, lkT, hFree⟩ | ⟨rfl, _, _, _, _, _, _, tk⟩
   · obtain ⟨fw, fd, fm, fh, fl⟩ := free_tail pf hi hFree
     refine ⟨liq_fee_commit hInv h22 hSig hScope b (Nat.le_refl 7) (q := 2) (.inl rfl) (fun j _ => nd j) hd hm hp hp
       isD isM isP isP (fun j hj => En.writable j (hj.elim id fun h => h ▸ by decide)) En.tokProg En.vault
       En.vaultOwner pre signer R.xfer (((cT.w.weaken fun _ hx => dirty hi (.inl hx)).trans_same
         (fw.weaken fun _ hx => dirty hi (.inr hx))).weaken fun x ⟨j, hj, a, e⟩ =>
-          ⟨j, List.mem_append_left [2] hj, a, e⟩) post1 pp1 ?_, fun h => Bool.noConfusion h⟩
+          ⟨j, List.mem_append_left [2] hj, a, e⟩) post1 pp1 ?_ (R.preActive ▸ by decide), fun h => Bool.noConfusion h⟩
     have pp2 : PP sC sPost (b.dataPtr 2) := by
       refine ⟨?_, fun h0 => ?_⟩
       · rw [fh.trans cT.rh]
@@ -1003,8 +985,7 @@ private theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCp
           hk.elim (fun e => .inr (.inl e)) fun e => .inr (.inr (.inl e))⟩
     exact ⟨liq_fee_commit hInv h22 hSig hScope b9 (by decide) (q := 7) (.inr (Nat.le_refl 7)) T.nd hd hm hp T.acct
       isD isM isP T.isPfl (wr9 T.writable) En.tokProg En.vault En.vaultOwner (pre.weaken fun _ => up.2) signer
-      R.xfer T.frame post1 pp1 ⟨dmP, T.tr.pp true, T.tr.pp false⟩, fun _ => m1_auth T⟩
-
+      R.xfer T.frame post1 pp1 ⟨dmP, T.tr.pp true, T.tr.pp false⟩ (R.preActive ▸ by decide), fun _ => m1_auth T⟩
 /-- **Opcode 12.** The compiled `handleLiquidate` preserves the invariant, the frozen fields and the vault ledger
     inequalities in both modes (0: bankruptcy close, 1: takeover by a liquidator portfolio), with or without a
     liquidation fee, for SPL Token v1 and for Token-2022, and keeps `opKept`, `InsRel`, `BufRel` and
@@ -1012,7 +993,6 @@ private theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCp
 theorem liquidate_both (w : TypedWorld) : HandlerBoth InsRel w .liquidate :=
   fun _ _ _ _ _ _ hB hInv hPol h22 hSig run hScope =>
     (liquidate_both_and_auth w hB hInv hPol h22 hSig run hScope).1
-
 /-- Compiled `handleLiquidate` (`Op 12`) in mode 1 enforces `LiqMode1Auth` (slot 7 writable portfolio owned by
     signing slot 8). -/
 theorem liq_mode1_auth_spec (w : TypedWorld) {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
@@ -1035,22 +1015,36 @@ theorem tradeOpsPres (w : TypedWorld) : TradeOpsPres w :=
 theorem core_wave_handlers (w : TypedWorld) : WaveHandlers w :=
   ⟨PromiseCoreWaveHandlersSimple.simpleOpsPres w, PromiseCoreWaveHandlersVault.vaultOpsPres w, tradeOpsPres w⟩
 /-! ### Market-field frame of all 21 opcodes (#139, #178 / #182) -/
+/-- Market relation proved by `HandlerBoth` for each non-vault opcode (`o.code ∉ tokenOpCodes`). -/
+def opRel : LiveOp → Market → Market → Prop
+  | .resolveMarket => PromiseCoreWaveHandlersSimple.ResolveRel
+  | .claimResolved => ClaimRel
+  | _ => InsRel
 open PromiseCoreWaveHandlersSimple PromiseCoreWaveHandlersVault PromiseCoreWaveHandlersTradeMatcher in
+/-- **Shared `HandlerBoth` witness across all 14 non-vault Core opcodes (`o.code ∉ tokenOpCodes`).** -/
+theorem nonVault_handlerBoth (w : TypedWorld) (o : LiveOp) (ho : o.code ∉ tokenOpCodes) :
+    HandlerBoth (opRel o) w o := by
+  cases o
+  case initDex => exact initDex_both w
+  case createMarket => exact createMarket_both w
+  case updateOracle => exact updateOracle_both w
+  case initPortfolio => exact initPortfolio_both w
+  case startWindDown => exact startWindDown_both w
+  case resolveMarket => exact resolveMarket_both w
+  case closeAccount => exact closeAccount_both w
+  case setPortfolioMatcher => exact setPortfolioMatcher_both w
+  case refreshLeg => exact refreshLeg_both w
+  case trade => exact trade_both w
+  case liquidate => exact liquidate_both w
+  case clearDeadLeg => exact clearDeadLeg_both w
+  case claimResolved => exact claimResolved_both w
+  case tradeWithMatcher => exact tradeWithMatcher_both w
+  all_goals exact absurd (by decide : _ ∈ tokenOpCodes) ho
 /-- **Every compiled Core handler satisfies `HandlerKept`**: `StepFacts`, and each `Market` keeps the fields
     `opKept ix o` or (only on `.closeAccount`) is retired. All 21 opcodes, opcode 12 (`Liquidate`) in both modes. -/
-theorem core_handler_kept (w : TypedWorld) : ∀ o : LiveOp, HandlerKept w o
-  | .initDex => (initDex_both w).kept | .createMarket => (createMarket_both w).kept
-  | .updateOracle => (updateOracle_both w).kept | .initPortfolio => (initPortfolio_both w).kept
-  | .startWindDown => (startWindDown_both w).kept | .resolveMarket => (resolveMarket_both w).kept
-  | .closeAccount => (closeAccount_both w).kept | .setPortfolioMatcher => (setPortfolioMatcher_both w).kept
-  | .refreshLeg => (refreshLeg_both w).kept | .trade => (trade_both w).kept
-  | .liquidate => (liquidate_both w).kept | .clearDeadLeg => (clearDeadLeg_both w).kept
-  | .claimResolved => (claimResolved_both w).kept | .tradeWithMatcher => (tradeWithMatcher_both w).kept
-  | .depositCollateral => vaultOpsKept w _ (by decide) | .withdrawCollateral => vaultOpsKept w _ (by decide)
-  | .depositInsurance => vaultOpsKept w _ (by decide) | .withdrawInsurance => vaultOpsKept w _ (by decide)
-  | .claimReward => vaultOpsKept w _ (by decide) | .depositBuffer => vaultOpsKept w _ (by decide)
-  | .withdrawBuffer => vaultOpsKept w _ (by decide)
-
+theorem core_handler_kept (w : TypedWorld) (o : LiveOp) : HandlerKept w o :=
+  if ho : o.code ∈ tokenOpCodes then PromiseCoreWaveHandlersVault.vaultOpsKept w o ho
+  else (nonVault_handlerBoth w o ho).kept
 section Fields
 variable {ix : ByteArray} {o : LiveOp} {m' m : Market} (e : opKept ix o m' = opKept ix o m)
 include e
@@ -1081,7 +1075,6 @@ theorem opKept_buf (hop : o.code ∉ ([13, 16, 17, 24, 25] : List UInt8))
     | exact absurd (by decide) hop
     | exact Option.some.inj (congrArg (·.2.2) e)
 end Fields
-
 section Headlines
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
   {hCpi : VerifyCpiHandler} {post : SvmState} (hB : AgaveTxBounds c metas signers ix) (hInv : w.Inv c)
@@ -1090,7 +1083,6 @@ variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : Li
   (hScope : w.TxVaultScope c metas signers ix hCpi)
   (run : Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () post)
 include hB hInv hPol h22 hSig hScope run
-
 /-- **Core dispatch market-field frame, all 21 opcodes.** A successful `Core.dispatch` from a state with `w.Inv`
     runs some opcode `o = ix[0]`, and every `w.progId`-owned `Market` of the pre-state (of any DEX) is afterwards
     still such a `Market` with the fields `opKept ix o` unchanged, or (only when `o = .closeAccount`) retired. -/
@@ -1100,10 +1092,8 @@ theorem core_dispatch_market_fields_kept :
   have ⟨o, code, handler⟩ := routeOK hB run
   ⟨o, code, (core_handler_kept w o c metas signers ix hCpi post hB hInv hPol h22 hSig handler
     (hScope o post code run)).2⟩
-
 variable {k : Pubkey} {a : ChainAcct} (hOld : c.accts k = some a) (hMkt : IsMktAcct w.progId a)
 include hOld hMkt
-
 private theorem frame_of_kept {P : Market → Market → Prop}
     (hP : ∀ {o : LiveOp} {m' m : Market}, byteArrayRead ix 0 = o.code → opKept ix o m' = opKept ix o m → P m' m) :
     ∃ a', (commitTx c metas signers post).accts k = some a' ∧ ((IsMktAcct w.progId a' ∧
@@ -1113,7 +1103,6 @@ private theorem frame_of_kept {P : Market → Market → Prop}
   refine ⟨a', lookup, out.imp (fun ⟨isM, e⟩ => ⟨isM, hP code e⟩) fun ⟨cr, ret⟩ => ⟨?_, ret⟩⟩
   rw [code, beq_iff_eq.mp cr]
   rfl
-
 /-- **#139 oracle-field frame, 21 of 21 opcodes.** If `Core.dispatch` succeeds on any opcode other than 4
     (`UpdateOracle`), opcode 12 (`Liquidate`) in both modes included, the `Market` at `k` remains an
     initialised `Market` with `markPrice`, `lastOracleSlot`, `kLong` and `kShort` unchanged (or is retired,
@@ -1126,7 +1115,6 @@ theorem core_dispatch_oracle_field_frame_21 (hop : byteArrayRead ix 0 ≠ 4) :
   frame_of_kept (P := fun m' m => m'.markPrice = m.markPrice ∧ m'.lastOracleSlot = m.lastOracleSlot ∧
     m'.kLong = m.kLong ∧ m'.kShort = m.kShort) hB hInv hPol h22 hSig hScope run hOld hMkt fun code e => by
     simpa only [oracleF, Prod.mk.injEq] using opKept_oracle e (code ▸ hop)
-
 /-- **#178 / #182, part 1, 21 of 21 opcodes.** If `Core.dispatch` succeeds on any opcode other than 13
     (`ClearDeadLeg`) and other than a `Liquidate` whose mode byte `ix[1]` is not 1 (the mode-0 bankruptcy close),
     the `Market` at `k` remains an initialised `Market` with `cumBadDebtPaid` unchanged (or is retired, only
@@ -1138,7 +1126,6 @@ theorem core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_21 (hop : byteArrayRe
       (byteArrayRead ix 0 = 19 ∧ IsRetiredAcct w.progId a')) :=
   frame_of_kept hB hInv hPol h22 hSig hScope run hOld hMkt fun code e =>
     opKept_bad e (code ▸ hop) (code ▸ hMode)
-
 /-- **#178 / #182, part 2, 21 of 21 opcodes.** If `Core.dispatch` succeeds on any opcode other than 13, 16, 17, 24,
     25 and other than a `Liquidate` whose mode byte `ix[1]` is not 1, the `Market` at `k` remains an initialised
     `Market` with `buffer` unchanged (or is retired, only possible when `ix[0] = 19`, `CloseAccount`). A mode-1
@@ -1151,7 +1138,6 @@ theorem core_dispatch_nonbankrupt_preserves_buffer_21
   frame_of_kept hB hInv hPol h22 hSig hScope run hOld hMkt fun code e =>
     opKept_buf e (code ▸ hop) (code ▸ hMode)
 end Headlines
-
 /-- `typedChainTrace_preserves_globalInv` with its `WaveHandlers` premise discharged. -/
 theorem core_compiled_trace_preserves_globalInv {w : TypedWorld} {log : List StepRec} {c0 cN : AccountDb}
     (tr : TypedChainTrace w log c0 cN) (h0 : w.Inv c0) :
@@ -1163,6 +1149,5 @@ theorem core_compiled_trace_no_unauthorized_outflow {w : TypedWorld} {log : List
     ∀ r ∈ log, w.splBal r.post < w.splBal r.pre →
       ∃ o : LiveOp, r.kind = .live o ∧ (o.code = 7 ∨ o.code = 9 ∨ o.code = 12 ∨ o.code = 21 ∨ o.code = 25) :=
   typedChainTrace_no_unauthorized_outflow (core_wave_handlers w) tr h0
-
 end Percolator.Verify.PromiseCoreWaveHandlersLiq
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCoreWaveHandlersLiq."

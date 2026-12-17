@@ -109,6 +109,12 @@ def opDexOk (ix : ByteArray) : LiveOp → DexOp → Prop
   | .liquidate => fun k => k = .liqFee ∨ k = .pnl ∨ k = .loser ∨ (byteArrayRead ix 1 ≠ 1 ∧ k = .badDebt)
   | _ => fun _ => False
 
+/-- The 7 simple non-vault opcodes whose DEX bucket amounts are completely unchanged. -/
+def isSimpleOp : LiveOp → Bool
+  | .initDex | .createMarket | .updateOracle | .initPortfolio | .startWindDown | .closeAccount
+  | .setPortfolioMatcher => true
+  | _ => false
+
 /-- Relation `Q` between the pre- and post-step records of the tracked DEX at `dexKey`. -/
 def DexsRel (Q : Dex → Dex → Prop) (pid dexKey : Pubkey) (c c' : AccountDb) : Prop :=
   ∀ d d', c.accts dexKey = some d → c'.accts dexKey = some d' →
