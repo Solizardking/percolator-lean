@@ -508,10 +508,9 @@ theorem systemAllocateInsPoolSigned_pda {sysProg pool : AccountView} {space : UI
     writeAccountInfo_ok_spec (buf + 56) pool s5 s6 (by svm_frame_arith) h6
   obtain ⟨-, -, -, -, -, k8, k16, -, -, (f7 : memEqOutside s7.mem s6.mem (inSpanNat buf 40))⟩ :=
     writeInstruction_ok_spec _ _ _ _ _ _ _ _ (by svm_frame_arith) h7
-  obtain ⟨-, -, pv8, ol8, -, f8, sd⟩ := poolSeedGroup
+  obtain ⟨-, cid, pv8, ol8, -, f8, sd⟩ := poolSeedGroup
     (fun e => absurd (congrArg UInt64.toNat e) (by svm_frame_arith))
     (by svm_frame_arith) hMk hCd ⟨by svm_frame_arith, by svm_frame_arith⟩ h8
-  obtain ⟨cid, -, _⟩ := TypedInsCpiForward.poolSeed_cfg h8
   simp only [u64_add_0] at hs₂ hs₃
   simp only [u64_add_assoc, UInt64.reduceAdd] at hs₄
   have orig := CpiInvokeAuto.expectedCpiInfo_congr_window (p := buf + 56) (.of_inAccMem hPool) fun x hx =>

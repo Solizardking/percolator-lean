@@ -4,7 +4,8 @@ import LeanSVM.Verify.Hygiene
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr)
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Math LeanSVM.Verify.DoStep
 open Percolator Percolator.OracleAdapter Percolator.OracleAmmMatcher
-open Percolator.Verify.AbstractCompanionSuite (u64_min_toNat iteBind joinUnit readIf ammTail)
+open Percolator.Verify.AbstractCompanionSuite (u64_min_toNat joinUnit readIf ammTail)
+open Percolator.Verify.TypedEwmaAndOcoSpecs (ite_bind_solana)
 namespace Percolator.Verify.TypedCompanionStrengthened
 def AmmUtilization (post mark feed equity util count : UInt64) (capState : SvmState) : Prop :=
   if util > 0 then ∃ postNot maxNot midState endState,
@@ -110,18 +111,18 @@ theorem quoteBody_risk_and_header {d sPtr fData : Ptr} {feedAcc : AccountView}
   obtain ⟨maxC, afterConf, hMax, h⟩ := step_bind h
   obtain ⟨hConf, h⟩ := step_require h
   svm_symexec h 4
-  rw [← iteBind] at h
+  rw [← ite_bind_solana] at h
   iterate 5 obtain ⟨_, _, _, h⟩ := step_bind h
   extract_lets -underBinder +onlyGivenNames next at h
   simp only [← bind_assoc, joinUnit] at h
   obtain ⟨_, _, _, tail⟩ := step_bind h
   iterate 5 obtain ⟨_, _, _, tail⟩ := step_bind tail
   extract_lets -underBinder +onlyGivenNames mag buying dt flow at tail
-  simp only [← bind_assoc, ← iteBind] at tail
+  simp only [← bind_assoc, ← ite_bind_solana] at tail
   obtain ⟨_, _, _, tail⟩ := step_bind tail
   dsimp (config := { zeta := false }) only [flow] at tail
   extract_lets -underBinder +onlyGivenNames price at tail
-  simp only [← bind_assoc, ← iteBind] at tail
+  simp only [← bind_assoc, ← ite_bind_solana] at tail
   obtain ⟨_, _, _, h⟩ := step_bind tail
   constructor
   · refine ⟨invSlot, equity, beforeClock, now, ts, beforeFeed, afterFeed, feedP, feedC, maxC, afterConf,
@@ -157,11 +158,11 @@ theorem quoteBody_risk_and_header {d sPtr fData : Ptr} {feedAcc : AccountView}
   · intro hv
     dsimp (config := { zeta := false }) only [price] at h
     extract_lets -underBinder +onlyGivenNames rawFill fillQty commit at h
-    simp only [← bind_assoc, ← iteBind] at h
+    simp only [← bind_assoc, ← ite_bind_solana] at h
     obtain ⟨_, _, _, tail⟩ := step_bind h
     iterate 3 obtain ⟨_, _, _, tail⟩ := step_bind tail
     extract_lets -underBinder +onlyGivenNames writeHeader at tail
-    simp only [← bind_assoc, ← iteBind, joinUnit] at tail
+    simp only [← bind_assoc, ← ite_bind_solana, joinUnit] at tail
     obtain ⟨_, hFill, hm, hst, hseq⟩ := ammTail
       (by
         simp only [SpanValid, AmmOff.size, UInt64.reduceToNat] at hv

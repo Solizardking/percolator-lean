@@ -3,6 +3,7 @@ import Percolator.OracleAmmMatcher
 import Percolator.PercolatorVault
 import Percolator.Core.Dispatch
 import Percolator.Verify.TypedChainComposition
+import Percolator.Verify.TypedEwmaAndOcoSpecs
 import LeanSVM.Verify
 import LeanSVM.Verify.PeelFrameAuto
 import LeanSVM.Verify.MathAuto
@@ -225,10 +226,6 @@ end Amm
 /-!
 # Oracle AMM companion: exact quote clamp
 -/
-theorem iteBind {α β : Type} (c : Prop) [Decidable c] (a b : SolanaM α) (f : α → SolanaM β) :
-    ((if c then a else b) >>= f) = if c then a >>= f else b >>= f := by
-  by_cases hc : c
-  all_goals simp only [hc, ↓reduceIte]
 theorem joinUnit {α β : Type} (c : Prop) [Decidable c] (m : SolanaM α) (k : α → SolanaM β) (a : α) :
     (if c then m >>= k else k a) = (if c then m else pure a) >>= k := by
   by_cases hc : c
@@ -284,7 +281,7 @@ private theorem quoteCore : ∃ afterConfidence, AmmFeedAcceptedFrom s slot feed
   refine ⟨maxFillState, ⟨beforeParse, afterParse, clockSlot, clockTs,
     feedPrice, confidence, maxConfidence, hClock, hFeed, hMaxConf, of_decide_eq_true hConf⟩, ?_⟩
   svm_symexec h 4
-  rw [← iteBind] at h
+  rw [← TypedEwmaAndOcoSpecs.ite_bind_solana] at h
   obtain ⟨confPad, deltaState, _, h⟩ := SymExec.step_bind h
   obtain ⟨delta, afterDelta, hDelta, h⟩ := SymExec.step_bind h
   obtain ⟨hi, bandState, hHi, h⟩ := SymExec.step_bind h
@@ -298,11 +295,11 @@ private theorem quoteCore : ∃ afterConfidence, AmmFeedAcceptedFrom s slot feed
   obtain ⟨_, _, _, h⟩ := SymExec.step_bind h
   iterate 5 obtain ⟨_, _, _, h⟩ := SymExec.step_bind h
   extract_lets -underBinder +onlyGivenNames mag buying dt flow at h
-  simp only [← bind_assoc, ← iteBind] at h
+  simp only [← bind_assoc, ← TypedEwmaAndOcoSpecs.ite_bind_solana] at h
   obtain ⟨_, _, _, h⟩ := SymExec.step_bind h
   dsimp (config := { zeta := false }) only [flow] at h
   extract_lets -underBinder +onlyGivenNames price at h
-  simp only [← bind_assoc, ← iteBind] at h
+  simp only [← bind_assoc, ← TypedEwmaAndOcoSpecs.ite_bind_solana] at h
   obtain ⟨_, _, _, h⟩ := SymExec.step_bind h
   let buy : Bool := (mode != 1 && takerLong != 0) || (mode == 1 && takerLong == 0)
   let leg := portfolio + PflOff.headerSize + invSlot * PflOff.legStride
@@ -316,7 +313,7 @@ private theorem quoteCore : ∃ afterConfidence, AmmFeedAcceptedFrom s slot feed
   change _ ∧ _ ∧ _ ∧ (red = true → _) ∧ (red = false → _)
   dsimp (config := { zeta := false }) only [price] at h
   extract_lets -underBinder +onlyGivenNames rawFill fillQty commit at h
-  simp only [← bind_assoc, ← iteBind] at h
+  simp only [← bind_assoc, ← TypedEwmaAndOcoSpecs.ite_bind_solana] at h
   obtain ⟨execP, sCommit, h, hCommit⟩ := SymExec.step_bind h
   simp only [bind_assoc] at h
   dsimp (config := { zeta := false }) only [commit] at hCommit
@@ -325,7 +322,7 @@ private theorem quoteCore : ∃ afterConfidence, AmmFeedAcceptedFrom s slot feed
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hPB
   obtain ⟨_, _, _, hCommit⟩ := SymExec.step_bind hCommit
   extract_lets -underBinder +onlyGivenNames writeHeader at hCommit
-  simp only [← bind_assoc, ← iteBind, joinUnit] at hCommit
+  simp only [← bind_assoc, ← TypedEwmaAndOcoSpecs.ite_bind_solana, joinUnit] at hCommit
   obtain ⟨hp, hq, _, _, _⟩ := ammTail hSpan hCommit
   obtain ⟨hpos, hmax⟩ := hPB
   by_cases hRed : red = true
