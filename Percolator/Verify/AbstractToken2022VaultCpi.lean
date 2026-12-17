@@ -798,17 +798,17 @@ theorem tokenTransferCheckedSigned_tok22_frame
     (by omega) (by omega) hPrepAbv hBufPrep (hCaller ▸ hSeeds)).1
   rwa [show readPubkey s0 (AccountView.keyPtr (b.slotPtr auth.val)) = b.key auth from
     (b.slot_hdr_info_of_unchanged (nd auth) (b.hdr_unchanged_of_inDirtyDataSlots pre (nd auth))).1] at hDerive
-private theorem tok22Keep_of_mem {b : Slots c metas signers ix pid} (nd : ∀ i, b.nonDup i = true)
-    {i : Fin 7} {post : SvmState}
-    (hAg : ∀ x : Ptr,
-      (inSpan (AccountView.ownerPtr (b.slotPtr i.val)) 32 x ∨
-        inSpanNat (b.slotPtr i.val + ABI.accDataLenOffset) (8 + (b.acct i).data.size) x) →
-      post.mem x = b.sPre.mem x) :
+/-- A slot whose owner field, length field and data bytes all agree with the serialized pre-state commits to an
+    account with the old owner and the old data (lamports are not constrained). -/
+theorem keep_of_mem {n : Nat} {b : TxSlotBundle c metas signers ix pid n} {i : Fin n} (nd : b.nonDup i = true)
+    {post : SvmState}
+    (hAg : ∀ x : Ptr, (inSpan (AccountView.ownerPtr (b.slotPtr i.val)) 32 x ∨
+      inSpanNat (b.slotPtr i.val + ABI.accDataLenOffset) (8 + (b.acct i).data.size) x) → post.mem x = b.sPre.mem x) :
     (∀ a, c.accts (b.key i) = some a → ∃ a', (commitTx c metas signers post).accts (b.key i) = some a' ∧
       a'.owner = a.owner ∧ a'.data = a.data) ∧
     (c.accts (b.key i) = none → ∀ a', (commitTx c metas signers post).accts (b.key i) = some a' →
       a'.owner = Pubkey.zero ∧ a'.data.size = 0) := by
-  have hInfo := b.slot_info (nd i)
+  have hInfo := b.slot_info nd
   have h80Off : ABI.accDataLenOffset.toNat = 80 := rfl
   have h80 := u64_add_toNat_noWrap (a := b.slotPtr i.val) (b := ABI.accDataLenOffset) (by omega)
   have ho := ownerPtr_toNat_of_lt (a := b.slotPtr i.val) (by omega)
@@ -828,7 +828,7 @@ private theorem tok22Keep_of_mem {b : Slots c metas signers ix pid} (nd : ∀ i,
   · have hro := commitTx_readOnly_eq c metas signers post hw
     exact ⟨fun a ha => ⟨a, hro.trans ha, rfl, rfl⟩,
       fun hNone a' ha' => nomatch hNone.symm.trans (hro.symm.trans ha')⟩
-  have rd := TxCommitFrame.readback_of_fields ⟨nd i, hw⟩ hOwn hLenNat
+  have rd := TxCommitFrame.readback_of_fields ⟨nd, hw⟩ hOwn hLenNat
   refine ⟨fun a ha => ?_, fun hNone a' ha' => ?_⟩
   · have hEqA : b.acct i = a := AgaveAuto.acctOrEmpty_eq_of_lookup ha
     refine ⟨_, rd.lookup, rd.owner_eq.trans (congrArg ChainAcct.owner hEqA), ?_⟩
@@ -838,11 +838,21 @@ private theorem tok22Keep_of_mem {b : Slots c metas signers ix pid} (nd : ∀ i,
     have hNW := u64_add_ofNat_toNat_noWrap (a := b.dataPtr i.val) (k := j) (by omega)
     rw [byteArrayRead_readByteArray post _ _ j hj']
     exact (hAg _ (Or.inr ⟨by omega, by omega⟩)).trans
-      ((ConstructiveChainAuto.slotFacts b i.isLt (nd i)).data j hj')
+      ((ConstructiveChainAuto.slotFacts b i.isLt nd).data j hj')
   · have hSz0 : (b.acct i).data.size = 0 := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, hNone]
     have hOwn0 : (b.acct i).owner = Pubkey.zero := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, hNone]
     cases ha'.symm.trans rd.lookup
     exact ⟨rd.owner_eq.trans hOwn0, rd.data_size_eq.trans hSz0⟩
+private theorem tok22Keep_of_mem {b : Slots c metas signers ix pid} (nd : ∀ i, b.nonDup i = true)
+    {i : Fin 7} {post : SvmState}
+    (hAg : ∀ x : Ptr,
+      (inSpan (AccountView.ownerPtr (b.slotPtr i.val)) 32 x ∨
+        inSpanNat (b.slotPtr i.val + ABI.accDataLenOffset) (8 + (b.acct i).data.size) x) →
+      post.mem x = b.sPre.mem x) :
+    (∀ a, c.accts (b.key i) = some a → ∃ a', (commitTx c metas signers post).accts (b.key i) = some a' ∧
+      a'.owner = a.owner ∧ a'.data = a.data) ∧
+    (c.accts (b.key i) = none → ∀ a', (commitTx c metas signers post).accts (b.key i) = some a' →
+      a'.owner = Pubkey.zero ∧ a'.data.size = 0) := keep_of_mem (nd i) hAg
 theorem finalizeTok22 {α : Type} (codec : TypedStructCodec α)
     (b : Slots c metas signers ix pid) (nd : ∀ i, b.nonDup i = true)
     (d : StateSlot b 0 Dex.size) (a : StateSlot b 1 codec.size)

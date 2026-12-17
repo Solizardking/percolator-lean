@@ -102,7 +102,7 @@ The trailing dot on each prefix delimits the namespace.
 The `AbstractKernelSpecs*.lean` modules declare their theorems in `Percolator.Core.Kernels.Specs`
 (plus five helper theorems in `Percolator.Verify.KernelSpecs`). All other proof modules live under
 `Percolator.Verify.*`. Auditing `"Percolator.Core.Kernels.Specs."` and `"Percolator.Verify."` covers
-`9,942` namespace-audited theorems on this tree (`450` under the first prefix, `9,492` under the second).
+`9,929` namespace-audited theorems on this tree (`450` under the first prefix, `9,479` under the second).
 -/
 
 namespace Percolator.Verify.TypedHygieneCheck

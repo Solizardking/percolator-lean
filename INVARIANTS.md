@@ -14,10 +14,10 @@ gap list are in [`PROOFS.md`](PROOFS.md). The user-facing summary is [`README.md
 - **Arithmetic**: a closed fact about `Nat`/`UInt64` formulas.
 - **Witness**: one concrete inhabited case.
 
-The implementation is `13,098` lines in `18` files. The proof stack is `94` files and `39,680` lines in
-`Percolator/Verify/`: four layers of `17,847`, `2,665`, `12,401` and `6,475` lines plus a `292`-line hygiene
-driver. The build-time `TypedHygieneCheck` audit reported `9,942`
-theorems (`9,492` under `Percolator.Verify.`, `450` under `Percolator.Core.Kernels.Specs.`) using only
+The implementation is `13,098` lines in `18` files. The proof stack is `94` files and `39,623` lines in
+`Percolator/Verify/`: four layers of `17,857`, `2,665`, `12,334` and `6,475` lines plus a `292`-line hygiene
+driver. The build-time `TypedHygieneCheck` audit reported `9,929`
+theorems (`9,479` under `Percolator.Verify.`, `450` under `Percolator.Core.Kernels.Specs.`) using only
 `[propext, Classical.choice, Quot.sound]` (verified on this tree, 813/813 jobs). Lean `v4.36.0` checks the proofs
 against the program on the pinned `lean-svm` revision `7dc0f9353f372804b4a6a4f731a4833519a32b19`.
 
@@ -173,7 +173,7 @@ Full explanation and theorem links: [`PROOFS.md` §5.1](PROOFS.md#51-certificati
 | 22 | **Vault takeover authorization.** Only a reduce-only liquidation vault takes over, on its pinned portfolio, and the post-takeover state is at or below the 10% IM entry cap, hence inside the 20% exit-gate inequality for payouts up to half of equity. | [`vault_takeover_authorization`](Percolator/Verify/PromiseVaultLp.lean#L191) | Compiled | Headroom on the post-takeover state only: no executable withdrawal transaction is proved. Victim liquidatability is checked by Core behind the CPI and not restated. |
 | 23 | **Queued LP exit game.** Progress: starting from `.idle`, at most `delay + 3` attempts (an already-queued state with timer `wait` needs `wait + 1` when `im = 0`, or `wait + 2` when `im > 0`) and at most the request-time cap, even under realized losses. Value: additionally at least the starting pro-rata cash claim, under no dilution. | Progress rely [`ProgressEnv`](Percolator/Verify/PromiseLpExitGame.lean#L99): [`queued_exit_bounded_under_losses`](Percolator/Verify/PromiseLpExitGame.lean#L284), [`vault_sovereign_exit_bounded_under_losses`](Percolator/Verify/PromiseVaultLp.lean#L251). Value rely [`ValueEnv`](Percolator/Verify/PromiseLpExitGame.lean#L108) = [`Env`](Percolator/Verify/PromiseLpExitGame.lean#L105): [`queued_exit_bounded_and_fair`](Percolator/Verify/PromiseLpExitGame.lean#L272), [`vault_sovereign_exit_game`](Percolator/Verify/PromiseVaultLp.lean#L241), [`ins_delayed_exit_request_cap_fair`](Percolator/Verify/PromiseInsuranceLp.lean#L227) | Model | The `..._under_losses` theorems claim **no payout floor**: a loss can shrink the payout to zero. The floor needs `ValueEnv` (cash per share must not fall). A reducing fill is assumed available in both. |
 | 24 | **Six-program global safety.** Any interleaving of the six modules keeps bucket conservation, frozen rules, LP solvency, reward conservation, escrow reserves and oracle bounds. | [`percolator6_global_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L219), [`percolator6_pairwise_compatible`](Percolator/Verify/PromiseCrossProgram6.lean#L186), witness [`percolator6_trace_witness`](Percolator/Verify/PromiseCrossProgram6.lean#L259) | Model | [`percolator6_compiled_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L226) needs six undischarged `RefinesStep` hypotheses (`#176`). The compiled eight-program traces [`compiled_6prog_trace_preserves_core_inv`](Percolator/Verify/Promise6ProgRg.lean#L376) keep Core's invariant, assuming `CoreRely` on the five CPI-bearing companions; they are not this model's lift. |
-| 25 | **Token-2022 collateral.** Accounting-breaking extensions are rejected; the KYC configuration is accepted; `TransferChecked` commits the exact amount. | [`handleInitDex_rejects_accounting_extensions`](Percolator/Verify/AbstractSimpleSpecs.lean#L866), [`handleInitDex_accepts_kyc_extension`](Percolator/Verify/AbstractSimpleSpecs.lean#L903), [`tokenTransferChecked_token2022_commit`](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1516), [`defaultCpiHandler_token2022NoOwnerEscalation`](Percolator/Verify/TypedToken2022Guard.lean#L25) | Compiled | The chain-trace theorem [`token2022_trace_custody`](Percolator/Verify/PromiseToken2022Trace.lean#L232) is conditional on the undischarged `Token2022HandlerPres` (G11). No liveness while frozen, no protection from issuer seizure. |
+| 25 | **Token-2022 collateral.** Accounting-breaking extensions are rejected; the KYC configuration is accepted; `TransferChecked` commits the exact amount. | [`handleInitDex_rejects_accounting_extensions`](Percolator/Verify/AbstractSimpleSpecs.lean#L866), [`handleInitDex_accepts_kyc_extension`](Percolator/Verify/AbstractSimpleSpecs.lean#L903), [`tokenTransferChecked_token2022_commit`](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1526), [`defaultCpiHandler_token2022NoOwnerEscalation`](Percolator/Verify/TypedToken2022Guard.lean#L25) | Compiled | The chain-trace theorem [`token2022_trace_custody`](Percolator/Verify/PromiseToken2022Trace.lean#L232) is conditional on the undischarged `Token2022HandlerPres` (G11). No liveness while frozen, no protection from issuer seizure. |
 
 ---
 
@@ -306,11 +306,11 @@ and are conditional on G6.
 [`PROOFS.md` §6.4](PROOFS.md#64-core-write-footprints-oracle-field-frame-and-buffer-provenance-three-files-139-178--182)).**
 A successful `Core.dispatch` on a serialized transaction keeps the four oracle fields of every existing `Market` unless
 the opcode is `UpdateOracle`
-([`core_dispatch_oracle_field_frame_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L625)), keeps `cumBadDebtPaid`
+([`core_dispatch_oracle_field_frame_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L610)), keeps `cumBadDebtPaid`
 unless it is `ClearDeadLeg`
-([`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L637)) and keeps
+([`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L622)) and keeps
 `buffer` unless it is `ClearDeadLeg`, `ResolveMarket`, `ClaimResolved`, `DepositBuffer` or `WithdrawBuffer`
-([`core_dispatch_nonbankrupt_preserves_buffer_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L650)). These cover 20 of
+([`core_dispatch_nonbankrupt_preserves_buffer_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L635)). These cover 20 of
 the 21 opcodes: `Liquidate` is excluded in every mode. They assume transaction bounds, the CPI policy and a
 non-Token-2022 program id. `InitDex` (0) also needs the Token-2022 guard of `initDex_effect` (`hInit`), and
 `CloseAccount` (19) says nothing about the account it closes (`hClose`). They are field frames, separate from

@@ -13,20 +13,20 @@ Companion programs provide quoting, pooled liquidity, oracles, incentives and vo
 
 ## What is proved, in one page
 
-The implementation is `13,098` lines of Lean. The proof stack is **`94` files and `39,680` lines** in
+The implementation is `13,098` lines of Lean. The proof stack is **`94` files and `39,623` lines** in
 [`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`10.5x` smaller). It
 is organised so that a person can audit it top-down:
 
 | Layer | Files | LOC | What it contains |
 |---|---:|---:|---|
-| **0. Compiled handler & kernel specs** | `32` | `17,847` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
+| **0. Compiled handler & kernel specs** | `32` | `17,857` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
 | **1. Certified ELF bridges** | `15` | `2,665` | For each of the 12 `--certify` ELF targets: what a certified artifact would imply. Conditional |
-| **2. Core user promises** | `25` | `12,401` | A readable ledger model of Core with the user promises proved on it, compiled Core summaries, compiled backward safety (`#200`), three write-frame files (`#139`, `#178` / `#182`), forward existence of seven single Core transactions (Ops 7, 10, 13, 14, 16, 17, 19) and of the mode-1 reduce-only `Trade` (`#199`), and the eight files that prove the per-handler interface `WaveHandlers` for all 21 opcodes (`#200` G1) |
+| **2. Core user promises** | `25` | `12,334` | A readable ledger model of Core with the user promises proved on it, compiled Core summaries, compiled backward safety (`#200`), three write-frame files (`#139`, `#178` / `#182`), forward existence of seven single Core transactions (Ops 7, 10, 13, 14, 16, 17, 19) and of the mode-1 reduce-only `Trade` (`#199`), and the eight files that prove the per-handler interface `WaveHandlers` for all 21 opcodes (`#200` G1) |
 | **3. Companion & 6-program promises** | `20` | `6,475` | LP exit games, companion promise bundles, a six-program composition model, the compiled `#200` / `#176` files (backward safety, matcher footprints, the eight-program rely-guarantee assembly, exit queues), and the `#201` serialized-transaction insurance file |
 
 The remaining two files are the hygiene driver (`292` lines). The build-time audit in
-[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `9,942`
-theorems (`9,492` under `Percolator.Verify.` and `450` under `Percolator.Core.Kernels.Specs.`) depending only
+[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `9,929`
+theorems (`9,479` under `Percolator.Verify.` and `450` under `Percolator.Core.Kernels.Specs.`) depending only
 on `[propext, Classical.choice, Quot.sound]` (measured on this tree by `lake build --wfail Percolator
 Percolator.Verify.TypedHygieneCheck`, 813/813 jobs). Start reading at
 [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
@@ -528,7 +528,7 @@ Twenty-nine `Promise*` files hold statements about compiled handlers that were a
   the Token-2022 guard, the signer policy and the vault seed scope.
   [`core_wave_handlers`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L844) ·
   [`trade_pres`](Percolator/Verify/PromiseCoreWaveHandlersTradeCore.lean#L735) ·
-  [`tradeWithMatcher_pres`](Percolator/Verify/PromiseCoreWaveHandlersTradeMatcher.lean#L704) ·
+  [`tradeWithMatcher_pres`](Percolator/Verify/PromiseCoreWaveHandlersTradeMatcher.lean#L687) ·
   [`liquidate_pres`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L738) ·
   [`core_compiled_trace_preserves_globalInv`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L847) ·
   [`core_compiled_trace_no_unauthorized_outflow`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L852) ·
@@ -586,9 +586,9 @@ Twenty-nine `Promise*` files hold statements about compiled handlers that were a
   `DepositBuffer` or `WithdrawBuffer`. **20 of the 21 opcodes: `Liquidate` is not covered in any mode.** Assumes
   transaction bounds, the CPI policy and a non-Token-2022 program id. `InitDex` also needs the Token-2022 guard of
   `initDex_effect`, and `CloseAccount` excludes the closed account.
-  [`core_dispatch_oracle_field_frame_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L625) ·
-  [`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L637) ·
-  [`core_dispatch_nonbankrupt_preserves_buffer_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L650)
+  [`core_dispatch_oracle_field_frame_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L610) ·
+  [`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L622) ·
+  [`core_dispatch_nonbankrupt_preserves_buffer_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L635)
 - **Core reduce-only `Trade`** *(Compiled, forward; `#199`)*. A six-account mode-1 `Trade` that reduces both settled
   legs on unreduced sides, each partially or in full, succeeds on compiled `Core.dispatch` over any chain, at a price
   that may differ from the mark, and commits the market with `qty` less on each side. **Off the mark the spread payer
@@ -663,8 +663,8 @@ conditional on the undischarged per-handler interface `Token2022HandlerPres`.
   and [KYC configuration accepted](Percolator/Verify/AbstractSimpleSpecs.lean#L903) (Compiled).
 - [Transfer syscall guard](Percolator/Verify/TypedToken2022Guard.lean#L122) and
   [Vault initialization step](Percolator/Verify/TypedToken2022Guard.lean#L365).
-- [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1516) and
-  [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1535)
+- [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1526) and
+  [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1545)
   connect token effects to account bytes.
 - [One concrete InitDex fixture (Witness)](Percolator/Verify/TypedToken2022InitFixture.lean#L85).
 - [boring_93_token2022_kyc_stable_collateral](svm-runner/src/boring_tests.rs#L20099) exercises the KYC

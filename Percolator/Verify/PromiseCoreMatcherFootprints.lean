@@ -306,6 +306,32 @@ theorem foreign_slot_misses (hB : AgaveTxBounds c metas sg ix) {key : Pubkey} {m
   subst e
   exact own (accJ ▸ hMkt.1)
 
+/-- **Slot facts after the Op 23 prep loop.** A state that agrees with the serialized input above the stack top
+    is a frame of the slot bundle with no dirty slot, and every non-duplicate slot keeps its 88 header bytes and
+    has room for its header, data and growth. -/
+theorem prep_slots {m : Nat} (b : TxSlotBundle c metas sg ix pid m) {s sP : SvmState} {ixLen : UInt64}
+    (hv : ValidSerializedInput s ACC_MEM_LO (txAccSpecs c metas sg) ixLen) (bm : ∀ x : Ptr, b.sPre.mem x = s.mem x)
+    (agP : ∀ x : Ptr, STACK_MEM_HI.toNat ≤ x.toNat → sP.mem x = s.mem x) :
+    MemStackOr b.sPre sP (b.inDirtySlots []) ∧
+    (∀ {n : Nat} (hn : n < (txAccSpecs c metas sg).length), ((txAccSpecs c metas sg)[n]).isDup = false →
+      ACC_MEM_LO.toNat ≤ (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n).toNat ∧
+      (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n).toNat + 88 +
+        (sP.readU64 (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n + ABI.accDataLenOffset)).toNat + 10240 + 8 <
+          2 ^ 64) ∧
+    ∀ {n : Nat} (hn : n < (txAccSpecs c metas sg).length), ((txAccSpecs c metas sg)[n]).isDup = false →
+      AccMemUnchanged b.sPre sP (b.slotPtr n) 88 := by
+  have top : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
+  refine ⟨fun x hx => (agP x (Nat.le_of_not_lt fun lt => hx (.inl lt))).trans (bm x).symm, fun {n} hn nd => ?_,
+    fun hn nd x hx => (bm x).trans (agP x (Nat.le_trans (Nat.le_trans top (slot_room hv hn nd).1) hx.1)).symm⟩
+  have r := slot_room hv hn nd
+  have l80 : ABI.accDataLenOffset.toNat = 80 := rfl
+  have := u64_add_toNat_noWrap (a := accPtr ACC_MEM_LO (txAccSpecs c metas sg) n) (b := ABI.accDataLenOffset)
+    (by omega)
+  rw [readU64_eq_of_memEqRange (s1 := sP) (s2 := s) (by omega) fun x hx => agP x (by
+    have := hx.1
+    omega)]
+  exact r
+
 /-- **Op 23 (`TradeWithMatcher`).** The handler only writes solvent bytes of the offered markets, the `Dex`
     record, the two portfolios and (through the untrusted matcher CPI) the matcher context account, which is
     owned by the matcher program and so is never a `pid`-owned `Market`. Every existing `Market` keeps its
@@ -369,24 +395,7 @@ theorem tradeWithMatcher_keeps {written F : List FieldSpan} (hB : AgaveTxBounds 
     show (!_) = true
     rw [h]
     rfl
-  have hPre : MemStackOr b.sPre sP (b.inDirtySlots []) := fun x hx =>
-    (agP x (Nat.le_of_not_lt fun lt => hx (.inl lt))).trans (bm x).symm
-  have room {n : Nat} (hn : n < (txAccSpecs c metas sg).length) (nd : ((txAccSpecs c metas sg)[n]).isDup = false) :
-      ACC_MEM_LO.toNat ≤ (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n).toNat ∧
-      (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n).toNat + 88 +
-        (sP.readU64 (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n + ABI.accDataLenOffset)).toNat + 10240 + 8 <
-          2 ^ 64 := by
-    have r := slot_room hv hn nd
-    have l80 : ABI.accDataLenOffset.toNat = 80 := rfl
-    have := u64_add_toNat_noWrap (a := accPtr ACC_MEM_LO (txAccSpecs c metas sg) n) (b := ABI.accDataLenOffset)
-      (by omega)
-    rw [readU64_eq_of_memEqRange (s1 := sP) (s2 := s) (by omega) fun x hx => agP x (by
-      have := hx.1
-      omega)]
-    exact r
-  have hHdr {n : Nat} (hn : n < (txAccSpecs c metas sg).length) (nd : ((txAccSpecs c metas sg)[n]).isDup = false) :
-      AccMemUnchanged b.sPre sP (b.slotPtr n) 88 := fun x hx =>
-    (bm x).trans (agP x (Nat.le_trans (Nat.le_trans top.1 (slot_room hv hn nd).1) hx.1)).symm
+  obtain ⟨hPre, room, hHdr⟩ := prep_slots b hv bm agP
   have dpr {n : Nat} (hn : n < (txAccSpecs c metas sg).length) (nd : ((txAccSpecs c metas sg)[n]).isDup = false) :
       ACC_MEM_LO.toNat ≤ (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n)).toNat ∧
         (AccountView.dataPtr (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n)).toNat + 976 ≤ 2 ^ 64 := by

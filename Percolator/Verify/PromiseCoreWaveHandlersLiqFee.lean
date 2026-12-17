@@ -10,7 +10,7 @@
     signed CPI reads besides memory and stack (`cpiHandler`, `callerProgramId`, `callerSlotPrivileges`,
     `callerSlotOrigDataLens`) are kept.
   * Frame kit on a bundle of any slot count: `slots_of_data`, `clean_of_slots`, `clean_region`, `liq_frame`,
-    `others`, `keep_of_mem`, and the typed pieces `pp_of_agree`, `pp_trans`, `ne_of_size`, `FeePost.andThen`.
+    `others`, and the typed pieces `pp_of_agree`, `pp_trans`, `ne_of_size`, `FeePost.andThen`.
   * `xfer_frame`: the liquidation fee transfer (SPL Token v1 or Token-2022) writes no account memory outside slots
     5 and 3 and lowers the stack pointer by 448.
   * `liq_fee_commit`: a run that writes only the data of slots 0, 1, 2 up to `sF`, then executes
@@ -237,51 +237,6 @@ theorem others {l : List Nat} (hl : ∀ j ∈ l, j < n) {post : SvmState}
       c metas signers ix pid defaultCpiHandler post _ b.hB (fun _ _ h e => nomatch h.symm.trans e)
       frame (fun _ j hj hk' nd _ ⟨x, hx, hw⟩ _ hc => (avoid j hj nd (hk' ▸ hc) x (hk' ▸ hx) hw).elim)
       k a ha absent notDirty
-
-/-- A slot whose owner field, length field and data bytes all agree with the serialized pre-state commits to an
-    account with the old owner and the old data (lamports are not constrained). -/
-theorem keep_of_mem {i : Fin n} (nd : b.nonDup i = true) {post : SvmState}
-    (hAg : ∀ x : Ptr, (inSpan (AccountView.ownerPtr (b.slotPtr i.val)) 32 x ∨
-      inSpanNat (b.slotPtr i.val + ABI.accDataLenOffset) (8 + (b.acct i).data.size) x) → post.mem x = b.sPre.mem x) :
-    (∀ a, c.accts (b.key i) = some a → ∃ a', (commitTx c metas signers post).accts (b.key i) = some a' ∧
-      a'.owner = a.owner ∧ a'.data = a.data) ∧
-    (c.accts (b.key i) = none → ∀ a', (commitTx c metas signers post).accts (b.key i) = some a' →
-      a'.owner = Pubkey.zero ∧ a'.data.size = 0) := by
-  have hInfo := b.slot_info nd
-  have h80Off : ABI.accDataLenOffset.toNat = 80 := rfl
-  have h80 := u64_add_toNat_noWrap (a := b.slotPtr i.val) (b := ABI.accDataLenOffset) (by omega)
-  have ho := ownerPtr_toNat_of_lt (a := b.slotPtr i.val) (by omega)
-  have hdp := dataPtr_toNat_of_lt (a := b.slotPtr i.val) (by omega)
-  change (b.dataPtr i.val).toNat = (b.slotPtr i.val).toNat + 88 at hdp
-  have hDlen : post.readU64 (b.slotPtr i.val + ABI.accDataLenOffset) = UInt64.ofNat (b.acct i).data.size :=
-    (readU64_eq_of_memEqRange (by omega) fun x hx => hAg x (Or.inr (by
-      unfold inSpan at hx
-      unfold inSpanNat
-      have : (8 : UInt64).toNat = 8 := rfl
-      exact ⟨hx.1, by omega⟩))).trans hInfo.2.2.2.2.2.2.1
-  have hOwn : accOwner post (b.slotPtr i.val) = (b.acct i).owner :=
-    (readPubkey_eq_of_memEqRange (by omega) fun x hx => hAg x (Or.inl hx)).trans hInfo.2.2.2.2.1
-  have hLenNat : (post.readU64 (b.slotPtr i.val + ABI.accDataLenOffset)).toNat = (b.acct i).data.size :=
-    (congrArg UInt64.toNat hDlen).trans (by rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)])
-  rcases hw : metaIsWritable metas (b.key i) with _ | _
-  · have hro := commitTx_readOnly_eq c metas signers post hw
-    exact ⟨fun a ha => ⟨a, hro.trans ha, rfl, rfl⟩,
-      fun hNone a' ha' => nomatch hNone.symm.trans (hro.symm.trans ha')⟩
-  have rd := TxCommitFrame.readback_of_fields ⟨nd, hw⟩ hOwn hLenNat
-  refine ⟨fun a ha => ?_, fun hNone a' ha' => ?_⟩
-  · have hEqA : b.acct i = a := AgaveAuto.acctOrEmpty_eq_of_lookup ha
-    refine ⟨_, rd.lookup, rd.owner_eq.trans (congrArg ChainAcct.owner hEqA), ?_⟩
-    rw [← hEqA, rd.data_eq]
-    refine byteArray_ext_of_read_eq (readByteArray_size _ _ _) fun j hj => ?_
-    have hj' : j < (b.acct i).data.size := Nat.lt_of_lt_of_eq hj (readByteArray_size _ _ _)
-    have hNW := u64_add_ofNat_toNat_noWrap (a := b.dataPtr i.val) (k := j) (by omega)
-    rw [byteArrayRead_readByteArray post _ _ j hj']
-    exact (hAg _ (Or.inr ⟨by omega, by omega⟩)).trans
-      ((ConstructiveChainAuto.slotFacts b i.isLt nd).data j hj')
-  · have hSz0 : (b.acct i).data.size = 0 := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, hNone]
-    have hOwn0 : (b.acct i).owner = Pubkey.zero := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, hNone]
-    cases ha'.symm.trans rd.lookup
-    exact ⟨rd.owner_eq.trans hOwn0, rd.data_size_eq.trans hSz0⟩
 
 /-- A frame on the data of other slots keeps a clean slot's owner field, length field and data bytes. -/
 theorem clean_region {i : Fin n} (nd : b.nonDup i = true) {s t : SvmState} {dirty : List Nat}

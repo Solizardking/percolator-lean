@@ -247,7 +247,7 @@ kernels in source.
   [`liquidate_pres`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L738),
   [`clearDeadLeg_pres`](Percolator/Verify/PromiseCoreWaveHandlersTrade.lean#L572),
   [`claimResolved_pres`](Percolator/Verify/PromiseCoreWaveHandlersTrade.lean#L456),
-  [`tradeWithMatcher_pres`](Percolator/Verify/PromiseCoreWaveHandlersTradeMatcher.lean#L704)). Each is a backward
+  [`tradeWithMatcher_pres`](Percolator/Verify/PromiseCoreWaveHandlersTradeMatcher.lean#L687)). Each is a backward
   statement: from `w.Inv c`, a successful run commits to a chain with `w.Inv`, `w.Frozen` and the vault ledger
   inequalities, under `AgaveTxBounds`, `CpiPolicyAgave`, `Token2022NoOwnerEscalation`, the signer policy and
   `VaultSeedScope` ([`PROOFS.md` §6.7](PROOFS.md#67-wavehandlers-all-21-handler-obligations-eight-files-200-g1)).
@@ -283,11 +283,11 @@ kernels in source.
 - **Write frames over `Core.dispatch` (Compiled; `#139`, `#178` / `#182`):** for 20 of the 21 opcodes (`Liquidate` is
   excluded in every mode) a successful serialized transaction keeps `markPrice`, `lastOracleSlot`, `kLong` and `kShort`
   of every existing `Market` unless the opcode is 4
-  ([`core_dispatch_oracle_field_frame_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L625)), keeps `cumBadDebtPaid`
+  ([`core_dispatch_oracle_field_frame_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L610)), keeps `cumBadDebtPaid`
   unless it is 13
-  ([`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L637)) and
+  ([`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L622)) and
   keeps `buffer` unless it is 13, 16, 17, 24 or 25
-  ([`core_dispatch_nonbankrupt_preserves_buffer_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L650)). Assumed:
+  ([`core_dispatch_nonbankrupt_preserves_buffer_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L635)). Assumed:
   `AgaveTxBounds`, `CpiPolicyAgave` and `pid ≠ splToken2022ProgId`, for opcode 0 the Token-2022 guard of
   `initDex_effect` (`hInit`), and for opcode 19 that the `Market` is not the closed account (`hClose`).
 

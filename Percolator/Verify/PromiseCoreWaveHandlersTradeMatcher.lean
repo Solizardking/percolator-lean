@@ -559,24 +559,7 @@ theorem twm_mid (w : TypedWorld) {hCpi : VerifyCpiHandler} {post : SvmState} (hB
             SvmCpiPres.loadU64 _ _) _ _ _ hgetClockSlot
     have h16 : s₁₆.cpiHandler = s₁.cpiHandler := by svm_frame_close
     exact ((hhP.trans h16).trans h1).trans (hs ▸ rfl)
-  have hPre : MemStackOr b.sPre sP (b.inDirtySlots []) := fun x hx =>
-    (agP x (Nat.le_of_not_lt fun lt => hx (.inl lt))).trans (bm x).symm
-  have room {n : Nat} (hn : n < (txAccSpecs c metas sg).length) (nd : ((txAccSpecs c metas sg)[n]).isDup = false) :
-      ACC_MEM_LO.toNat ≤ (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n).toNat ∧
-      (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n).toNat + 88 +
-        (sP.readU64 (accPtr ACC_MEM_LO (txAccSpecs c metas sg) n + ABI.accDataLenOffset)).toNat + 10240 + 8 <
-          2 ^ 64 := by
-    have r := slot_room hv hn nd
-    have l80 : ABI.accDataLenOffset.toNat = 80 := rfl
-    have := u64_add_toNat_noWrap (a := accPtr ACC_MEM_LO (txAccSpecs c metas sg) n) (b := ABI.accDataLenOffset)
-      (by omega)
-    rw [readU64_eq_of_memEqRange (s1 := sP) (s2 := s) (by omega) fun x hx => agP x (by
-      have := hx.1
-      omega)]
-    exact r
-  have hHdr {n : Nat} (hn : n < (txAccSpecs c metas sg).length) (nd : ((txAccSpecs c metas sg)[n]).isDup = false) :
-      AccMemUnchanged b.sPre sP (b.slotPtr n) 88 := fun x hx =>
-    (bm x).trans (agP x (Nat.le_trans (Nat.le_trans top.1 (slot_room hv hn nd).1) hx.1)).symm
+  obtain ⟨hPre, room, hHdr⟩ := prep_slots b hv bm agP
   have r3 := room (n := 3) (by omega) n3
   have r4 := room (n := 4) (by omega) n4
   have r5 := room (n := 5) (by omega) n5

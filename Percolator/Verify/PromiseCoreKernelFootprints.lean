@@ -778,8 +778,9 @@ def EntM (s0 s : SvmState) (input : Ptr) (specs : List SerializedAccSpec) (pidPt
 
 /-- **Prep loop with market facts.** Starting at the cursor of account `6 + i`, `prepMatcherOffersLoop` only
     writes inside the interval from `req + 32` to `arr + 64` and below its entry stack pointer, returns the cursor of
-    account `6 + k`, and leaves every `arr[j]`, `j < k`, holding the cursor of account `6 + j` together with the
-    ownership, size, magic and writability facts the loop checked (`EntM`). The CPI handler is unchanged. -/
+    account `6 + k`, keeps the earlier entries `arr[j]`, `j < i`, and leaves every `arr[j]`, `i ≤ j < k`, holding
+    the cursor of account `6 + j` with the ownership, size, magic and writability facts the loop checked (`EntM`).
+    The CPI handler is unchanged. -/
 theorem prep_mkt {input : Ptr} {specs : List SerializedAccSpec} {ixLen arr req k pidPtr : UInt64} (cur ctx i : UInt64)
     (s0 s t : SvmState) (r : Ptr) (hv : ValidSerializedInput s0 input specs ixLen)
     (ag : ∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → s.mem x = s0.mem x)
