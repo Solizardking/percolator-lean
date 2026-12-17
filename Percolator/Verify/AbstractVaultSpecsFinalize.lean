@@ -18,6 +18,7 @@ svm_struct VaultTokenFields where
   | wallet : pubkey @ 32
   | amount : u64 @ 64
   | delegateOpt : u32 @ 72
+  | closeOpt : u32 @ 129
   | state : u8 @ 108
 /-- The SPL receipt together with its interpretation at the serialized account keys. -/
 structure TokenEffectGen (b : Slots c metas signers ix pid)
@@ -109,7 +110,7 @@ abbrev FrameGen (b : Slots c metas signers ix pid) (src dst : Fin 7) (s t : SvmS
 private theorem mintMagic (a : ChainAcct) : a.splMint.w0.toUInt32 = byteArrayReadU32 a.data 0 := by
   change ((byteArrayReadU32 a.data 0).toUInt64 ||| ((byteArrayReadU32 a.data 4).toUInt64 <<< 32)).toUInt32 = _
   simp [← UInt32.toBitVec_inj, UInt64.toBitVec_toUInt32]
-private theorem tok_commit (b : Slots c metas signers ix pid) {i mint : Fin 7} (nd : b.nonDup i = true)
+theorem tok_commit (b : Slots c metas signers ix pid) {i mint : Fin 7} (nd : b.nonDup i = true)
     {post t : SvmState} (hz : (b.acct i).data.size = 165) (hw : metaIsWritable metas (b.key i) = true)
     (length : t.readU64 (b.slotPtr i.val + ABI.accDataLenOffset) = 165)
     (owner : accOwner t (b.slotPtr i.val) = (b.acct i).owner) (mintT : splMint t (b.slotPtr i.val) = b.key mint)
@@ -118,7 +119,8 @@ private theorem tok_commit (b : Slots c metas signers ix pid) {i mint : Fin 7} (
     ∃ a', (commitTx c metas signers post).accts (b.key i) = some a' ∧ a'.owner = (b.acct i).owner ∧ a'.data.size = 165 ∧
       a'.splMint = b.key mint ∧ a'.splOwner = (b.acct i).splOwner ∧ a'.splState = 1 ∧
       byteArrayReadU32 a'.data 0 = byteArrayReadU32 (b.acct i).data 0 ∧
-      a'.splDelegateOpt = t.readU32 (b.dataPtr i.val + 72) ∧ a'.splAmount = splBalance t (b.slotPtr i.val) := by
+      a'.splDelegateOpt = t.readU32 (b.dataPtr i.val + 72) ∧ a'.splAmount = splBalance t (b.slotPtr i.val) ∧
+      a'.splCloseAuthOpt = t.readU32 (b.dataPtr i.val + 129) := by
   have valid := FrameAuto.slot_spanValid (slotPrefix (b := b) (i := i) (w := 253)) nd
   have len := (header.readU64 (off := ABI.accDataLenOffset) valid (by decide)).trans length
   have rd := TxCommitFrame.readback_of_fields ⟨nd, hw⟩ ((header.readPubkey (off := ABI.accOwnerOffset) valid
@@ -131,7 +133,7 @@ private theorem tok_commit (b : Slots c metas signers ix pid) {i mint : Fin 7} (
   exact ⟨_, rd.lookup, rd.owner_eq, rd.data_size_eq.trans hz, postMint,
     (congrArg VaultTokenFields.wallet fields).trans wallet, (congrArg VaultTokenFields.state fields).trans state,
     (mintMagic _).symm.trans ((congrArg (·.w0.toUInt32) (postMint.trans mintPre.symm)).trans (mintMagic _)),
-    congrArg VaultTokenFields.delegateOpt fields, congrArg VaultTokenFields.amount fields⟩
+    congrArg (·.delegateOpt) fields, congrArg (·.amount) fields, congrArg (·.closeOpt) fields⟩
 theorem eff_frame_slots {b : Slots c metas signers ix pid} (nd : ∀ i, b.nonDup i = true)
     {src dst mint auth : Fin 7} {s t : SvmState} {amount : UInt64}
     (eff : TokenEffectGen b src dst mint auth amount s t) :
@@ -164,16 +166,17 @@ theorem finalizeGen {α : Type} (codec : TypedStructCodec α)
   have rbD := rb 0 (by decide) d.writable
   have rbA := rb 1 (by decide) a.writable
   have hdr := rbD.readStruct (svm_codec Dex) d.fits
-  obtain ⟨s', hsc, hso, hssz, hsm, hsw, hss, hsmg, hsd, hsa⟩ := tok_commit b (nd src) eff.srcSize eff.srcWritable
+  obtain ⟨s', hsc, hso, hssz, hsm, hsw, hss, hsmg, hsd, hsa, hsx⟩ := tok_commit b (nd src) eff.srcSize eff.srcWritable
     eff.spl.srcLen (eff.spl.srcOwner.trans eff.srcOwner.symm) (eff.spl.srcMint.trans eff.mintKey) eff.srcMintPre
     (eff.spl.srcOwnerKept.trans (congrArg VaultTokenFields.wallet eff.srcRead)) eff.spl.srcState sameSrc
-  obtain ⟨d2, hdc2, hdo2, hdsz2, hdm, hdw, hds, hdmg, hdd, hda⟩ := tok_commit b (nd dst) eff.dstSize eff.dstWritable
+  obtain ⟨d2, hdc2, hdo2, hdsz2, hdm, hdw, hds, hdmg, hdd, hda, hx⟩ := tok_commit b (nd dst) eff.dstSize eff.dstWritable
     eff.spl.dstLen (eff.spl.dstOwner.trans eff.dstOwner.symm) (eff.spl.dstMint.trans eff.mintKey) eff.dstMintPre
     (eff.spl.dstOwnerKept.trans (congrArg VaultTokenFields.wallet eff.dstRead)) eff.spl.dstState sameDst
   obtain ⟨_, funded, noOverflow, debit, credit⟩ := eff.spl.effect.2.resolve_left (eff.distinct ∘ And.left)
   rw [show splBalance s (b.slotPtr src.val) = _ from congrArg VaultTokenFields.amount eff.srcRead] at funded debit
   rw [show splBalance s (b.slotPtr dst.val) = _ from congrArg VaultTokenFields.amount eff.dstRead] at noOverflow credit
   have dexRead := hdr.trans (hd.trans (congrArg du dp.symm))
+  have kept i hi := closeAuth_kept b (i := i) (nd src) (nd dst) (fun e => eff.distinct (e ▸ rfl)) hi eff.spl.frame
   have stRead := (rbA.readStruct codec a.fits).trans (ha.trans (congrArg au (a.readPre codec (nd 1)).symm))
   have conRead (hOld : Conserves (Dex.readBytes (b.acct 0).data)) := (congrArg Conserves hdr).mpr (hc (dp ▸ hOld))
   refine ⟨?_, fun _ => ⟨hd, ha, hc, ⟨_, rbD.lookup, dexRead⟩, fun h => ⟨_, rbD.lookup, conRead h⟩,
@@ -185,12 +188,11 @@ theorem finalizeGen {α : Type} (codec : TypedStructCodec α)
     fun _ => ⟨frame, eff.srcSize, eff.dstSize, eff.srcOwner, eff.dstOwner, eff.srcMintPre, eff.dstMintPre,
       ⟨s', hsc, hso, hssz, hsm, hsw, hss, fun h0 => hsd.trans
         (eff.spl.srcNoDelegate ((congrArg VaultTokenFields.delegateOpt eff.srcRead).trans h0)),
-        funded, hsa.trans debit, hsmg⟩,
+        funded, hsa.trans debit, hsmg, hsx.trans ((kept _ (.inl rfl)).trans (congrArg (·.closeOpt) eff.srcRead))⟩,
       ⟨d2, hdc2, hdo2, hdsz2, hdm, hdw, hds,
         hdd.trans (eff.spl.dstDelegate.trans (congrArg VaultTokenFields.delegateOpt eff.dstRead)),
-        noOverflow, hda.trans credit, hdmg⟩⟩,
-    fun h22 => absurd (htok.symm.trans h22) (by decide),
-    fun h22 => absurd (htok.symm.trans h22) (by decide),
+        noOverflow, hda.trans credit, hdmg, hx.trans ((kept _ (.inr rfl)).trans (congrArg (·.closeOpt) eff.dstRead))⟩⟩,
+    fun h22 => absurd (htok.symm.trans h22) (by decide), fun h22 => absurd (htok.symm.trans h22) (by decide),
     fun k old h0 h1 hs hd hk => ⟨old, (other_slots b frSlots h0 h1 hs hd).1 old hk, rfl, rfl⟩,
     fun k h0 h1 hs ht => (other_slots b frSlots h0 h1 hs ht).2⟩
 theorem deposit_frame (b : Slots c metas signers ix pid) (nd : ∀ i, b.nonDup i = true)

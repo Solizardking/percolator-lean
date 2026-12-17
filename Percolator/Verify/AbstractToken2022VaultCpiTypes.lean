@@ -107,6 +107,37 @@ structure PreGen {α : Type} (codec : TypedStructCodec α)
   stRead : codec.readBytes (b.acct 1).data = codec.read b.sPre (b.dataPtr 1)
   dexPresent : c.accts (b.key 0) = some (b.acct 0)
   stPresent : c.accts (b.key 1) = some (b.acct 1)
+/-- A classic SPL transfer writes `data[64,129)` of the source, `data[64,72)` of the destination and both lamport
+    fields, so the close-authority tag `data[129,133)` of either token account is unchanged. -/
+theorem closeAuth_kept (b : Slots c metas signers ix pid) {src dst i : Fin 7} (ns : b.nonDup src = true)
+    (nd : b.nonDup dst = true) (hne : src ≠ dst) (hi : i = src ∨ i = dst)
+    {s t : SvmState} (frame : ∀ x, ACC_MEM_LO.toNat ≤ x.toNat →
+      ¬ SplTransferFootprintGen (b.slotPtr src.val) (b.slotPtr dst.val) x → t.mem x = s.mem x) :
+    t.readU32 (b.dataPtr i.val + 129) = s.readU32 (b.dataPtr i.val + 129) := by
+  have iS := b.slot_info ns
+  have iD := b.slot_info nd
+  have disj := TxCommitFrame.slotDisjoint hne ns nd
+  have lit : (4 : UInt64).toNat = 4 ∧ (8 : UInt64).toNat = 8 ∧ (64 : UInt64).toNat = 64 ∧ (65 : UInt64).toNat = 65 ∧
+    (129 : UInt64).toNat = 129 ∧ ABI.accLamportsOffset.toNat = 72 ∧ ABI.maxPermittedDataIncrease.toNat = 10240 := by
+    decide
+  have dS := dataPtr_toNat_of_lt (a := b.slotPtr src.val) (by omega)
+  have dD := dataPtr_toNat_of_lt (a := b.slotPtr dst.val) (by omega)
+  have s64 := u64_add_toNat_noWrap (a := AccountView.dataPtr (b.slotPtr src.val)) (b := 64) (by omega)
+  have d64 := u64_add_toNat_noWrap (a := AccountView.dataPtr (b.slotPtr dst.val)) (b := 64) (by omega)
+  have s129 := u64_add_toNat_noWrap (a := AccountView.dataPtr (b.slotPtr src.val)) (b := 129) (by omega)
+  have d129 := u64_add_toNat_noWrap (a := AccountView.dataPtr (b.slotPtr dst.val)) (b := 129) (by omega)
+  have sLam := u64_add_toNat_noWrap (a := b.slotPtr src.val) (b := ABI.accLamportsOffset) (by omega)
+  have dLam := u64_add_toNat_noWrap (a := b.slotPtr dst.val) (b := ABI.accLamportsOffset) (by omega)
+  unfold TxCommitFrame.SlotDisjoint at disj
+  change t.readU32 (AccountView.dataPtr (b.slotPtr i.val) + 129) =
+    s.readU32 (AccountView.dataPtr (b.slotPtr i.val) + 129)
+  rcases hi with h | h
+  all_goals
+    subst h
+    refine readU32_eq_of_memEqRange (by omega) fun x hx => frame x ?_ ?_
+    all_goals
+      unfold SplTransferFootprintGen inSpan at *
+      omega
 /-- SPL Token v1 specific pre/post account facts when `b.key 6 = splTokenProgId`. -/
 structure SplPostGen (b : Slots c metas signers ix pid) (src dst mint : Fin 7) (amount : UInt64)
     (post : SvmState) : Prop where
@@ -123,12 +154,14 @@ structure SplPostGen (b : Slots c metas signers ix pid) (src dst mint : Fin 7) (
     a'.owner = (b.acct src).owner ∧ a'.data.size = 165 ∧ a'.splMint = b.key mint ∧
     a'.splOwner = (b.acct src).splOwner ∧ a'.splState = 1 ∧ ((b.acct src).splDelegateOpt = 0 → a'.splDelegateOpt = 0) ∧
     amount.toNat ≤ (b.acct src).splAmount.toNat ∧ a'.splAmount = (b.acct src).splAmount - amount ∧
-    byteArrayReadU32 a'.data 0 = byteArrayReadU32 (b.acct src).data 0
+    byteArrayReadU32 a'.data 0 = byteArrayReadU32 (b.acct src).data 0 ∧
+    a'.splCloseAuthOpt = (b.acct src).splCloseAuthOpt
   dstCommit : ∃ a', (commitTx c metas signers post).accts (b.key dst) = some a' ∧
     a'.owner = (b.acct dst).owner ∧ a'.data.size = 165 ∧ a'.splMint = b.key mint ∧
     a'.splOwner = (b.acct dst).splOwner ∧ a'.splState = 1 ∧ a'.splDelegateOpt = (b.acct dst).splDelegateOpt ∧
     (b.acct dst).splAmount.toNat + amount.toNat < 2 ^ 64 ∧ a'.splAmount = (b.acct dst).splAmount + amount ∧
-    byteArrayReadU32 a'.data 0 = byteArrayReadU32 (b.acct dst).data 0
+    byteArrayReadU32 a'.data 0 = byteArrayReadU32 (b.acct dst).data 0 ∧
+    a'.splCloseAuthOpt = (b.acct dst).splCloseAuthOpt
 /-- Token-2022 changes balances and the ordinary delegate allowance/option, never lamports. -/
 def Token2022TransferFootprint (source dest : AccountView) (x : Ptr) : Prop :=
   inSpan (source.dataPtr + 64) 8 x ∨ inSpan (dest.dataPtr + 64) 8 x ∨
@@ -163,7 +196,11 @@ theorem SplPostGen.toCollateralPostGen
     (h : SplPostGen b src dst mint amount post) :
     CollateralPostGen splTokenProgId b src dst mint amount post :=
   ⟨by simpa only [CollateralTransferFootprint, ite_eq_right (by decide : splTokenProgId ≠ splToken2022ProgId)]
-    using h.frame, h.srcSize, h.dstSize, h.srcOwner, h.dstOwner, h.srcMintPre, h.dstMintPre, h.srcCommit, h.dstCommit⟩
+    using h.frame, h.srcSize, h.dstSize, h.srcOwner, h.dstOwner, h.srcMintPre, h.dstMintPre,
+    let ⟨a, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, _⟩ := h.srcCommit
+    ⟨a, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩,
+    let ⟨a, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, _⟩ := h.dstCommit
+    ⟨a, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩⟩
 /-- Caller readback for a token account. The balance is read from the callee snapshot,
     without assuming a debit or credit equation. -/
 structure Token2022AccountReadback (b : Slots c metas signers ix pid) (i mint : Fin 7)

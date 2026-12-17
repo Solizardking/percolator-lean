@@ -14,7 +14,7 @@ abbrev zeroDex := Dex.readBytes ByteArray.empty
 abbrev zeroMarket := Market.readBytes ByteArray.empty
 abbrev zeroHeader := PortfolioHeader.readBytes ByteArray.empty
 abbrev zeroLeg := Leg.readBytes ByteArray.empty
-local elab "simplePrivate% " id:ident : term =>
+elab "simplePrivate% " id:ident : term =>
   pure (Lean.mkConst (Lean.mkPrivateNameCore `Percolator.Core.SimpleOps (`Percolator.Core.SimpleOps ++ id.getId)))
 section
 variable {c : Chain} {m : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {p : Pubkey} {k : Nat}

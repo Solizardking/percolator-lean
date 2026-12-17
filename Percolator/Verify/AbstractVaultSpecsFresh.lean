@@ -116,21 +116,21 @@ theorem checkedAuthority {field signer : Ptr} {tail : SolanaM Unit} {s t : SvmSt
 def LiveLeg (l : Leg) (m : Market) (slot : UInt64) : Prop := m.magic = MAGIC_MARKET ∧ l.bankruptMark = 0 ∧
   l.entryK = (if l.side == SIDE_LONG then m.kLong else m.kShort) ∧ (m.lastOracleSlot ≠ slot ∨ l.postOracle = 1)
 /-- Programs built from pure reads, scratch-stack writes and arithmetic preserve runtime handler and privileges. -/
-private def RtMeta (s t : SvmState) : Prop :=
+def RtMeta (s t : SvmState) : Prop :=
   t.cpiHandler = s.cpiHandler ∧ t.callerProgramId = s.callerProgramId ∧
     t.callerSlotPrivileges = s.callerSlotPrivileges ∧ t.callerSlotOrigDataLens = s.callerSlotOrigDataLens
-private theorem RtMeta.refl (s : SvmState) : RtMeta s s := ⟨rfl, rfl, rfl, rfl⟩
-private theorem RtMeta.trans {s t u : SvmState} (h : RtMeta s t) (g : RtMeta t u) : RtMeta s u :=
+theorem RtMeta.refl (s : SvmState) : RtMeta s s := ⟨rfl, rfl, rfl, rfl⟩
+theorem RtMeta.trans {s t u : SvmState} (h : RtMeta s t) (g : RtMeta t u) : RtMeta s u :=
   ⟨g.1.trans h.1, g.2.1.trans h.2.1, g.2.2.1.trans h.2.2.1, g.2.2.2.trans h.2.2.2⟩
-private def RtPres {α : Type} (m : SolanaM α) : Prop :=
+def RtPres {α : Type} (m : SolanaM α) : Prop :=
   ∀ s a s', m s = .ok a s' → RtMeta s s'
-private theorem RtPres.of_pureM {α : Type} {m : SolanaM α} (hp : PureM m) : RtPres m :=
+theorem RtPres.of_pureM {α : Type} {m : SolanaM α} (hp : PureM m) : RtPres m :=
   fun s a s' h => hp s a s' h ▸ RtMeta.refl _
-private theorem RtPres.bind {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
+theorem RtPres.bind {α β : Type} {m : SolanaM α} {f : α → SolanaM β}
     (hm : RtPres m) (hf : ∀ a, RtPres (f a)) : RtPres (m >>= f) := fun s b s' h =>
   have ⟨a, s1, h1, h2⟩ := (bind_ok_iff ..).mp h
   (hm s a s1 h1).trans (hf a s1 b s' h2)
-private theorem RtPres.md (a b denom : UInt64) : RtPres (LeanSVM.Math.mulDiv64 a b denom) := fun s q s' h =>
+theorem RtPres.md (a b denom : UInt64) : RtPres (LeanSVM.Math.mulDiv64 a b denom) := fun s q s' h =>
   (mulDiv64_state_eq a b denom q s s' h).elim (· ▸ RtMeta.refl _) (· ▸ ⟨rfl, rfl, rfl, rfl⟩)
 private theorem liveLegRt (f lp m pid cur : Ptr) : RtPres (verifyLegFreshAgainstMkt f lp m pid cur true) := by
   unfold verifyLegFreshAgainstMkt effQtyCeil computeMarginWithAdlFloor computeMarginReq LeanSVM.Math.mulDiv64Ceil

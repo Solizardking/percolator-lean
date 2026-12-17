@@ -31,37 +31,32 @@ import Percolator.Verify.PromiseCompanionFootprintsA
 import Percolator.Verify.PromiseCompanionFootprintsB
 import Percolator.Verify.PromiseInsuranceTxSpecs
 import Percolator.Verify.PromiseCoreKernelFootprints
-import Percolator.Verify.PromiseCoreTradeFootprints
-import Percolator.Verify.PromiseCoreHandlerFootprints
-import Percolator.Verify.PromiseCoreSimpleFootprints
-import Percolator.Verify.PromiseCoreOracleFrame
-import Percolator.Verify.PromiseCoreBufferProvenance
-import Percolator.Verify.PromiseCoreSlotFootprints
 import Percolator.Verify.PromiseCoreMatcherFootprints
-import Percolator.Verify.PromiseCoreMatcherLoops
-import Percolator.Verify.PromiseCoreMatcherTrade
 import Percolator.Verify.PromiseCoreFullFrame
-import Percolator.Verify.PromiseCoreKernelFwdA
-import Percolator.Verify.PromiseCoreKernelFwdB
-import Percolator.Verify.PromiseCoreKernelFwdC
-import Percolator.Verify.PromiseCoreTradePrefixFwd
+import Percolator.Verify.PromiseCoreKernelFwd
 import Percolator.Verify.PromiseCoreTradeFwd
-import Percolator.Verify.PromiseInsBufExitRuns
+import Percolator.Verify.PromiseDelayedExitFwdKit
 import Percolator.Verify.PromiseInsBufDelayedExitFwd
-import Percolator.Verify.PromiseVaultDelayedExitFwdBase
-import Percolator.Verify.PromiseVaultDelayedExitFwdPfl
-import Percolator.Verify.PromiseVaultDelayedExitFwdRequest
-import Percolator.Verify.PromiseVaultDelayedExitFwdWithdrawPre
-import Percolator.Verify.PromiseVaultDelayedExitFwdWithdraw
 import Percolator.Verify.PromiseVaultDelayedExitFwd
 import Percolator.Verify.PromiseCompanionFootprintsC
 import Percolator.Verify.PromiseCompanionFootprintsD
+import Percolator.Verify.PromiseCoreCranksFwd
+import Percolator.Verify.PromiseCoreFlatWithdrawFwd
+import Percolator.Verify.Promise6ProgRgBridge
+import Percolator.Verify.Promise6ProgRgCompiled
+import Percolator.Verify.Promise6ProgRgWitness
+import Percolator.Verify.PromiseCoreWaveHandlers
+import Percolator.Verify.PromiseCoreWaveHandlersVault
+import Percolator.Verify.PromiseCoreWaveHandlersSimple
+import Percolator.Verify.PromiseCoreWaveHandlersTradeA
+import Percolator.Verify.PromiseCoreWaveHandlersTradeB
+import Percolator.Verify.PromiseCoreWaveHandlersTradeC
 
 /-!
 # Executive Audit Index — High-Level User Promises (`percolator-lean`)
 
 Single-page entry point for auditing the `< 40K` LOC verification stack. Every user-level
-protocol promise is covered by a compact `< 295`-LOC `Promise*.lean` leaf built on top of
+protocol promise is covered by a cohesive `Promise*.lean` module built on top of
 the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`TypedCertified*`).
 
 1. **Core Safety & Conservation** (`PromiseCoreWorld`, `PromiseCoreConservation`):
@@ -94,23 +89,35 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
    `LimitMatcher` write footprint (`PromiseCompanionFootprintsA`, `PromiseCompanionFootprintsB`).
 8. **Serialized-transaction Insurance specs, `#201`** (`PromiseInsuranceTxSpecs`): no `accCallerWritable` premise.
 9. **Core write frames, `#139` and `#178` / `#182`** (20 of 21 opcodes, `Liquidate` open): kernel, trade and
-   handler walls (`PromiseCoreKernelFootprints`, `PromiseCoreTradeFootprints`, `PromiseCoreHandlerFootprints`,
-   `PromiseCoreSimpleFootprints`), the 17-opcode frames (`PromiseCoreOracleFrame`, `PromiseCoreBufferProvenance`),
-   ops 0, 19 and 23 (`PromiseCoreSlotFootprints`, `PromiseCoreMatcherFootprints`, `PromiseCoreMatcherLoops`,
-   `PromiseCoreMatcherTrade`) and the 20-opcode headlines (`PromiseCoreFullFrame`).
-10. **Core kernel forward layer and `#199`**: success of the leg, close, spread and IM-gate kernels
-    (`PromiseCoreKernelFwdA`, `PromiseCoreKernelFwdB`, `PromiseCoreKernelFwdC`), the `handleTrade` wire
-    (`PromiseCoreTradePrefixFwd`) and the compiled mode-1 full bilateral close, off-mark included
-    (`PromiseCoreTradeFwd`). Partial closes and ADL-reduced sides are open.
-11. **Insurance and buffer exit queue, `#200` G3**: InsuranceModule request, cancel and maturity for both pool kinds
-    (`PromiseInsBufExitRuns`, `PromiseInsBufDelayedExitFwd`). The delayed `Withdraw` step is open.
-12. **Vault delayed exit, `#200` G3**: PercolatorVault request, cancel, re-request and the zero-payout partial-burn
-    `delayed_exit` trace (`PromiseVaultDelayedExitFwdBase`, `PromiseVaultDelayedExitFwdPfl`,
-    `PromiseVaultDelayedExitFwdRequest`, `PromiseVaultDelayedExitFwdWithdrawPre`,
-    `PromiseVaultDelayedExitFwdWithdraw`, `PromiseVaultDelayedExitFwd`). A paying withdrawal and a full burn are open.
+   matcher-loop walls with the commit lift (`PromiseCoreKernelFootprints`), op 23 (`PromiseCoreMatcherFootprints`),
+   and the opcode-indexed wall and frame statements with the 20-opcode headlines (`PromiseCoreFullFrame`).
+10. **Core kernel forward layer and `#199`**: success of the leg, reduce, spread and IM-gate kernels
+    (`PromiseCoreKernelFwd`), and the `handleTrade` wire with the compiled mode-1 bilateral reduce-only close,
+    partial or full on each side, off-mark included (`PromiseCoreTradeFwd`). An off-mark reduce whose payer keeps
+    an open leg, ADL-reduced sides and unsettled legs are open.
+11. **Insurance and buffer exit queue, `#200` G3**: InsuranceModule request, cancel, re-request and maturity for both
+    pool kinds, on the shared kit (`PromiseDelayedExitFwdKit`, `PromiseInsBufDelayedExitFwd`). The delayed `Withdraw`
+    step is open.
+12. **Vault exit queue, `#200` G3**: PercolatorVault request with its exit-cap snapshot on an open portfolio (legs
+    behind the `Fresh` scan premise, discharged for leg-free portfolios), maturity, cancel and re-request
+    (`PromiseVaultDelayedExitFwd`). The delayed `WithdrawVault` step (Core CPI payout) is open.
 13. **`OracleAmmMatcher` footprint and CPI write wall, `#176`**: all four opcodes (`PromiseCompanionFootprintsC`)
     and `cpi_wall` / `cpi_wall_direct` for an arbitrary CPI handler (`PromiseCompanionFootprintsD`). The seven
     CPI-bearing companions have no dispatch footprint.
+14. **Core leg cranks and flat withdraw, `#200` G3**: forward existence of Ops 10 (`RefreshLeg`, one-byte form),
+    13 (`ClearDeadLeg`, zero open interest) and 17 (`ClaimResolved`, `posPnl < totalPosPnl`) with concrete
+    witnesses (`PromiseCoreCranksFwd`), and of a flat Op 7 `WithdrawCollateral` on classic SPL Token
+    (`PromiseCoreFlatWithdrawFwd`).
+15. **Compiled rely-guarantee assembly, `#176`**: both matchers are `AgaveExternalIxStep`s (`Promise6ProgRgBridge`),
+    interleaved traces of the eight compiled dispatches with `WaveHandlers` as a hypothesis and `CoreRely` as a
+    per-step premise of the five CPI-bearing companions (`Promise6ProgRgCompiled`), and a non-vacuity witness on
+    empty transactions (`Promise6ProgRgWitness`).
+16. **`WaveHandlers` obligations, `#200` G1** (18 of 21 `HandlerPres`; Ops 11 `Trade`, 12 `Liquidate` and
+    23 `TradeWithMatcher` open, so `WaveHandlers` itself is not concluded): commit kit and foreign-account frame
+    (`PromiseCoreWaveHandlers`), `VaultOpsPres` for ops 6, 7, 8, 9, 21, 24, 25 (`PromiseCoreWaveHandlersVault`),
+    `SimpleOpsPres` for ops 0, 2, 4, 5, 14, 16, 19, 22 (`PromiseCoreWaveHandlersSimple`), and the leg cranks
+    10, 13, 17 on the three-account kit (`PromiseCoreWaveHandlersTradeA`, `PromiseCoreWaveHandlersTradeB`,
+    `PromiseCoreWaveHandlersTradeC`).
 -/
 
 set_option autoImplicit false

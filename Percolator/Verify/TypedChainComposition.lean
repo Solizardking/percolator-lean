@@ -560,6 +560,22 @@ inductive TypedChainStep (w : TypedWorld) : StepKind → AccountDb → AccountDb
       (hScope : w.VaultSeedScope o metas) :
       TypedChainStep w (.live o) c (commitTx c metas signers sPost)
 
+/-- A successful `Core.dispatch` on a serialized transaction ran the handler of its first instruction byte. -/
+theorem routeOK {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {pid : Pubkey}
+    {hCpi : VerifyCpiHandler} {post : SvmState} (hB : AgaveTxBounds c metas signers ix)
+    (run : Percolator.Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix pid hCpi) = .ok () post) :
+    ∃ o : LiveOp, byteArrayRead ix 0 = o.code ∧
+      o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix pid hCpi) = .ok () post := by
+  obtain ⟨op, _, _, slice, _, _, hParse, hLen, hCode, hH⟩ := dispatch_ok_exists_op run
+  have valid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix pid hCpi hB
+  have hSlice : slice = ⟨afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8, UInt64.ofNat ix.size⟩ :=
+    congrArg (fun t => t.2.2.1) (SvmStep.ok.inj (hParse.symm.trans valid.parseIxOnly_valid)).1
+  subst slice
+  have hFit : 0 < ix.size := Nat.lt_of_lt_of_le hLen (Nat.mod_le ..)
+  have hByte := ChainLiveness.serializeTx_ix_readU8 c metas signers ix pid hB 0 hFit
+  rw [show UInt64.ofNat 0 = 0 from rfl, u64_add_0] at hByte
+  exact ⟨op, hByte.symm.trans hCode, hH⟩
+
 theorem typed_of_exec (w : TypedWorld) {c : AccountDb} {metas : List TxAccMeta}
     {signers : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
     (hB : AgaveTxBounds c metas signers ix) (hPol : CpiPolicyAgave w.progId hCpi)
@@ -571,15 +587,8 @@ theorem typed_of_exec (w : TypedWorld) {c : AccountDb} {metas : List TxAccMeta}
   cases hR : Percolator.Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) with
   | err _ _ => exact ⟨.idle, .failed c⟩
   | ok u sPost =>
-    obtain ⟨op, _, _, slice, _, _, hParse, hLen, hCode, hH⟩ := dispatch_ok_exists_op hR
-    have valid := serializeTxWithCpi_valid_input_of_bounds c metas signers ix w.progId hCpi hB
-    have hSlice : slice = ⟨afterAccsPtr ACC_MEM_LO (txAccSpecs c metas signers) + 8, UInt64.ofNat ix.size⟩ :=
-      congrArg (fun t => t.2.2.1) (SvmStep.ok.inj (hParse.symm.trans valid.parseIxOnly_valid)).1
-    subst slice
-    have hFit : 0 < ix.size := Nat.lt_of_lt_of_le hLen (Nat.mod_le ..)
-    have hByte := ChainLiveness.serializeTx_ix_readU8 c metas signers ix w.progId hB 0 hFit
-    rw [show UInt64.ofNat 0 = 0 from rfl, u64_add_0] at hByte
-    exact ⟨_, .live op c metas signers ix hCpi sPost hB hPol h22 hSign hH (hScope op _ (hByte.symm.trans hCode) hR)⟩
+    obtain ⟨op, hCode, hH⟩ := routeOK hB hR
+    exact ⟨_, .live op c metas signers ix hCpi sPost hB hPol h22 hSign hH (hScope op _ hCode hR)⟩
 
 /-- Scope certificates for the individual steps of a raw Agave trace. -/
 inductive VaultScopedStep (w : TypedWorld) : {c c' : AccountDb} → {sg : List Pubkey} → w.Step c c' sg → Prop where

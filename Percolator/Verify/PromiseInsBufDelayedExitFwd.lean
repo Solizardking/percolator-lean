@@ -1,23 +1,224 @@
 /-
-  Percolator.Verify.PromiseInsBufDelayedExitFwd (#200, G3)
+  Percolator.Verify.PromiseInsBufDelayedExitFwd (#200 G3, #203)
   Compiled forward liveness of the queued-exit flow of `InsuranceModule` for insurance (`kind = 0`) and buffer
   (`kind = 1`) pools, over any chain and `LocalTxSetup`, as committed `ConstructiveExitAuto.ExitStep`s of
-  `InsuranceModule.dispatch` whose receipt readbacks are record equations on the typed `InsReceipt` view:
+  `InsuranceModule.dispatch`, built on `PromiseDelayedExitFwdKit`. Account bytes are read through the typed views
+  `InsReceipt` / `InsPool` / `Market` and the handlers' own `InsRecOff` / `InsPoolOff` / `MktOff` accessors, and each
+  receipt postcondition is one record equation:
     1. `ins_buf_cancel_exists`: `CancelWithdraw` commits for the receipt owner and clears any queued request.
     2. `ins_buf_request_withdraw_exists`: `RequestWithdraw` commits the request, its slots and its exit cap.
     3. `ins_buf_request_matures_after_delay`: the request's `ExitStep`, then a wait of the delay opens the timer gate.
     4. `ins_buf_cancel_and_rerequest_exists`: the cancel `ExitStep` followed by the re-request `ExitStep` (`S99`).
   Pool and market accounts may be longer than their layouts (`≥ InsPoolOff.size`, `≥ MktOff.size`).
-  The delayed `Withdraw` step itself (and so a full `delayed_exit` trace) is not proved here.
+  The delayed `Withdraw` step itself pays through a Core CPI and is not proved here.
 -/
-import Percolator.Verify.PromiseInsBufExitRuns
-import LeanSVM.Verify.ConstructiveExitAuto
+import Percolator.Verify.TypedCertifiedInsuranceModule
+import Percolator.Verify.PromiseDelayedExitFwdKit
 
 namespace Percolator.Verify.PromiseInsBufDelayedExitFwd
 
-open LeanSVM LeanSVM.Verify MathSpecs TxCommitFrame
+open LeanSVM LeanSVM.Verify MathSpecs TxCommitFrame TxForward
 open LeanSVM.Verify.ConstructiveChainAuto LeanSVM.Verify.ConstructiveExitAuto
-open Percolator.InsuranceModule Percolator.Verify.PromiseInsBufExitRuns
+open Percolator.InsuranceModule Percolator.Verify.PromiseDelayedExitFwdKit
+open Percolator.Verify.TypedCertifiedInsuranceModule (dispatch_eq_of_opcode)
+open Percolator.Verify.TypedCertifiedElfBridge (OpcodeInput)
+
+/-- Typed view of the `InsReceipt` account (`InsRecOff`). -/
+svm_struct InsReceipt where
+  | magic : u32 @ 0
+  | bucket : u32 @ 4
+  | shares : u64 @ 8
+  | pool : pubkey @ 16
+  | owner : pubkey @ 48
+  | depositSlot : u64 @ 80
+  | pending : u64 @ 88
+  | unlock : u64 @ 96
+  | startSlot : u64 @ 104
+  | requestSlot : u64 @ 112
+  | exitCap : u64 @ 120
+  | minShares : u64 @ 128
+
+/-- Typed view of the `InsPool` fields the exit handlers read (`InsPoolOff`). -/
+svm_struct InsPool where
+  | magic : u32 @ 0
+  | kind : u8 @ 5
+  | totalShares : u64 @ 16
+  | core : pubkey @ 24
+  | market : pubkey @ 88
+  | delay : u64 @ 152
+  | marketId : u64 @ 160
+
+/-- The typed views cover exactly the handlers' layouts, and the pool-kind byte is the view's `kind` field. -/
+theorem views_match (s : SvmState) (p : Ptr) : InsReceipt.size = InsRecOff.size ∧ InsPool.size = InsPoolOff.size ∧
+    s.readU8 (p + InsPoolOff.poolKind) = (InsPool.read s p).kind := ⟨rfl, rfl, rfl⟩
+
+/-- Cash NAV a queued exit is priced at, by pool kind: `I + F` for insurance (`0`), `B` for a buffer pool. -/
+def navRec (k : UInt8) (m : Market) : UInt64 := if k == 0 then m.insurance + m.insFronted else m.buffer
+
+/-- `navRec` of the market bytes at `m`. -/
+def navOf (k : UInt8) (s : SvmState) (m : Ptr) : UInt64 := navRec k (Market.read s m)
+
+theorem fwd_nav (k : UInt8) (m : Ptr) (s : SvmState)
+    (fit : k = 0 → (s.readU64 (m + MktOff.insurance)).toNat + (s.readU64 (m + MktOff.insFronted)).toNat < 2 ^ 64) :
+    TxExecState (fun _ => False) (requestNav k m) s (navOf k s m) s := by
+  unfold requestNav navOf navRec
+  by_cases h : k = 0
+  · have fits := fit h
+    subst h
+    svm_fwd
+  · rw [ite_eq_right (by simpa using h), ite_eq_right (by simpa using h)]
+    exact fwd_loadU64 m MktOff.buffer s
+
+view_write wr_pending InsReceipt.read InsReceipt.size InsRecOff.pendingWithdrawShares pending
+  InsReceipt.set_pending_succeeds
+view_write wr_unlock InsReceipt.read InsReceipt.size InsRecOff.withdrawUnlockSlot unlock InsReceipt.set_unlock_succeeds
+view_write wr_start InsReceipt.read InsReceipt.size InsRecOff.startSlot startSlot InsReceipt.set_startSlot_succeeds
+view_write wr_request InsReceipt.read InsReceipt.size InsRecOff.withdrawRequestSlot requestSlot
+  InsReceipt.set_requestSlot_succeeds
+view_write wr_cap InsReceipt.read InsReceipt.size InsRecOff.exitCapPayout exitCap InsReceipt.set_exitCap_succeeds
+
+section Runs
+
+variable {c : Chain} {ms : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {n : Nat}
+  {b : TxSlotBundle c ms sg ix pid n} {s : SvmState}
+
+local notation "Valid" => ValidSerializedInput s ACC_MEM_LO (TxSlotBundle.specs b) (UInt64.ofNat ix.size)
+local notation:max "dp" i:max => AccountView.dataPtr (TxSlotBundle.slotPtr b i)
+local notation "ixp" => ByteSlice.ptr (TxBuilderAuto.ixSlice b)
+
+theorem strict2 (hv : Valid) (h2 : 2 ≤ b.specs.length)
+    (nd : ∀ k (hk : k < 2), (b.specs[k]'(Nat.lt_of_lt_of_le hk h2)).isDup = false) (err : UInt64) :
+    TxExecState (fun _ => False) (Input.parseStrict2 ACC_MEM_LO err) s
+      (b.slotPtr 0, b.slotPtr 1, TxBuilderAuto.ixSlice b, b.progIdPtr) s := by
+  apply fwd_of_eq
+  simp only [Input.parseStrict2, Bind.bind, SolanaM.bind, hv.parse2_valid h2,
+    hv.requireNonDup_at (k := 0) (by omega) (nd 0 (by decide)) err,
+    hv.requireNonDup_at (k := 1) (by omega) (nd 1 (by decide)) err]
+  rfl
+
+/-- A handler run is a dispatcher run once the instruction's opcode byte selects that handler. -/
+theorem exec_dispatch {m : SolanaM Unit} {W : Ptr → Prop} {Q : Unit → SvmState → Prop} {op : UInt8} (hv : Valid)
+    (len : 1 ≤ (TxBuilderAuto.ixSlice b).len.toNat) (tag : s.readU8 (TxBuilderAuto.ixSlice b).ptr = op)
+    (route : OpcodeInput op ACC_MEM_LO s → InsuranceModule.dispatch ACC_MEM_LO s = m s)
+    (h : TxExecution W m s Q) : TxExecution W (InsuranceModule.dispatch ACC_MEM_LO) s Q :=
+  let ⟨r, t, st, q⟩ := h
+  ⟨r, t, { st with run := (route ⟨_, _, _, _, hv.parseIxOnly_valid, len, tag⟩).trans st.run }, q⟩
+
+theorem strict4 (hv : Valid) (h4 : 4 ≤ b.specs.length)
+    (nd : ∀ k (hk : k < 4), (b.specs[k]'(Nat.lt_of_lt_of_le hk h4)).isDup = false) (err : UInt64) :
+    TxExecState (fun _ => False) (Input.parseStrict4 ACC_MEM_LO err) s
+      (b.slotPtr 0, b.slotPtr 1, b.slotPtr 2, b.slotPtr 3, TxBuilderAuto.ixSlice b, b.progIdPtr) s := by
+  apply fwd_of_eq
+  simp only [Input.parseStrict4, Bind.bind, SolanaM.bind, hv.parse4_valid h4,
+    hv.requireNonDup_at (k := 0) (by omega) (nd 0 (by decide)) err,
+    hv.requireNonDup_at (k := 1) (by omega) (nd 1 (by decide)) err,
+    hv.requireNonDup_at (k := 2) (by omega) (nd 2 (by decide)) err,
+    hv.requireNonDup_at (k := 3) (by omega) (nd 3 (by decide)) err]
+  rfl
+
+/-- A kind-indexed handler behind `peekPoolKind` runs at the kind byte of the (at least 168-byte) pool. -/
+theorem exec_kinded {g : UInt8 → Ptr → SolanaM Unit} {W : Ptr → Prop} {Q : Unit → SvmState → Prop} (hv : Valid)
+    (h1 : 1 ≤ b.specs.length)
+    (plen : decide (s.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) ≥ InsPoolOff.size) = true)
+    (h : TxExecution W (g (s.readU8 (dp 0 + InsPoolOff.poolKind)) ACC_MEM_LO) s Q) :
+    TxExecution W (peekPoolKind ACC_MEM_LO >>= fun k => g k ACC_MEM_LO) s Q := by
+  have peek : (decide (UInt64.ofNat b.specs.length ≥ 1) &&
+      decide (s.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) > InsPoolOff.poolKind)) = true := by
+    rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq]
+    refine ⟨UInt64.le_iff_toNat_le.mpr ?_, UInt64.lt_iff_toNat_lt.mpr
+      (Nat.lt_of_lt_of_le (by decide) (UInt64.le_iff_toNat_le.mp (of_decide_eq_true plen)))⟩
+    rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hv.lenLt64]
+    exact h1
+  have run : peekPoolKind ACC_MEM_LO s =
+      .ok (s.readU8 (dp 0 + InsPoolOff.poolKind)) s := by
+    unfold peekPoolKind
+    svm_fwd using [fwd_of_eq hv.parseIxOnly_valid]
+  obtain ⟨r, t, st, q⟩ := h
+  exact ⟨r, t, { st with run := (TypedCertifiedElfBridge.bind_ok run).trans st.run }, q⟩
+
+/-- `CancelWithdraw` runs for the receipt owner and clears the queued request, restarting the risk clock. -/
+theorem cancel_exec {h0 : 0 < n} (hv : Valid) (h2 : 2 ≤ b.specs.length)
+    (len : 1 ≤ (TxBuilderAuto.ixSlice b).len.toNat) (tag : s.readU8 (TxBuilderAuto.ixSlice b).ptr = 5)
+    (nd : ∀ k (hk : k < 2), (b.specs[k]'(Nat.lt_of_lt_of_le hk h2)).isDup = false)
+    (ws : ∀ i ∈ [(⟨0, h0⟩ : Fin n)], WritableSlot b i) (room : StackRoom s 41) (align : s.stackSp.toNat % 8 = 0)
+    (wr : (s.readU8 (b.slotPtr 0 + ABI.accIsWritableOffset) != 0) = true)
+    (sn : (s.readU8 (b.slotPtr 1 + ABI.accIsSignerOffset) != 0) = true)
+    (ow : readPubkey s (AccountView.ownerPtr (b.slotPtr 0)) = readPubkey s b.progIdPtr)
+    (dl : (s.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) == InsRecOff.size) = true)
+    (mg : (s.readU32 (dp 0 + InsRecOff.magic) == MAGIC_INS_RECPT) = true)
+    (ro : readPubkey s (dp 0 + InsRecOff.owner) = readPubkey s (AccountView.keyPtr (b.slotPtr 1)))
+    (span : SpanValid dp 0 InsReceipt.size) :
+    TxExecution (dirtyData b [⟨0, h0⟩]) (InsuranceModule.dispatch ACC_MEM_LO) s fun _ t =>
+      InsReceipt.read t dp 0 = { InsReceipt.read s dp 0 with
+        pending := 0, unlock := 0, requestSlot := 0, exitCap := 0, startSlot := s.slot } := by
+  refine exec_dispatch hv len tag (fun h => (dispatch_eq_of_opcode h).trans rfl) ?_
+  unfold handleCancelWithdraw
+  have ck := (fwd_clock_of InsuranceModule.getClockSlot) s room align
+  svm_fwd using [strict2 hv h2 nd PErr.aliasedAccounts, ck.1]
+  refine (InsReceipt.read_eq_of_memStackOr span (fwd_log64 ..).mem fun _ _ h => h).trans ?_
+  simp only [wr_pending span, wr_request span, wr_unlock span, wr_cap span, wr_start span,
+    InsReceipt.read_eq_of_memStackOr span ck.1.mem fun _ _ h => h]
+
+/-- The market is the live Core instance the pool was bound to (owner, size, magic, `marketId`). -/
+def liveMkt (s : SvmState) (mkt : AccountView) (core idp : Ptr) : Bool :=
+  decide (readPubkey s (AccountView.ownerPtr mkt) = readPubkey s core) &&
+    decide (s.readU64 (mkt + ABI.accDataLenOffset) ≥ MktOff.size) &&
+    (s.readU32 (AccountView.dataPtr mkt + MktOff.magic) == MAGIC_MARKET) &&
+    (s.readU64 (AccountView.dataPtr mkt + MktOff.marketId) == s.readU64 idp)
+
+theorem request_exec {h1 : 1 < n} {k : UInt8} (hv : Valid) (h4 : 4 ≤ b.specs.length)
+    (len : decide ((TxBuilderAuto.ixSlice b).len ≥ 9) = true) (tag : s.readU8 ixp = 4)
+    (kind : s.readU8 (dp 0 + InsPoolOff.poolKind) = k)
+    (nd : ∀ k (hk : k < 4), (b.specs[k]'(Nat.lt_of_lt_of_le hk h4)).isDup = false)
+    (ws : ∀ i ∈ [(⟨1, h1⟩ : Fin n)], WritableSlot b i) (room : StackRoom s 49) (align : s.stackSp.toNat % 8 = 0)
+    (pown : readPubkey s (AccountView.ownerPtr (b.slotPtr 0)) = readPubkey s b.progIdPtr)
+    (plen : decide (s.readU64 (b.slotPtr 0 + ABI.accDataLenOffset) ≥ InsPoolOff.size) = true)
+    (pmg : (s.readU32 (dp 0 + InsPoolOff.magic) == MAGIC_INS_POOL) = true)
+    (wr : (s.readU8 (b.slotPtr 1 + ABI.accIsWritableOffset) != 0) = true)
+    (sn : (s.readU8 (b.slotPtr 2 + ABI.accIsSignerOffset) != 0) = true)
+    (ow : readPubkey s (AccountView.ownerPtr (b.slotPtr 1)) = readPubkey s b.progIdPtr)
+    (dl : (s.readU64 (b.slotPtr 1 + ABI.accDataLenOffset) == InsRecOff.size) = true)
+    (mg : (s.readU32 (dp 1 + InsRecOff.magic) == MAGIC_INS_RECPT) = true)
+    (rpool : readPubkey s (dp 1 + InsRecOff.pool) = readPubkey s (AccountView.keyPtr (b.slotPtr 0)))
+    (ro : readPubkey s (dp 1 + InsRecOff.owner) = readPubkey s (AccountView.keyPtr (b.slotPtr 2)))
+    (pos : decide (s.readU64 (ixp + ixShares) > 0) = true)
+    (dly : decide (s.readU64 (dp 0 + InsPoolOff.withdrawDelaySlots) > 0) = true)
+    (pm : readPubkey s (AccountView.keyPtr (b.slotPtr 3)) = readPubkey s (dp 0 + InsPoolOff.market))
+    (tot : decide (s.readU64 (dp 0 + InsPoolOff.totalShares) > 0) = true)
+    (le : decide (s.readU64 (ixp + ixShares) ≤ s.readU64 (dp 1 + InsRecOff.shares)) = true)
+    (idle : (s.readU64 (dp 1 + InsRecOff.pendingWithdrawShares) == 0) = true)
+    (navFit : k = 0 →
+      (s.readU64 (dp 3 + MktOff.insurance)).toNat + (s.readU64 (dp 3 + MktOff.insFronted)).toNat < 2 ^ 64)
+    (live : liveMkt s (b.slotPtr 3) (dp 0 + InsPoolOff.percolatorProg) (dp 0 + InsPoolOff.marketId) = true)
+    (capFit : floorMulDiv (s.readU64 (ixp + ixShares)).toNat (navOf k s (dp 3)).toNat
+      (s.readU64 (dp 0 + InsPoolOff.totalShares)).toNat < 2 ^ 64)
+    (slotFit : s.slot.toNat + (s.readU64 (dp 0 + InsPoolOff.withdrawDelaySlots)).toNat < 2 ^ 64)
+    (span : SpanValid dp 1 InsReceipt.size) :
+    TxExecution (dirtyData b [⟨1, h1⟩]) (InsuranceModule.dispatch ACC_MEM_LO) s fun _ t =>
+      InsReceipt.read t dp 1 = { InsReceipt.read s dp 1 with
+        pending := s.readU64 (ixp + ixShares), requestSlot := s.slot,
+        unlock := s.slot + s.readU64 (dp 0 + InsPoolOff.withdrawDelaySlots),
+        exitCap := UInt64.ofNat (floorMulDiv (s.readU64 (ixp + ixShares)).toNat (navOf k s (dp 3)).toNat
+          (s.readU64 (dp 0 + InsPoolOff.totalShares)).toNat) } := by
+  have md := fwd_md (s.readU64 (ixp + ixShares)) (navOf k s (dp 3)) (s.readU64 (dp 0 + InsPoolOff.totalShares)) s
+    (fun h => absurd (h ▸ tot) (by decide)) capFit (room.mono (by decide))
+  have ck := (fwd_clock_of InsuranceModule.getClockSlot) _ (md.2.2.1 41 room) (md.2.2.2 align)
+  unfold liveMkt at live
+  refine exec_dispatch hv (Nat.le_trans (by decide) (UInt64.le_iff_toNat_le.mp (of_decide_eq_true len))) tag
+    (fun h => (dispatch_eq_of_opcode h).trans rfl)
+    (exec_kinded hv (Nat.le_trans (by decide) h4) plen (g := handleRequestWithdrawK) ?_)
+  rw [kind]
+  refine ⟨(), ?t, ?c, ?q⟩
+  case c =>
+    unfold handleRequestWithdrawK
+    svm_fwd using [strict4 hv h4 nd PErr.aliasedAccounts, fwd_nav k (dp 3) s navFit, md.1, ck.1]
+  case q =>
+    refine (InsReceipt.read_eq_of_memStackOr span (fwd_log64 ..).mem fun _ _ h => h).trans ?_
+    simp only [wr_cap span, wr_unlock span, wr_request span, wr_pending span, md.2.1,
+      InsReceipt.read_eq_of_memStackOr span ck.1.mem fun _ _ h => h,
+      InsReceipt.read_eq_of_memStackOr span md.1.mem fun _ _ h => h]
+
+end Runs
 
 variable {P : AgavePolicy} {pid pool receipt owner mkt : Pubkey} {c : Chain} {ix : ByteArray} {sg : List Pubkey}
 
@@ -47,7 +248,7 @@ theorem ins_buf_cancel_exists (S : LocalTxSetup c (cancelMetas receipt owner) sg
   have fit : InsReceipt.size.toNat ≤ (S.slots.acct ⟨0, slot!⟩).data.size :=
     Nat.le_of_eq ((congrArg (·.data.size) ae).trans size).symm
   have pre : InsReceipt.read S.slots.sPre (AccountView.dataPtr (S.slots.slotPtr 0)) = recOf c receipt :=
-    (f.readStruct (svm_codec InsReceipt) fit).trans (congrArg (fun a : ChainAcct => InsReceipt.readBytes a.data) ae)
+    pre_view S ⟨0, slot!⟩ receipt (svm_codec InsReceipt) (Nat.le_of_eq size.symm)
   have h2 : 2 ≤ S.slots.specs.length := Nat.le_of_eq (txAccSpecs_length c (cancelMetas receipt owner) sg).symm
   have len : 1 ≤ (TxBuilderAuto.ixSlice S.slots).len.toNat := S.ixLen ▸ packet
   have tg : S.slots.sPre.readU8 (TxBuilderAuto.ixSlice S.slots).ptr = 5 :=
@@ -71,14 +272,14 @@ theorem ins_buf_cancel_exists (S : LocalTxSetup c (cancelMetas receipt owner) sg
       (S.room (by decide)) (stack_aligned S) wr sn ow dl mg ro (f.spanValid fit)
   obtain ⟨t, p, q⟩ := exists_exit_step_of_txExecution (P := P) S signed (W := dirtyData S.slots [⟨0, slot!⟩])
     ex (fun _ h => h) (by svm_slots_writable)
-  exact ⟨t, p, ((p.readback (S.metaWritable ⟨0, slot!⟩ rfl)).readStruct (svm_codec InsReceipt) fit).trans
+  exact ⟨t, p, (post_view p ⟨0, slot!⟩ receipt (svm_codec InsReceipt) (Nat.le_of_eq size.symm)).trans
     (q.trans (pre ▸ rfl))⟩
 
 /-- `RequestWithdraw` accounts: the pool, the writable receipt, its owner and the pool's market. -/
 def requestMetas (pool receipt owner mkt : Pubkey) : List TxAccMeta :=
   [⟨pool, false⟩, ⟨receipt, true⟩, ⟨owner, false⟩, ⟨mkt, false⟩]
 
-/-- Chain preconditions of a `RequestWithdraw` of `byteArrayReadU64 ix 1` shares against a delayed pool of either
+/-- Chain preconditions of a `RequestWithdraw` of `ixReq ix` shares against a delayed pool of either
     kind bound to the live Core market `mkt` (no pending-request condition). -/
 structure RequestReady (c : Chain) (pid pool receipt owner mkt : Pubkey) (ix : ByteArray) : Prop where
   tag : byteArrayRead ix 0 = 4
@@ -94,35 +295,22 @@ structure RequestReady (c : Chain) (pid pool receipt owner mkt : Pubkey) (ix : B
   recMagic : (recOf c receipt).magic = MAGIC_INS_RECPT
   bound : (recOf c receipt).pool = pool
   mine : (recOf c receipt).owner = owner
-  pos : 0 < byteArrayReadU64 ix 1
-  le : byteArrayReadU64 ix 1 ≤ (recOf c receipt).shares
+  pos : 0 < ixReq ix
+  le : ixReq ix ≤ (recOf c receipt).shares
   mktOwn : (c.acctOrEmpty mkt).owner = (poolOf c pool).core
   mktSize : Market.size.toNat ≤ (c.acctOrEmpty mkt).data.size
   mktMagic : (mktOf c mkt).magic = MAGIC_MARKET
   mktId : (mktOf c mkt).marketId = (poolOf c pool).marketId
   navFit : (poolOf c pool).kind = 0 → (mktOf c mkt).insurance.toNat + (mktOf c mkt).insFronted.toNat < 2 ^ 64
-  capFit : floorMulDiv (byteArrayReadU64 ix 1).toNat (navRec (poolOf c pool).kind (mktOf c mkt)).toNat
+  capFit : floorMulDiv (ixReq ix).toNat (navRec (poolOf c pool).kind (mktOf c mkt)).toNat
     (poolOf c pool).totalShares.toNat < 2 ^ 64
   slotFit : c.slot.toNat + (poolOf c pool).delay.toNat < 2 ^ 64
 
 /-- The receipt after a queued request of `ix`'s shares at `c`'s slot, pool and market. -/
 def requested (c : Chain) (pool mkt : Pubkey) (ix : ByteArray) (r : InsReceipt) : InsReceipt :=
-  { r with pending := byteArrayReadU64 ix 1, requestSlot := c.slot, unlock := c.slot + (poolOf c pool).delay,
-           exitCap := UInt64.ofNat (floorMulDiv (byteArrayReadU64 ix 1).toNat
+  { r with pending := ixReq ix, requestSlot := c.slot, unlock := c.slot + (poolOf c pool).delay,
+           exitCap := UInt64.ofNat (floorMulDiv (ixReq ix).toNat
              (navRec (poolOf c pool).kind (mktOf c mkt)).toNat (poolOf c pool).totalShares.toNat) }
-
-/-- A decidable guard on a serialized read, from the read's chain value. -/
-theorem dec_of {α : Type} {x a : α} {p : α → Prop} [DecidablePred p] (e : x = a) (h : p a) : decide (p x) = true :=
-  decide_eq_true (e ▸ h)
-
-/-- The serialized data length of a slot is at least any width its account data covers. -/
-theorem len_ge {ms : List TxAccMeta} {n k : Nat} {hk : k < n} {b : TxSlotBundle c ms sg ix pid n}
-    (f : SlotFacts b k hk) {w : UInt64} (fit : w.toNat ≤ (b.acct ⟨k, hk⟩).data.size) :
-    decide (b.sPre.readU64 (b.slotPtr k + ABI.accDataLenOffset) ≥ w) = true := by
-  have lt := f.fits
-  refine decide_eq_true (UInt64.le_iff_toNat_le.mpr ?_)
-  rw [f.dataLen, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-  exact fit
 
 local macro "rslot!" : term => `(by simp [requestMetas])
 local notation "σ" S:max => TxSlotBundle.sPre (LocalTxSetup.slots S)
@@ -146,20 +334,17 @@ theorem ins_buf_request_withdraw_exists (S : LocalTxSetup c RM sg ix pid) (signe
   have z1 : (S.slots.acct ⟨1, rslot!⟩).data.size = InsReceipt.size.toNat := (congrArg (·.data.size) a1).trans R.recSize
   have z3 : Market.size.toNat ≤ (S.slots.acct ⟨3, rslot!⟩).data.size := a3 ▸ R.mktSize
   have eP : InsPool.read S.slots.sPre (AccountView.dataPtr (S.slots.slotPtr 0)) = poolOf c pool :=
-    (f0.readStruct (svm_codec InsPool) z0).trans
-      (congrArg (fun a : ChainAcct => InsPool.readBytes a.data) a0)
+    pre_view S ⟨0, rslot!⟩ pool (svm_codec InsPool) R.poolSize
   have eR : InsReceipt.read S.slots.sPre (AccountView.dataPtr (S.slots.slotPtr 1)) = recOf c receipt :=
-    (f1.readStruct (svm_codec InsReceipt) (Nat.le_of_eq z1.symm)).trans
-      (congrArg (fun a : ChainAcct => InsReceipt.readBytes a.data) a1)
+    pre_view S ⟨1, rslot!⟩ receipt (svm_codec InsReceipt) (Nat.le_of_eq R.recSize.symm)
   have eM : Market.read S.slots.sPre (AccountView.dataPtr (S.slots.slotPtr 3)) = mktOf c mkt :=
-    (f3.readStruct (svm_codec Market) z3).trans
-      (congrArg (fun a : ChainAcct => Market.readBytes a.data) a3)
-  have eReq : S.slots.sPre.readU64 ((TxBuilderAuto.ixSlice S.slots).ptr + 1) = byteArrayReadU64 ix 1 :=
-    S.ixWord 1 R.len
+    pre_view S ⟨3, rslot!⟩ mkt (svm_codec Market) R.mktSize
+  have eReq : S.slots.sPre.readU64 ((TxBuilderAuto.ixSlice S.slots).ptr + ixShares) = ixReq ix :=
+    S.ixWord ixShares R.len
   have packet : 0 < ix.size := Nat.lt_of_lt_of_le (by decide) R.len
   have h4 : 4 ≤ S.slots.specs.length := Nat.le_of_eq (txAccSpecs_length c RM sg).symm
   have kE : (σ S).readU8 ((dp S 0) + InsPoolOff.poolKind) = (poolOf c pool).kind :=
-    (pool_kind _ _).trans (congrArg InsPool.kind eP)
+    (views_match _ _).2.2.trans (congrArg InsPool.kind eP)
   have dE : (σ S).readU64 ((dp S 0) + InsPoolOff.withdrawDelaySlots) = (poolOf c pool).delay :=
     congrArg InsPool.delay eP
   have tE : (σ S).readU64 ((dp S 0) + InsPoolOff.totalShares) = (poolOf c pool).totalShares :=
@@ -202,13 +387,13 @@ theorem ins_buf_request_withdraw_exists (S : LocalTxSetup c RM sg ix pid) (signe
     ((congrArg _ (u64_add_0 _).symm).trans (S.ixByte 0 packet)).trans R.tag
   have dl : ((σ S).readU64 (S.slots.slotPtr 1 + ABI.accDataLenOffset) == InsRecOff.size) = true :=
     beq_iff_eq.mpr (f1.dataLen.trans (congrArg UInt64.ofNat z1))
-  have pos : decide ((σ S).readU64 ((TxBuilderAuto.ixSlice S.slots).ptr + 1) > 0) = true :=
+  have pos : decide ((σ S).readU64 ((TxBuilderAuto.ixSlice S.slots).ptr + ixShares) > 0) = true :=
     dec_of (p := (0 < ·)) eReq R.pos
   have dly : decide ((σ S).readU64 ((dp S 0) + InsPoolOff.withdrawDelaySlots) > 0) = true :=
     dec_of (p := (0 < ·)) dE R.delay
   have tot : decide ((σ S).readU64 ((dp S 0) + InsPoolOff.totalShares) > 0) = true :=
     dec_of (p := (0 < ·)) tE R.total
-  have le : decide ((σ S).readU64 ((TxBuilderAuto.ixSlice S.slots).ptr + 1) ≤
+  have le : decide ((σ S).readU64 ((TxBuilderAuto.ixSlice S.slots).ptr + ixShares) ≤
       (σ S).readU64 ((dp S 1) + InsRecOff.shares)) = true := by
     rw [eReq, sE]
     exact decide_eq_true R.le
@@ -216,7 +401,7 @@ theorem ins_buf_request_withdraw_exists (S : LocalTxSetup c RM sg ix pid) (signe
       ((σ S).readU64 ((dp S 3) + MktOff.insFronted)).toNat < 2 ^ 64 := by
     rw [iE, fE]
     exact R.navFit
-  have capFit : floorMulDiv ((σ S).readU64 ((TxBuilderAuto.ixSlice S.slots).ptr + 1)).toNat
+  have capFit : floorMulDiv ((σ S).readU64 ((TxBuilderAuto.ixSlice S.slots).ptr + ixShares)).toNat
       (navOf (poolOf c pool).kind (σ S) (dp S 3)).toNat
       ((σ S).readU64 ((dp S 0) + InsPoolOff.totalShares)).toNat < 2 ^ 64 := by
     rw [eReq, nE, tE]
@@ -232,8 +417,8 @@ theorem ins_buf_request_withdraw_exists (S : LocalTxSetup c RM sg ix pid) (signe
     (f1.spanValid (Nat.le_of_eq z1.symm))
   obtain ⟨t, p, q⟩ := exists_exit_step_of_txExecution (P := P) S signed (W := dirtyData S.slots [⟨1, rslot!⟩])
     ex (fun _ h => h) (by svm_slots_writable)
-  refine ⟨t, p, ((p.readback (S.metaWritable ⟨1, rslot!⟩ rfl)).readStruct (svm_codec InsReceipt)
-    (Nat.le_of_eq z1.symm)).trans (q.trans ?_)⟩
+  refine ⟨t, p, (post_view p ⟨1, rslot!⟩ receipt (svm_codec InsReceipt)
+    (Nat.le_of_eq R.recSize.symm)).trans (q.trans ?_)⟩
   rw [eR, eReq, dE, tE, nE]
   rfl
 

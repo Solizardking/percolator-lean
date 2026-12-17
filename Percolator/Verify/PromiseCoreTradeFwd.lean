@@ -1,51 +1,310 @@
 /-
   Percolator.Verify.PromiseCoreTradeFwd
-  Forward existence of the compiled Core `Trade` (`Op 11`), mode 1, FULL bilateral close, incl. the off-mark
-  close of #199. Every proof is closed: no hypothesis is an execution fact.
-  * `tradeCore_close_fwd`: from the staged entry state the compiled `tradeCore` SUCCEEDS and ends `Closed`.
+  Forward existence of the compiled Core `Trade` (`Op 11`), mode 1: a bilateral reduce-only close, PARTIAL or FULL
+  on each side, on or off the mark (#199). Every proof is closed: no hypothesis is an execution fact.
+  * `handleTrade_wire`: under `TradeWire` the compiled handler passes every account, signer, owner, magic and link
+    check, stages its stack blocks and reaches `tradeCore` in a `Staged` state (continuation form). Scope: exactly
+    six accounts, an 18-byte instruction, mode byte `1`.
+  * `tradeCore_close_fwd`: from a staged state the compiled `tradeCore` SUCCEEDS and ends `Reduced`.
   * `core_dispatch_bilateral_reduce_close_exists`: over ANY chain and `LocalTxSetup` of the six `Trade` accounts
-    meeting `TradeWire` and `CloseHyps`, compiled `Core.dispatch` returns `.ok`, the transaction is a
-    `ProgramAgaveStep` (`ExitStep`) confined to the DEX, market and two portfolios, and the COMMITTED market is
-    `bilatMkt` (two fewer active legs). In the run's post-state `t` both leg slots are zeroed and each
-    `lockedMm` is back in `capital` (`Closed`). The portfolios are not read back from the committed chain here.
-  Scope (premises, see `CloseHyps`): both legs settled (`entryK = k`, `posPnl = 0`), unreduced sides
-  (`oi = rawBasis`, no ADL), both legs closed whole at one `qty`, `SyncFits` no-wrap bounds, the spread payer's
-  other slots inactive or flat. Partial closes, ADL-reduced sides and unsettled legs are NOT proved here.
-  The leg and header premises are stated on the records decoded from the serialized input (`S.slots.sPre`).
-  * `close_witness`: the premises hold together on one concrete chain, with an off-mark price.
+    meeting `TradeWire` and `ReduceHyps`, compiled `Core.dispatch` returns `.ok`, the transaction is an `ExitStep`
+    confined to the DEX, market and two portfolios, the COMMITTED market is `bilatMkt` (each side loses `qty`,
+    `activeLegs` drops by one per leg closed in full), and the run's post-state is `Reduced`: each leg slot is
+    zeroed iff closed in full and is its exact reduced record otherwise, and both headers are exact, spread
+    included. The portfolios are not read back from the committed chain here.
+  Scope (`ReduceHyps`): both legs the first match of the market and settled (`entryK = k`, `posPnl = 0`), unreduced
+  sides (`oi = rawBasis`, no ADL), `0 < qty ≤ rawBasis` on each side, `SyncFits` no-wrap bounds. OFF the mark the
+  spread payer's own leg must be closed in FULL (`PayerOk`), while the receiver may close partially.
+  NOT proved here: an off-mark reduce whose payer keeps an open leg, ADL-reduced sides, unsettled legs.
+  * `close_witness`: the premises hold on two concrete chains, `wChain 2` (partial off-mark reduce) and `wChain 1`
+    (full off-mark reduce).
 -/
-import Percolator.Verify.PromiseCoreTradePrefixFwd
+import Percolator.Verify.PromiseCoreKernelFwd
 
 namespace Percolator.Verify.PromiseCoreKernelFwd
 
-open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs Percolator.Core.Kernels
-open Percolator.Core.Kernels.Specs TxForward ConstructiveChainAuto ConstructiveExitAuto
+open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ExecAuto Percolator.Core.Kernels
+open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps TxForward ConstructiveChainAuto ConstructiveExitAuto
 open Percolator.Verify.TypedChainComposition (route dispatch_eq_route)
-/-- **`tradeCore`, mode 1, full bilateral close (incl. the off-mark close of #199).** From the staged entry state
-    the compiled `tradeCore` SUCCEEDS and ends `Closed`. -/
-theorem tradeCore_close_fwd {d m pL pS iL iS args kp : UInt64} (q : QFrame d m pL pS) (hiL : iL.toNat < 8)
+
+/-! ## 1. The `handleTrade` wire: account prefix and stack staging -/
+/-- The `tradeCore` entry state `s` staged by `handleTrade` from the serialized input `s0`: all non-stack memory
+    is preserved (`base`, an empty write wall), 256 bytes of aligned stack remain, the slot is unchanged, and the
+    `TradeArgs` block at `args` holds the market key pointer `kp`, mode `1`, `allowWideClose = 1`, `qty`, `px`. -/
+structure Staged (s0 s : SvmState) (args kp qty px : UInt64) : Prop where
+  base : MemStackOr s0 s (fun _ => False)
+  room : StackRoom s 256
+  align : s.stackSp.toNat % 8 = 0
+  slot : s.slot = s0.slot
+  aKey : s.readU64 (args + TradeArgs.mktKeyOff) = kp
+  aMode : s.readU8 (args + TradeArgs.modeOff) = 1
+  aWide : s.readU8 (args + TradeArgs.allowWideCloseOff) = 1
+  aQty : s.readU64 (args + TradeArgs.qtyOff) = qty
+  aPx : s.readU64 (args + TradeArgs.execPriceOff) = px
+/-- The six `Trade` accounts: DEX, market, long portfolio, its owner, short portfolio, its owner. -/
+def tradeMetas (dex mkt pL oL pS oS : Pubkey) : List TxAccMeta :=
+  [⟨dex, true⟩, ⟨mkt, true⟩, ⟨pL, true⟩, ⟨oL, false⟩, ⟨pS, true⟩, ⟨oS, false⟩]
+theorem allocAt (p size sz : UInt64) (s : SvmState) (hk : (size + 7 &&& 0xFFFFFFFFFFFFFFF8) = sz)
+    (h : s.stackSp.toNat = p.toNat + sz.toNat) : stackAlloc size s = .ok p { s with stackSp := p } :=
+  (stackAlloc_ok_iff ..).mpr ⟨UInt64.toNat_inj.mp (by
+    rw [hk, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega))]
+    omega), rfl⟩
+theorem so64 {s0 s : SvmState} (h : MemStackOr s0 s (fun _ => False)) (a v : UInt64)
+    (b : a.toNat + 8 ≤ STACK_MEM_HI.toNat) : MemStackOr s0 (s.writeU64 a v) (fun _ => False) :=
+  h.trans_same (WireAuto.CpiBufAuto.stackOnly_writeU64 v b)
+theorem so8 {s0 s : SvmState} (h : MemStackOr s0 s (fun _ => False)) (a : UInt64) (v : UInt8)
+    (b : a.toNat + 1 ≤ STACK_MEM_HI.toNat) : MemStackOr s0 (s.writeU8 a v) (fun _ => False) :=
+  h.trans_same (WireAuto.CpiBufAuto.stackOnly_writeU8 v b)
+theorem soSp {s0 s : SvmState} (h : MemStackOr s0 s (fun _ => False)) (p : UInt64) :
+    MemStackOr s0 { s with stackSp := p } (fun _ => False) := h
+/-- Skip one disjoint 8-byte stack write under an 8-byte read (literal addresses). -/
+local macro "sk" : term => `(SvmState.readU64_writeU64_disjoint _ _ _ _ (by decide) (by decide) (by decide))
+set_option hygiene false in
+/-- Wire syntax: the six metas over the ambient keys, a slot-bound proof, account and data pointer of slot `i`. -/
+scoped notation "M₆" => tradeMetas dex mkt pL oL pS oS
+scoped macro "slot!" : term => `(by simp [tradeMetas])
+scoped notation "ptr" S:max i:max => TxSlotBundle.slotPtr (LocalTxSetup.slots S) i
+scoped notation "dat" S:max i:max => AccountView.dataPtr (TxSlotBundle.slotPtr (LocalTxSetup.slots S) i)
+section Wire
+variable {c : Chain} {signers : List Pubkey} {ix : ByteArray} {pid dex mkt pL oL pS oS : Pubkey}
+theorem unpack_ok (S : LocalTxSetup c M₆ signers ix pid) :
+    TxExecState (fun _ => False) (TradePrefixAccs.unpack ACC_MEM_LO) S.slots.sPre
+      (ptr S 0, ptr S 1, ptr S 2, ptr S 3, ptr S 4, ptr S 5, TxBuilderAuto.ixSlice S.slots, S.slots.progIdPtr)
+      S.slots.sPre := by
+  apply fwd_of_eq
+  have hp := (fwd_parse6 S.slots (Nat.le_refl 6)).run
+  have nd (k : Nat) (hk : k < 6) : requireNonDup (ptr S k) PErr.aliasedAccounts S.slots.sPre = .ok () S.slots.sPre :=
+    (AccountView.requireNonDup_ok_iff ..).mpr ⟨(S.facts k hk).marker, rfl⟩
+  unfold TradePrefixAccs.unpack
+  refine (bind_ok_iff ..).mpr ⟨_, _, hp, (bind_ok_iff ..).mpr ⟨_, _, nd 0 (by decide), (bind_ok_iff ..).mpr
+    ⟨_, _, nd 1 (by decide), (bind_ok_iff ..).mpr ⟨_, _, nd 2 (by decide), (bind_ok_iff ..).mpr
+    ⟨_, _, nd 3 (by decide), (bind_ok_iff ..).mpr ⟨_, _, nd 4 (by decide), (bind_ok_iff ..).mpr
+    ⟨ptr S 5, _, ?_, rfl⟩⟩⟩⟩⟩⟩⟩
+  exact (AccountView.resolveDup_ok_iff ..).mpr ⟨rfl, .inl ⟨(S.facts 5 slot!).marker, rfl⟩⟩
+/-- Wire premises of a 6-account mode-1 `Trade`: instruction bytes, both owners sign, the four state accounts are
+    program-owned with exact sizes, and the decoded input records carry the magics, DEX links and owners. -/
+structure TradeWire (S : LocalTxSetup c M₆ signers ix pid) (D : Dex) (M : Market) (HL HS : PortfolioHeader) :
+    Prop where
+  ix : ix.size = 18 ∧ byteArrayRead ix 1 = 1 ∧ byteArrayReadU64 ix 10 ≤ MAX_PRICE
+  sig : oL ∈ signers ∧ oS ∈ signers
+  own : ∀ k ∈ [dex, mkt, pL, pS], (c.acctOrEmpty k).owner = pid
+  size : (c.acctOrEmpty dex).data.size = Dex.size.toNat ∧ (c.acctOrEmpty mkt).data.size = Market.size.toNat ∧
+    (c.acctOrEmpty pL).data.size = PflOff.size.toNat ∧ (c.acctOrEmpty pS).data.size = PflOff.size.toNat
+  rd : Dex.read S.slots.sPre (dat S 0) = D
+  rm : Market.read S.slots.sPre (dat S 1) = M
+  hl : PortfolioHeader.read S.slots.sPre (dat S 2) = HL
+  hs : PortfolioHeader.read S.slots.sPre (dat S 4) = HS
+  magic : D.magic = MAGIC_DEX ∧ M.magic = MAGIC_MARKET ∧ HL.magic = MAGIC_PORTFOLIO ∧ HS.magic = MAGIC_PORTFOLIO
+  link : M.dex = dex ∧ HL.dex = dex ∧ HS.dex = dex ∧ HL.owner = oL ∧ HS.owner = oS
+theorem handleTrade_wire (S : LocalTxSetup c M₆ signers ix pid) {D : Dex} {M : Market} {HL HS : PortfolioHeader}
+    (w : TradeWire S D M HL HS) {Q : SvmState → Prop}
+    (core : ∀ s args, Staged S.slots.sPre s args (AccountView.keyPtr (ptr S 1)) (byteArrayReadU64 ix 2)
+      (byteArrayReadU64 ix 10) → ∃ t, tradeCore (dat S 0) (dat S 1) (dat S 2) (dat S 4) args s = .ok () t ∧ Q t) :
+    ∃ t, handleTrade ACC_MEM_LO S.slots.sPre = .ok () t ∧ Q t := by
+  obtain ⟨⟨len, mode, px⟩, sig, own, size, rd, rm, hl, hs, magic, link⟩ := w
+  have hp := unpack_ok S
+  have f₀ := S.facts 0 slot!
+  have f₁ := S.facts 1 slot!
+  have f₂ := S.facts 2 slot!
+  have f₃ := S.facts 3 slot!
+  have f₄ := S.facts 4 slot!
+  have f₅ := S.facts 5 slot!
+  have il := S.ixLen
+  rw [len] at il
+  have il10 : decide ((TxBuilderAuto.ixSlice S.slots).len ≥ 10) = true :=
+    decide_eq_true (UInt64.le_iff_toNat_le.mpr (il ▸ by decide))
+  have il18 : (TxBuilderAuto.ixSlice S.slots).len ≥ 18 := UInt64.le_iff_toNat_le.mpr (il ▸ by decide)
+  have g3 := f₃.signer_ne sig.1
+  have g5 := f₅.signer_ne sig.2
+  have w₀ := f₀.writable_ne (S.metaWritable ⟨0, slot!⟩ rfl)
+  have w₁ := f₁.writable_ne (S.metaWritable ⟨1, slot!⟩ rfl)
+  have w₂ := f₂.writable_ne (S.metaWritable ⟨2, slot!⟩ rfl)
+  have w₄ := f₄.writable_ne (S.metaWritable ⟨4, slot!⟩ rfl)
+  have kne : readPubkey S.slots.sPre (AccountView.keyPtr (ptr S 2)) ≠
+      readPubkey S.slots.sPre (AccountView.keyPtr (ptr S 4)) := by
+    rw [show readPubkey _ _ = _ from f₂.key, show readPubkey _ _ = _ from f₄.key]
+    exact S.key_ne (i := ⟨2, slot!⟩) (j := ⟨4, slot!⟩) (fun h => by cases h)
+  have o₀ := f₀.owned (own dex (by simp))
+  have o₁ := f₁.owned (own mkt (by simp))
+  have o₂ := f₂.owned (own pL (by simp))
+  have o₄ := f₄.owned (own pS (by simp))
+  have l₀ := (f₀.dataLen.trans (congrArg UInt64.ofNat size.1)).trans (UInt64.ofNat_toNat ..)
+  have l₁ := (f₁.dataLen.trans (congrArg UInt64.ofNat size.2.1)).trans (UInt64.ofNat_toNat ..)
+  have l₂ := (f₂.dataLen.trans (congrArg UInt64.ofNat size.2.2.1)).trans (UInt64.ofNat_toNat ..)
+  have l₄ := (f₄.dataLen.trans (congrArg UInt64.ofNat size.2.2.2)).trans (UInt64.ofNat_toNat ..)
+  have g₀ : S.slots.sPre.readU32 (dat S 0) = MAGIC_DEX :=
+    u64_add_0 (dat S 0) ▸ (congrArg Dex.magic rd).trans magic.1
+  have g₁ : S.slots.sPre.readU32 (dat S 1) = MAGIC_MARKET :=
+    u64_add_0 (dat S 1) ▸ (congrArg Market.magic rm).trans magic.2.1
+  have g₂ : S.slots.sPre.readU32 (dat S 2) = MAGIC_PORTFOLIO :=
+    u64_add_0 (dat S 2) ▸ (congrArg PortfolioHeader.magic hl).trans magic.2.2.1
+  have g₄ : S.slots.sPre.readU32 (dat S 4) = MAGIC_PORTFOLIO :=
+    u64_add_0 (dat S 4) ▸ (congrArg PortfolioHeader.magic hs).trans magic.2.2.2
+  have k1 : readPubkey S.slots.sPre ((dat S 1) + Market.dexOff) =
+      readPubkey S.slots.sPre (AccountView.keyPtr (ptr S 0)) :=
+    (congrArg Market.dex rm).trans (link.1.trans f₀.key.symm)
+  have k2 : readPubkey S.slots.sPre ((dat S 2) + PortfolioHeader.dexOff) =
+      readPubkey S.slots.sPre (AccountView.keyPtr (ptr S 0)) :=
+    (congrArg PortfolioHeader.dex hl).trans (link.2.1.trans f₀.key.symm)
+  have k3 : readPubkey S.slots.sPre ((dat S 4) + PortfolioHeader.dexOff) =
+      readPubkey S.slots.sPre (AccountView.keyPtr (ptr S 0)) :=
+    (congrArg PortfolioHeader.dex hs).trans (link.2.2.1.trans f₀.key.symm)
+  have k4 : readPubkey S.slots.sPre ((dat S 2) + PortfolioHeader.ownerOff) =
+      readPubkey S.slots.sPre (AccountView.keyPtr (ptr S 3)) :=
+    (congrArg PortfolioHeader.owner hl).trans (link.2.2.2.1.trans f₃.key.symm)
+  have k5 : readPubkey S.slots.sPre ((dat S 4) + PortfolioHeader.ownerOff) =
+      readPubkey S.slots.sPre (AccountView.keyPtr (ptr S 5)) :=
+    (congrArg PortfolioHeader.owner hs).trans (link.2.2.2.2.trans f₅.key.symm)
+  have pv := S.ixWord 10 (len ▸ by decide)
+  have qv := S.ixWord 2 (len ▸ by decide)
+  have pxr : decide (S.slots.sPre.readU64 ((TxBuilderAuto.ixSlice S.slots).ptr + 10) ≤ MAX_PRICE) = true :=
+    decide_eq_true (pv.symm ▸ px)
+  have md : S.slots.sPre.readU8 ((TxBuilderAuto.ixSlice S.slots).ptr + 1) = 1 :=
+    (S.ixByte 1 (len ▸ by decide)).trans mode
+  have hn : S.slots.sPre.readU64 ACC_MEM_LO = 6 := by
+    obtain ⟨n, s1, h1, h2⟩ := (bind_ok_iff ..).mp (fwd_parseIxOnly S.slots).run
+    obtain ⟨rfl, rfl⟩ := (rawLoadU64_ok_iff ..).mp h1
+    obtain ⟨_, _, _, h3⟩ := (bind_ok_iff ..).mp h2
+    obtain ⟨_, _, _, h4⟩ := (bind_ok_iff ..).mp h3
+    exact (congrArg (·.1) ((pure_ok_iff ..).mp h4).1).symm
+  have sp : S.slots.sPre.stackSp = STACK_MEM_HI := rfl
+  clear rd rm hl hs
+  unfold handleTrade
+  generalize hsP : TxSlotBundle.sPre S.slots = sPre at *
+  generalize TxBuilderAuto.ixSlice S.slots = ixs at *
+  show ∃ t, _ = SvmStep.ok () t ∧ _
+  iterate 26 svm_fwd_step using [hp]
+  subst hsP
+  rw [md, qv, pv]
+  refine unitRun ?_
+  refine ExecOk.bind_of_eq (allocAt (STACK_MEM_HI - 8) 8 8 _ (by decide)
+    (sp ▸ (by decide : STACK_MEM_HI.toNat = (STACK_MEM_HI - 8).toNat + (8 : UInt64).toNat))) ?_
+  refine ExecOk.bind_of_eq rfl ?_
+  refine ExecOk.bind_of_eq (allocAt (STACK_MEM_HI - 48) 40 40 _ (by decide)
+    (by decide : (STACK_MEM_HI - 8).toNat = (STACK_MEM_HI - 48).toNat + (40 : UInt64).toNat)) ?_
+  iterate 5 refine ExecOk.bind_of_eq rfl ?_
+  refine ExecOk.bind_of_eq (allocAt (STACK_MEM_HI - 88) 40 40 _ (by decide)
+    (by decide : (STACK_MEM_HI - 48).toNat = (STACK_MEM_HI - 88).toNat + (40 : UInt64).toNat)) ?_
+  iterate 6 refine ExecOk.bind_of_eq rfl ?_
+  rw [ite_eq_right (by decide)]
+  refine (fun st => let ⟨t, run, post⟩ := core _ (STACK_MEM_HI - 88) st
+    ⟨(), t, run, post⟩) ⟨?_, ?_, ?_, ?_, ?_, rfl, rfl, ?_, ?_⟩
+  · iterate 3 refine so64 ?_ _ _ (by decide)
+    refine so8 ?_ _ _ (by decide)
+    iterate 2 refine so64 ?_ _ _ (by decide)
+    refine soSp ?_ _
+    iterate 5 refine so64 ?_ _ _ (by decide)
+    refine soSp ?_ _
+    refine so64 ?_ _ _ (by decide)
+    exact soSp (MemStackOr.refl _ _) _
+  · exact (by decide : 256 ≤ (STACK_MEM_HI - 88).toNat ∧ (STACK_MEM_HI - 88).toNat ≤ STACK_MEM_HI.toNat)
+  · exact (by decide : (STACK_MEM_HI - 88).toNat % 8 = 0)
+  · rfl
+  · exact Eq.trans sk (Eq.trans sk (Eq.trans sk ((readU64_writeU8_field_disj _ _ _ _ _ (by decide) (by decide)
+      (by decide)).trans (Eq.trans sk (SvmState.readU64_writeU64_same _ _ _)))))
+  · exact Eq.trans sk (Eq.trans sk (SvmState.readU64_writeU64_same _ _ _))
+  · exact Eq.trans sk (SvmState.readU64_writeU64_same _ _ _)
+end Wire
+
+/-! ## 2. Reduce premises and post-state -/
+/-- Header and leg of one side after the two syncs of a reduce by `qty` at slot `cur`: the settle-sync against `M`,
+    then the debit by `qty` re-synced against the reduced market. -/
+def redHdr (H : PortfolioHeader) (L : Leg) (M : Market) (cur qty : UInt64) : PortfolioHeader :=
+  refHdr (refHdr H L M) (debitLeg (refLeg H L M cur) qty) (sideMkt M qty)
+def redLeg (H : PortfolioHeader) (L : Leg) (M : Market) (cur qty : UInt64) : Leg :=
+  refLeg (refHdr H L M) (debitLeg (refLeg H L M cur) qty) (sideMkt M qty) cur
+/-- The spread word moved between the two capitals. -/
+def spreadOf (qty px mark : UInt64) : UInt64 := .ofNat (spreadNat qty px mark)
+/-- The reduced leg keeps `active` and `posPnl`, loses `qty` of basis, and a leg closed in full is flat with no lock. -/
+theorem redLeg_facts (H : PortfolioHeader) (L : Leg) (M : Market) (cur qty : UInt64) :
+    (redLeg H L M cur qty).active = L.active ∧ (redLeg H L M cur qty).posPnl = L.posPnl ∧
+      (redLeg H L M cur qty).rawBasis = L.rawBasis - qty ∧
+      (L.rawBasis = qty → (redLeg H L M cur qty).side = SIDE_FLAT ∧ (redLeg H L M cur qty).lockedMm = 0) := by
+  have z0 : ∀ o c t : UInt64, (lockRebal o 0 c t).1 = 0 := fun o c t => by grind [lockRebal]
+  unfold redLeg debitLeg
+  split
+  · refine ⟨rfl, rfl, rfl, fun _ => ⟨rfl, ?_⟩⟩
+    show (lockRebal _ (UInt64.ofNat (newMarginNat _ _ _)) _ _).1 = 0
+    rw [(flat_margin rfl _ _).2]
+    exact z0 _ _ _
+  · exact ⟨rfl, rfl, rfl, fun e => absurd e ‹_›⟩
+/-- Gate premise of the spread payer. Scope: its leg is closed in FULL and every other slot of its portfolio is
+    inactive or flat (so the freshness loop reads no market), and the IM left fits under total capital net of the
+    spread `sp`. A payer that keeps an open leg is NOT covered. -/
+def PayerOk (p i : UInt64) (s : SvmState) (cur : UInt64) (H : PortfolioHeader) (L : Leg) (M : Market) (qty : UInt64)
+    (sp : Nat) : Prop :=
+  L.rawBasis = qty ∧ (redHdr H L M cur qty).totalIm.toNat + sp ≤
+    (redHdr H L M cur qty).capital.toNat + (redHdr H L M cur qty).totalLockedMm.toNat ∧
+  ∀ j : UInt64, j.toNat < 8 → j ≠ i →
+    (Leg.read s (legPtrAt p j)).active = 0 ∨ (Leg.read s (legPtrAt p j)).side = SIDE_FLAT
+/-- Premises of a mode-1 bilateral reduce of `qty` at `px` (PARTIAL or FULL, each side on its own), on the typed
+    records decoded from the serialized input `s` at slot `cur`. The spread is funded from the payer's free capital
+    after the reduce (`pay`), and off the mark the payer meets `PayerOk` (`gate`). -/
+structure ReduceHyps (pL pS iL iS kp : UInt64) (s : SvmState) (cur : UInt64) (M : Market) (HL : PortfolioHeader)
+    (LL : Leg) (HS : PortfolioHeader) (LS : Leg) (qty px : UInt64) : Prop where
+  vKey : SpanValid kp 32
+  key : readPubkey s kp = LL.market ∧ LS.market = LL.market
+  status : M.status = STATUS_ACTIVE ∨ M.status = STATUS_WINDDOWN
+  hitL : LegMatch s pL M.marketId iL ∧ ∀ j : UInt64, j.toNat < iL.toNat → ¬ LegMatch s pL M.marketId j
+  hitS : LegMatch s pS M.marketId iS ∧ ∀ j : UInt64, j.toNat < iS.toNat → ¬ LegMatch s pS M.marketId j
+  side : LL.side = SIDE_LONG ∧ LS.side = SIDE_SHORT
+  settled : LL.entryK = M.kLong ∧ LL.posPnl = 0 ∧ LS.entryK = M.kShort ∧ LS.posPnl = 0
+  fitL : SyncFits LL M HL
+  fitS : SyncFits LS M HS
+  size : 0 < qty ∧ qty ≤ LL.rawBasis ∧ qty ≤ LS.rawBasis
+  unred : M.oiLong = M.rawBasisLong ∧ M.oiShort = M.rawBasisShort ∧ LL.rawBasis ≤ M.rawBasisLong ∧
+    LS.rawBasis ≤ M.rawBasisShort
+  act : (if LL.rawBasis = qty then 1 else 0) + (if LS.rawBasis = qty then 1 else 0) ≤ M.activeLegs.toNat
+  spread : spreadNat qty px M.markPrice < 2 ^ 64
+  pay : if px > M.markPrice then spreadNat qty px M.markPrice ≤ (redHdr HS LS M cur qty).capital.toNat ∧
+      (redHdr HL LL M cur qty).capital.toNat + spreadNat qty px M.markPrice < 2 ^ 64
+    else spreadNat qty px M.markPrice ≤ (redHdr HL LL M cur qty).capital.toNat ∧
+      (redHdr HS LS M cur qty).capital.toNat + spreadNat qty px M.markPrice < 2 ^ 64
+  gate : px ≠ 0 → px ≠ M.markPrice →
+    if px > M.markPrice then PayerOk pS iS s cur HS LS M qty (spreadNat qty px M.markPrice)
+    else PayerOk pL iL s cur HL LL M qty (spreadNat qty px M.markPrice)
+/-- Exact post-state of the reduce: only the four accounts are written, the market is `bilatMkt`, each leg slot is
+    zeroed when closed in full and is its `redLeg` otherwise, and each header is its `redHdr` with the spread moved
+    between the two capitals (the short side pays above the mark, the long side below). -/
+def Reduced (d m pL pS iL iS : UInt64) (s t : SvmState) (cur : UInt64) (M : Market) (HL : PortfolioHeader) (LL : Leg)
+    (HS : PortfolioHeader) (LS : Leg) (qty px : UInt64) : Prop :=
+  MemStackOr s t (fun x => inSpan d Dex.size x ∨ inSpan m Market.size x ∨ inSpan pL PflOff.size x ∨
+    inSpan pS PflOff.size x) ∧
+  Market.read t m = bilatMkt M LL LS qty ∧
+  Leg.read t (legPtrAt pL iL) = (if LL.rawBasis = qty then zeroLeg else redLeg HL LL M cur qty) ∧
+  Leg.read t (legPtrAt pS iS) = (if LS.rawBasis = qty then zeroLeg else redLeg HS LS M cur qty) ∧
+  PortfolioHeader.read t pL = (if px > M.markPrice
+    then { redHdr HL LL M cur qty with capital := (redHdr HL LL M cur qty).capital + spreadOf qty px M.markPrice }
+    else { redHdr HL LL M cur qty with capital := (redHdr HL LL M cur qty).capital - spreadOf qty px M.markPrice }) ∧
+  PortfolioHeader.read t pS = (if px > M.markPrice
+    then { redHdr HS LS M cur qty with capital := (redHdr HS LS M cur qty).capital - spreadOf qty px M.markPrice }
+    else { redHdr HS LS M cur qty with capital := (redHdr HS LS M cur qty).capital + spreadOf qty px M.markPrice })
+
+/-! ## 3. `tradeCore`, mode 1, and the dispatch headline -/
+/-- **`tradeCore`, mode 1, bilateral reduce (partial or full, on or off the mark).** From the staged entry state
+    the compiled `tradeCore` SUCCEEDS and ends `Reduced`. -/
+theorem tradeCore_close_fwd {d m pL pS iL iS args kp cur : UInt64} (q : QFrame d m pL pS) (hiL : iL.toNat < 8)
     (hiS : iS.toNat < 8) {s0 s : SvmState} {D : Dex} {M : Market} {HL HS : PortfolioHeader} {LL LS : Leg}
     {qty px : UInt64} (u0 : Duo d m pL pS iL iS s0 s0 D M HL LL HS LS) (st : Staged s0 s args kp qty px)
-    (h : CloseHyps pL pS iL iS kp s0 M HL LL HS LS qty px) :
-    ∃ t, tradeCore d m pL pS args s = .ok () t ∧ Closed d m pL pS iL iS s0 t M HL LL HS LS qty px := by
+    (hc : s0.slot = cur) (h : ReduceHyps pL pS iL iS kp s0 cur M HL LL HS LS qty px) :
+    ∃ t, tradeCore d m pL pS args s = .ok () t ∧ Reduced d m pL pS iL iS s0 t cur M HL LL HS LS qty px := by
   refine unitRun ?_
-  obtain ⟨base, room, align, aKey, aMode, aWide, aQty, aPx⟩ := st
+  obtain ⟨base, room, align, slot, aKey, aMode, aWide, aQty, aPx⟩ := st
   have u := u0.stack q hiL hiS base
   obtain ⟨v, sp0⟩ : ∃ v, s.stackSp = v := ⟨_, rfl⟩
   have c := u.cl
   have actL : LL.active ≠ 0 := u0.ll ▸ h.hitL.1.1
   have actS : LS.active ≠ 0 := u0.ls ▸ h.hitS.1.1
-  obtain ⟨cur, hcur⟩ : ∃ cur, s.slot = cur := ⟨_, rfl⟩
-  obtain ⟨vKey, key, status, hitL, hitS, side, settled, fitL, fitS, full,
-    unred, act, spread, pay, gate⟩ := h
+  have hcur := slot.trans hc
+  obtain ⟨vKey, key, status, hitL, hitS, side, settled, fitL, fitS, hq, unred, act, spread, pay, gate⟩ := h
   unfold tradeCore TradeArgs.get_mktKey TradeArgs.get_mode TradeArgs.get_allowWideClose TradeArgs.get_qty
     TradeArgs.get_execPrice TradeArgs.get_freshCtx
   repeat kt
   rw [aQty, aMode, aPx, aWide, aKey]
-  ktr (decide_eq_true full.2.2)
+  ktr (decide_eq_true hq.1)
   kt
   obtain ⟨_, t1, cert, rfl, sp1⟩ := TxForward.fwd_getClockSlot _ (room.mono (by decide)) align
-  refine seqK (clock_eq cert.run) ?_
+  refine ExecOk.bind_of_eq (clock_eq cert.run) ?_
   have u := u.stack q hiL hiS cert.mem
   have c := u.cl
   have room := room_sub40 room sp1
@@ -61,26 +320,29 @@ theorem tradeCore_close_fwd {d m pL pS iL iS args kp : UInt64} (q : QFrame d m p
   kt
   rw [ite_eq_right (by decide), ite_eq_left (by decide)]
   ktr (by simpa using status)
-  refine seqK (findLegLoop_fwd pL _ iL _ hiL ((hmL iL hiL).mpr hitL.1) fun j hj h =>
+  refine ExecOk.bind_of_eq (findLegLoop_fwd pL _ iL _ hiL ((hmL iL hiL).mpr hitL.1) fun j hj h =>
     hitL.2 j hj ((hmL j (by omega)).mp h)) ?_
-  refine seqK (findLegLoop_fwd pS _ iS _ hiS ((hmS iS hiS).mpr hitS.1) fun j hj h =>
+  refine ExecOk.bind_of_eq (findLegLoop_fwd pS _ iS _ hiS ((hmS iS hiS).mpr hitS.1) fun j hj h =>
     hitS.2 j hj ((hmS j (by omega)).mp h)) ?_
   ktr (Bool.and_eq_true_iff.mpr ⟨decide_eq_true (UInt64.lt_iff_toNat_lt.mpr hiL),
     decide_eq_true (UInt64.lt_iff_toNat_lt.mpr hiS)⟩)
-  refine seqK ((Leg.require_market_ok_iff ..).mpr ⟨(congrArg Leg.market u.ll).trans kT.symm, rfl⟩) ?_
-  refine seqK ((Leg.require_market_ok_iff ..).mpr ⟨(congrArg Leg.market u.ls).trans (key.2.trans kT.symm), rfl⟩) ?_
+  refine ExecOk.bind_of_eq ((Leg.require_market_ok_iff ..).mpr ⟨(congrArg Leg.market u.ll).trans kT.symm, rfl⟩) ?_
+  refine ExecOk.bind_of_eq
+    ((Leg.require_market_ok_iff ..).mpr ⟨(congrArg Leg.market u.ls).trans (key.2.trans kT.symm), rfl⟩) ?_
   kt
-  refine seqK rfl ?_
+  refine ExecOk.bind_of_eq rfl ?_
   rw [rSs]
   ktr (by simp [side.1, side.2])
-  obtain ⟨t2, run2, nM, nI, st2, -, hI2, c2, lf2⟩ := settleAndRefreshLeg_fwd q.l hiL cur false u.cl
+  obtain ⟨t2, run2, sy2⟩ := settleAndRefreshLeg_fwd q.l hiL cur false u.cl
     (room.mono (by omega)) fitL (fun _ _ => settled.1.trans (congrArg (kSideOf M) side.1).symm) settled.2.1
-  refine seqK run2 ?_
+  obtain ⟨st2, c2⟩ := sy2.ref
+  refine ExecOk.bind_of_eq run2 ?_
   have u := u.onL q hiL hiS c2
   have room := StackStep.room_after (need := 176) (k := 40) room st2
-  obtain ⟨t3, run3, nM', nI', st3, -, hI3, c3, lf3⟩ := settleAndRefreshLeg_fwd q.s hiS cur false u.cs
+  obtain ⟨t3, run3, sy3⟩ := settleAndRefreshLeg_fwd q.s hiS cur false u.cs
     (room.mono (by omega)) fitS (fun _ _ => settled.2.2.1.trans (congrArg (kSideOf M) side.2).symm) settled.2.2.2
-  refine seqK run3 ?_
+  obtain ⟨st3, c3⟩ := sy3.ref
+  refine ExecOk.bind_of_eq run3 ?_
   have u := u.onS q hiL hiS c3
   have room := StackStep.room_after (need := 136) (k := 40) room st3
   have c := u.cl
@@ -91,84 +353,68 @@ theorem tradeCore_close_fwd {d m pL pS iL iS args kp : UInt64} (q : QFrame d m p
   kt
   kt
   kt
-  refine seqK rfl ?_
+  refine ExecOk.bind_of_eq rfl ?_
   rw [rSr]
   kt
   kt
-  simp only [syncLeg, full.1, full.2.1, ← unred.1, ← unred.2.1]
-  refine seqK (sideCapAndRed_full _ _ _ full.2.2 unred.2.2.1) ?_
-  refine seqK (sideCapAndRed_full _ _ _ full.2.2 unred.2.2.2) ?_
-  obtain ⟨t4, run4, st4, u4⟩ := bilateralReduceCore_fwd q hiL hiS cur qty true u (room.mono (by omega))
-    full.1.symm full.2.1.symm ⟨unred.2.2.1, unred.2.2.2⟩ ⟨full.1.symm ▸ full.2.2, full.2.1.symm ▸ full.2.2⟩
-    ⟨full.1.symm ▸ unred.1 ▸ unred.2.2.1, full.2.1.symm ▸ unred.2.1 ▸ unred.2.2.2⟩
-    (by rw [show (syncLeg HL LL M cur nM nI).rawBasis = qty from full.1, unred.1])
-    (by rw [show (syncLeg HS LS M cur nM' nI').rawBasis = qty from full.2.1, unred.2.1]) act
-    (lock_ok lf2 fitL.2.2.2.2.1 fitL.2.2.2.2.2) (lock_ok lf3 fitS.2.2.2.2.1 fitS.2.2.2.2.2)
-  refine seqK run4 ?_
-  obtain ⟨HL2, eHL⟩ : ∃ h, h = closedHdr (syncHdr HL LL nM nI) (syncLeg HL LL M cur nM nI) := ⟨_, rfl⟩
-  obtain ⟨HS2, eHS⟩ : ∃ h, h = closedHdr (syncHdr HS LS nM' nI') (syncLeg HS LS M cur nM' nI') := ⟨_, rfl⟩
-  rw [← eHL, ← eHS] at u4
-  obtain ⟨capL, tlmL, imL⟩ := closed_facts lf2 fitL hI2 eHL
-  obtain ⟨capS, tlmS, imS⟩ := closed_facts lf3 fitS hI3 eHS
-  obtain ⟨t5, a, run5, -, ha, u5⟩ := applyExecSpread_fwd q.swap hiS hiL qty px u4.swap
-    (StackStep.room_after (need := 8) (k := 80) (room.mono (by omega)) st4) spread (by
-      rw [capS, capL]
-      exact pay)
-  refine seqK run5 ?_
+  rw [← unred.1, ← unred.2.1]
+  refine ExecOk.bind_of_eq (sideCapAndRed_fwd _ _ _ _ hq.1 hq.2.1 (unred.1 ▸ unred.2.2.1)) ?_
+  refine ExecOk.bind_of_eq (sideCapAndRed_fwd _ _ _ _ hq.1 hq.2.2 (unred.2.1 ▸ unred.2.2.2)) ?_
+  have nl : LS.side ≠ SIDE_LONG := side.2 ▸ by decide
+  have eL : rawOf LL M = M.rawBasisLong := ite_eq_left side.1
+  have eS : rawOf LS M = M.rawBasisShort := ite_eq_right nl
+  have fL2 := fitL.reduce (qty := qty) (side.1 ▸ by decide) ((ite_eq_left side.1).trans (unred.1.trans eL.symm))
+    ⟨hq.2.1, eL ▸ unred.2.2.1⟩ hq.1 cur
+  have fS2 := fitS.reduce (qty := qty) (side.2 ▸ by decide) ((ite_eq_right nl).trans (unred.2.1.trans eS.symm))
+    ⟨hq.2.2, eS ▸ unred.2.2.2⟩ hq.1 cur
+  obtain ⟨t4, run4, st4, u4⟩ := bilateralReduceCore_fwd q hiL hiS cur qty u (room.mono (by omega)) hq.1
+    ⟨hq.2.1, unred.2.2.1⟩ ⟨hq.2.2, unred.2.2.2⟩ ⟨unred.1, unred.2.1⟩ act fL2 fS2
+  refine ExecOk.bind_of_eq run4 ?_
+  have u4 : Duo d m pL pS iL iS s0 t4 D (bilatMkt M LL LS qty) (redHdr HL LL M cur qty) (redLeg HL LL M cur qty)
+    (redHdr HS LS M cur qty) (redLeg HS LS M cur qty) := u4
+  obtain ⟨t5, run5, -, a, ha, u5⟩ := applyExecSpread_fwd q.swap hiS hiL qty px u4.swap
+    (StackStep.room_after (need := 8) (k := 80) (room.mono (by omega)) st4) spread pay
+  refine ExecOk.bind_of_eq run5 ?_
   have u := u5.swap
   have c := u.cl
   have ha' : a.toNat = spreadNat qty px M.markPrice := ha
-  have hL : PortfolioHeader.read t5 pL = (if px > M.markPrice then { HL2 with capital := HL2.capital + a }
-    else { HL2 with capital := HL2.capital - a }) := u.hl
-  have hS : PortfolioHeader.read t5 pS = (if px > M.markPrice then { HS2 with capital := HS2.capital - a }
-    else { HS2 with capital := HS2.capital + a }) := u.hs
-  have gS : px > M.markPrice → ∀ fc, px ≠ 0 → px ≠ M.markPrice → requirePortfolioIm pS fc cur t5 = .ok () t5 :=
-    fun dir fc h0 hm => payer_gate pS iS fc cur _ t5 (hS.trans (ite_eq_left dir)) capS tlmS imS ha'
-      (Eq.mp (ite_eq_left dir) pay).1 fitS.2.2.2.2.1 fitS.2.2.2.2.2 (Eq.mp (ite_eq_left dir) (gate h0 hm))
-      (congrArg Leg.side u.ls) u.os
-  have gL : ¬ px > M.markPrice → ∀ fc, px ≠ 0 → px ≠ M.markPrice → requirePortfolioIm pL fc cur t5 = .ok () t5 :=
-    fun dir fc h0 hm => payer_gate pL iL fc cur _ t5 (hL.trans (ite_eq_right dir)) capL tlmL imL ha'
-      (Eq.mp (ite_eq_right dir) pay).1 fitL.2.2.2.2.1 fitL.2.2.2.2.2 (Eq.mp (ite_eq_right dir) (gate h0 hm))
-      (congrArg Leg.side u.ll) u.ol
-  have fin : ∀ s0, MemStackOr s0 t5 (Wall2 d m pL pS iL iS) → ∃ b t, (do
+  have fLf := redLeg_facts HL LL M cur qty
+  have fSf := redLeg_facts HS LS M cur qty
+  obtain rfl : a = spreadOf qty px M.markPrice := ofNat_of ha
+  have fin : ∃ b t, (do
       freeLegIfEmpty pL iL
-      freeLegIfEmpty pS iS) t5 = .ok b t ∧ Closed d m pL pS iL iS s0 t M HL LL HS LS qty px := by
-    intro s0 w0
+      freeLegIfEmpty pS iS) t5 = .ok b t ∧ Reduced d m pL pS iL iS s0 t cur M HL LL HS LS qty px := by
     obtain ⟨t6, run6, rel6⟩ := freeLegIfEmpty_fwd q.l iL hiL t5
-    have z6 := rel6.clear (by
-      rw [u.ll]
-      exact ⟨actL, rfl, rfl, settled.2.1, rfl⟩)
+    have z6 := released rel6 u.ll (fLf.1 ▸ actL) (fLf.2.1.trans settled.2.1) (by rw [fLf.2.2.1, sub_eq_zero]) fLf.2.2.2
     have w6 : MemStackOr t5 t6 (inSpan (legPtrAt pL iL) Leg.size) := fun x hx => rel6.memory x fun k => hx (.inr k)
     obtain ⟨-, h6, -, m6⟩ := legSlotFrame q.l hiL (wholeLegWrites rel6.memory)
     have o6 := other_of q.s q.ls (fun _ k => .inr (.inr (leg_in_pfl q.l hiL k))) w6
     obtain ⟨t7, run7, rel7⟩ := freeLegIfEmpty_fwd q.s iS hiS t6
-    have z7 := rel7.clear (by
-      rw [o6.2 iS hiS, u.ls]
-      exact ⟨actS, rfl, rfl, settled.2.2.2, rfl⟩)
+    have z7 := released rel7 ((o6.2 iS hiS).trans u.ls) (fSf.1 ▸ actS) (fSf.2.1.trans settled.2.2.2)
+      (by rw [fSf.2.2.1, sub_eq_zero]) fSf.2.2.2
     have w7 : MemStackOr t6 t7 (inSpan (legPtrAt pS iS) Leg.size) := fun x hx => rel7.memory x fun k => hx (.inr k)
     obtain ⟨-, h7, -, m7⟩ := legSlotFrame q.s hiS (wholeLegWrites rel7.memory)
     have o7 := other_of q.l (spansDisjoint_symm q.ls) (fun _ k => .inr (.inr (leg_in_pfl q.s hiS k))) w7
-    refine ⟨(), t7, (bind_ok_iff ..).mpr ⟨(), t6, run6, run7⟩, (w0.weaken (wall2_sub q hiL hiS)).trans_same
+    exact ⟨(), t7, (bind_ok_iff ..).mpr ⟨(), t6, run6, run7⟩, (u.w.weaken (wall2_sub q hiL hiS)).trans_same
       ((w6.weaken fun _ k => .inr (.inr (.inl (leg_in_pfl q.l hiL k)))).trans_same
         (w7.weaken fun _ k => .inr (.inr (.inr (leg_in_pfl q.s hiS k))))),
-      m7.trans (m6.trans u.rm), (o7.2 iL hiL).trans z6, z7, ?_⟩
-    rw [o7.1.trans (h6.trans hL), h7.trans (o6.1.trans hS)]
-    by_cases dir : px > M.markPrice
-    all_goals simp only [dir, ↓reduceIte] at pay ⊢
-    · exact ⟨tlmL, tlmS, (u64_add_toNat (by omega)).trans (by omega), (u64_sub_toNat (by omega)).trans (by omega)⟩
-    · exact ⟨tlmL, tlmS, (u64_sub_toNat (by omega)).trans (by omega), (u64_add_toNat (by omega)).trans (by omega)⟩
-  replace fin := fin _ u.w
+      m7.trans (m6.trans u.rm), (o7.2 iL hiL).trans z6, z7, o7.1.trans (h6.trans u.hl), h7.trans (o6.1.trans u.hs)⟩
   ks
-  simp only [show (bilatMkt M (syncLeg HL LL M cur nM nI) (syncLeg HS LS M cur nM' nI') qty).markPrice =
-    M.markPrice from rfl]
+  rw [show (bilatMkt M LL LS qty).markPrice = M.markPrice from rfl]
   by_cases hg : (px != 0 && px != M.markPrice) = true
   · obtain ⟨h0, hm⟩ : px ≠ 0 ∧ px ≠ M.markPrice := by simpa using hg
     rw [ite_eq_left hg]
     by_cases dir : px > M.markPrice
-    · rw [ite_eq_left dir]
-      exact seqK (gS dir _ h0 hm) fin
-    · rw [ite_eq_right dir]
-      exact seqK (gL dir _ h0 hm) fin
+    · have ok := Eq.mp (ite_eq_left dir) (gate h0 hm)
+      rw [ite_eq_left dir]
+      exact ExecOk.bind_of_eq (payer_gate pS iS _ cur s0 _ (u.hs.trans (ite_eq_left dir))
+        (ha' ▸ (Eq.mp (ite_eq_left dir) pay).1) fS2.lock.2 (ha' ▸ ok.2.1)
+        ((congrArg Leg.side u.ls).trans (fSf.2.2.2 ok.1).1) ok.2.2 u.os) fin
+    · have ok := Eq.mp (ite_eq_right dir) (gate h0 hm)
+      rw [ite_eq_right dir]
+      exact ExecOk.bind_of_eq (payer_gate pL iL _ cur s0 _ (u.hl.trans (ite_eq_right dir))
+        (ha' ▸ (Eq.mp (ite_eq_right dir) pay).1) fL2.lock.2 (ha' ▸ ok.2.1)
+        ((congrArg Leg.side u.ll).trans (fLf.2.2.2 ok.1).1) ok.2.2 u.ol) fin
   · rw [ite_eq_right hg]
     exact fin
 section Headline
@@ -178,13 +424,13 @@ theorem core_dispatch_bilateral_reduce_close_exists {P : AgavePolicy} (S : Local
     {HL HS : PortfolioHeader} {LL LS : Leg} {iL iS : UInt64} (hiL : iL.toNat < 8) (hiS : iS.toNat < 8)
     (w : TradeWire S D M HL HS) (ll : Leg.read S.slots.sPre (legPtrAt (dat S 2) iL) = LL)
     (ls : Leg.read S.slots.sPre (legPtrAt (dat S 4) iS) = LS)
-    (h : CloseHyps (dat S 2) (dat S 4) iL iS (AccountView.keyPtr (ptr S 1)) S.slots.sPre M HL LL HS LS
+    (h : ReduceHyps (dat S 2) (dat S 4) iL iS (AccountView.keyPtr (ptr S 1)) S.slots.sPre c.slot M HL LL HS LS
       (byteArrayReadU64 ix 2) (byteArrayReadU64 ix 10)) :
     ∃ t mk', ExitStep P pid Core.dispatch S [⟨0, slot!⟩, ⟨1, slot!⟩, ⟨2, slot!⟩, ⟨4, slot!⟩] t ∧
       (commitTx c M₆ signers t).accts mkt = some mk' ∧
       Market.readBytes mk'.data = bilatMkt M LL LS (byteArrayReadU64 ix 2) ∧
-      Closed (dat S 0) (dat S 1) (dat S 2) (dat S 4) iL iS S.slots.sPre t M HL LL HS LS (byteArrayReadU64 ix 2)
-        (byteArrayReadU64 ix 10) := by
+      Reduced (dat S 0) (dat S 1) (dat S 2) (dat S 4) iL iS S.slots.sPre t c.slot M HL LL HS LS
+        (byteArrayReadU64 ix 2) (byteArrayReadU64 ix 10) := by
   have z0 := Nat.le_of_eq w.size.1.symm
   have z1 := Nat.le_of_eq w.size.2.1.symm
   have z2 := Nat.le_of_eq w.size.2.2.1.symm
@@ -207,7 +453,7 @@ theorem core_dispatch_bilateral_reduce_close_exists {P : AgavePolicy} (S : Local
         dj ⟨1, slot!⟩ ⟨4, slot!⟩ (fun e => by cases e) _ _ z1 z4⟩,
       dj ⟨2, slot!⟩ ⟨4, slot!⟩ (fun e => by cases e) _ _ z2 z4⟩
   obtain ⟨t, run, cl⟩ := handleTrade_wire S w fun s args st => tradeCore_close_fwd q hiL hiS
-    ⟨w.rd, w.rm, w.hl, ll, w.hs, ls, MemStackOr.refl _ _, fun _ _ _ => rfl, fun _ _ _ => rfl⟩ st h
+    ⟨w.rd, w.rm, w.hl, ll, w.hs, ls, MemStackOr.refl _ _, fun _ _ _ => rfl, fun _ _ _ => rfl⟩ st rfl h
   have len : 0 < ix.size := w.ix.1 ▸ by decide
   have byte := S.ixByte 0 len
   rw [u64_add_0] at byte
@@ -223,58 +469,101 @@ theorem core_dispatch_bilateral_reduce_close_exists {P : AgavePolicy} (S : Local
   obtain ⟨mk', found, read⟩ := p.readStruct (S.metaWritable ⟨1, slot!⟩ rfl) mkt (svm_codec Market) z1
   exact ⟨t, mk', p, found, read.trans cl.2.1, cl⟩
 end Headline
-/-- **Non-vacuity.** On the concrete `wChain` every premise of `core_dispatch_bilateral_reduce_close_exists`
-    holds with an OFF-MARK price (`200` against mark `100`, so the short side pays and passes its IM gate):
-    compiled `Core.dispatch` returns `.ok` and the committed market has no active leg left. -/
-theorem close_witness : ∃ t mk', Core.dispatch ACC_MEM_LO (serializeTx wChain wMetas [wk 13, wk 15] wIx (wk 1)) =
-      .ok () t ∧ (commitTx wChain wMetas [wk 13, wk 15] t).accts (wk 11) = some mk' ∧
-    (Market.readBytes mk'.data).activeLegs = 0 := by
-  have S : LocalTxSetup wChain wMetas [wk 13, wk 15] wIx (wk 1) :=
+
+/-! ## 4. Non-vacuity: a partial and a full off-mark reduce on two concrete chains (`wChain 2`, `wChain 1`) -/
+/-- Witness key `n`. -/
+def wk (n : UInt64) : Pubkey := ⟨n, 0, 0, 0⟩
+/-- `n` zero bytes with the listed single-byte fields set. -/
+def wbytes (n : Nat) (sets : List (Nat × UInt8)) : ByteArray :=
+  ⟨sets.foldl (fun a p => a.setIfInBounds p.1 p.2) (Array.replicate n 0)⟩
+/-- Witness accounts: DEX, a market at mark `100` with two units of open interest per side and three active legs,
+    and two portfolios (capital `5`) holding its leg in slot `0`: long with basis `raw`, short with basis `1`. -/
+def wDex : ChainAcct := ⟨wk 10, wk 1, 1, wbytes 136 [(0, 0x50), (1, 0x44), (2, 0x45), (3, 0x58)], false⟩
+def wMkt : ChainAcct := ⟨wk 11, wk 1, 1, wbytes 464 [(0, 0x4D), (1, 0x4B), (2, 0x54), (3, 0x50), (8, 7), (16, 10),
+  (80, 100), (208, 2), (216, 2), (224, 2), (232, 2), (288, 3)], false⟩
+def wPfl (key owner : UInt64) (side raw : UInt8) : ChainAcct := ⟨wk key, wk 1, 1, wbytes 976 [(0, 0x50), (1, 0x46),
+  (2, 0x4C), (3, 0x4F), (24, 10), (56, owner.toUInt8), (88, 5), (144, 1), (145, side), (152, 7), (160, 11),
+  (192, raw)], false⟩
+def wChain (raw : UInt8) : Chain where
+  accts k := [wDex, wMkt, wPfl 12 13 1 raw, wPfl 14 15 2 1].find? (·.key = k)
+  slot := 1
+  keysConsistent k _ h := of_decide_eq_true (List.find?_some (p := fun x : ChainAcct => decide (x.key = k)) h)
+/-- `Trade`, mode `1`, `qty = 1`, `execPrice = 200` (off the mark `100`: the short side pays a spread of `1`). -/
+def wIx : ByteArray := ⟨#[11, 1, 1, 0, 0, 0, 0, 0, 0, 0, 200, 0, 0, 0, 0, 0, 0, 0]⟩
+def wPolicy : AgavePolicy := ⟨fun _ => False, fun _ => False, fun _ => True, fun _ => False, fun _ => True⟩
+def wMetas : List TxAccMeta := tradeMetas (wk 10) (wk 11) (wk 12) (wk 13) (wk 14) (wk 15)
+/-- Records decoded from the witness accounts (leg slot `0`). -/
+def wM : Market := Market.readBytes wMkt.data
+def wH (a : ChainAcct) : PortfolioHeader := PortfolioHeader.readBytes a.data
+def wL (a : ChainAcct) (j : Nat) : Leg := legLayout.readBytes (svm_codec Leg) a.data j
+/-- The witness legs meet `SyncFits`. -/
+theorem wFit (a : ChainAcct) (h : a = wPfl 12 13 1 1 ∨ a = wPfl 12 13 1 2 ∨ a = wPfl 14 15 2 1) :
+    SyncFits (wL a 0) wM (wH a) := by
+  rcases h with rfl | rfl | rfl
+  all_goals
+    refine ⟨by decide +kernel, fun b hb => ?_, by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel⟩
+    rcases hb with rfl | rfl
+    all_goals decide +kernel
+/-- The compiled dispatch runs on the witness chain with long basis `raw`, and the COMMITTED market keeps one unit
+    of long open interest and `legs` active legs. -/
+def wRuns (raw : UInt8) (legs : UInt64) : Prop :=
+  ∃ t mk', Core.dispatch ACC_MEM_LO (serializeTx (wChain raw) wMetas [wk 13, wk 15] wIx (wk 1)) = .ok () t ∧
+    (commitTx (wChain raw) wMetas [wk 13, wk 15] t).accts (wk 11) = some mk' ∧
+    (Market.readBytes mk'.data).oiLong = 1 ∧ (Market.readBytes mk'.data).activeLegs = legs
+set_option hygiene false in
+/-- Discharge every premise of the headline on `wChain raw` and read the committed market. -/
+local macro "reduce_wit " raw:term : tactic => `(tactic| (
+  have S : LocalTxSetup (wChain $raw) wMetas [wk 13, wk 15] wIx (wk 1) :=
     ⟨by decide +kernel, by decide, by decide, by decide +kernel⟩
   have f1 := S.facts 1 (by decide)
-  have rd : Dex.read S.slots.sPre _ = Dex.readBytes wDex.data :=
-    (S.facts 0 (by decide)).readStruct (svm_codec Dex) (by decide +kernel : Dex.size.toNat ≤ wDex.data.size)
-  have rm : Market.read S.slots.sPre _ = wM :=
-    f1.readStruct (svm_codec Market) (by decide +kernel : Market.size.toNat ≤ wMkt.data.size)
-  have hl : PortfolioHeader.read S.slots.sPre _ = wH (wPfl 12 13 1) :=
-    (S.facts 2 (by decide)).readStruct (svm_codec PortfolioHeader)
-      (by decide +kernel : PortfolioHeader.size.toNat ≤ (wPfl 12 13 1).data.size)
-  have hs : PortfolioHeader.read S.slots.sPre _ = wH (wPfl 14 15 2) :=
-    (S.facts 4 (by decide)).readStruct (svm_codec PortfolioHeader)
-      (by decide +kernel : PortfolioHeader.size.toNat ≤ (wPfl 14 15 2).data.size)
   have lgL : ∀ j : UInt64, j.toNat < 8 → Leg.read S.slots.sPre (legPtrAt (AccountView.dataPtr (S.slots.slotPtr 2))
-      j) = wL (wPfl 12 13 1) j.toNat := fun j hj => legLayout_ptr (S.slots.dataPtr 2) j ▸
+      j) = wL (wPfl 12 13 1 $raw) j.toNat := fun j hj => legLayout_ptr (S.slots.dataPtr 2) j ▸
     S.readArray ⟨2, by decide⟩ legLayout (svm_codec Leg)
-      (by decide +kernel : legLayout.totalSize ≤ (wPfl 12 13 1).data.size) (by decide) hj
+      (by decide +kernel : legLayout.totalSize ≤ (wPfl 12 13 1 $raw).data.size) (by decide) hj
   have lgS : ∀ j : UInt64, j.toNat < 8 → Leg.read S.slots.sPre (legPtrAt (AccountView.dataPtr (S.slots.slotPtr 4))
-      j) = wL (wPfl 14 15 2) j.toNat := fun j hj => legLayout_ptr (S.slots.dataPtr 4) j ▸
+      j) = wL (wPfl 14 15 2 1) j.toNat := fun j hj => legLayout_ptr (S.slots.dataPtr 4) j ▸
     S.readArray ⟨4, by decide⟩ legLayout (svm_codec Leg)
-      (by decide +kernel : legLayout.totalSize ≤ (wPfl 14 15 2).data.size) (by decide) hj
-  have w : TradeWire S (Dex.readBytes wDex.data) wM (wH (wPfl 12 13 1)) (wH (wPfl 14 15 2)) :=
+      (by decide +kernel : legLayout.totalSize ≤ (wPfl 14 15 2 1).data.size) (by decide) hj
+  have w : TradeWire S (Dex.readBytes wDex.data) wM (wH (wPfl 12 13 1 $raw)) (wH (wPfl 14 15 2 1)) :=
     ⟨⟨by decide, by decide, by decide +kernel⟩, ⟨by decide, by decide⟩, by decide +kernel, by decide +kernel,
-      rd, rm, hl, hs, by decide +kernel, by decide +kernel⟩
-  have others : ∀ n : Fin 8, n.val ≠ 0 → (wL (wPfl 14 15 2) n.val).active = 0 := by decide +kernel
-  have h : CloseHyps (AccountView.dataPtr (S.slots.slotPtr 2)) (AccountView.dataPtr (S.slots.slotPtr 4)) 0 0
-      (AccountView.keyPtr (S.slots.slotPtr 1)) S.slots.sPre wM
-      (wH (wPfl 12 13 1)) (wL (wPfl 12 13 1) 0) (wH (wPfl 14 15 2)) (wL (wPfl 14 15 2) 0)
+      (S.facts 0 (by decide)).readStruct (svm_codec Dex) (by decide +kernel : Dex.size.toNat ≤ wDex.data.size),
+      f1.readStruct (svm_codec Market) (by decide +kernel : Market.size.toNat ≤ wMkt.data.size),
+      (S.facts 2 (by decide)).readStruct (svm_codec PortfolioHeader)
+        (by decide +kernel : PortfolioHeader.size.toNat ≤ (wPfl 12 13 1 $raw).data.size),
+      (S.facts 4 (by decide)).readStruct (svm_codec PortfolioHeader)
+        (by decide +kernel : PortfolioHeader.size.toNat ≤ (wPfl 14 15 2 1).data.size),
+      by decide +kernel, by decide +kernel⟩
+  have others : ∀ n : Fin 8, n.val ≠ 0 → (wL (wPfl 14 15 2 1) n.val).active = 0 := by decide +kernel
+  have h : ReduceHyps (AccountView.dataPtr (S.slots.slotPtr 2)) (AccountView.dataPtr (S.slots.slotPtr 4)) 0 0
+      (AccountView.keyPtr (S.slots.slotPtr 1)) S.slots.sPre 1 wM
+      (wH (wPfl 12 13 1 $raw)) (wL (wPfl 12 13 1 $raw) 0) (wH (wPfl 14 15 2 1)) (wL (wPfl 14 15 2 1) 0)
       (byteArrayReadU64 wIx 2) (byteArrayReadU64 wIx 10) :=
     ⟨f1.keySpan, ⟨(show readPubkey _ _ = wk 11 from f1.key).trans
-        (by decide +kernel : wk 11 = (wL (wPfl 12 13 1) 0).market),
-        (by decide +kernel : (wL (wPfl 14 15 2) 0).market = wk 11).trans
-          (by decide +kernel : wk 11 = (wL (wPfl 12 13 1) 0).market)⟩,
+        (by decide +kernel : wk 11 = (wL (wPfl 12 13 1 $raw) 0).market),
+        (by decide +kernel : (wL (wPfl 14 15 2 1) 0).market = wk 11).trans
+          (by decide +kernel : wk 11 = (wL (wPfl 12 13 1 $raw) 0).market)⟩,
       .inl (by decide +kernel), ⟨by
         rw [LegMatch, lgL 0 (by decide)]
         decide +kernel, fun j hj => absurd hj (Nat.not_lt_zero _)⟩, ⟨by
         rw [LegMatch, lgS 0 (by decide)]
         decide +kernel, fun j hj => absurd hj (Nat.not_lt_zero _)⟩, by decide +kernel, by decide +kernel,
-      wFit _ (.inl rfl), wFit _ (.inr rfl), by decide +kernel, by decide +kernel, by decide +kernel,
+      wFit _ (by simp), wFit _ (.inr (.inr rfl)), by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel, by decide +kernel, fun _ _ => by
         rw [ite_eq_left (by decide +kernel : byteArrayReadU64 wIx 10 > wM.markPrice)]
-        exact ⟨by decide +kernel, fun j hj ne => .inl ((congrArg Leg.active (lgS j hj)).trans
+        exact ⟨by decide +kernel, by decide +kernel, fun j hj ne => .inl ((congrArg Leg.active (lgS j hj)).trans
           (others ⟨j.toNat, hj⟩ fun e => ne (UInt64.toNat_inj.mp e)))⟩⟩
   obtain ⟨t, mk', p, found, read, -⟩ := core_dispatch_bilateral_reduce_close_exists (P := wPolicy) S
     (fun _ _ => ⟨trivial, id⟩) (by decide) (by decide) (by decide) w (lgL 0 (by decide)) (lgS 0 (by decide)) h
-  exact ⟨t, mk', p.run, found, read ▸ by decide +kernel⟩
+  exact ⟨t, mk', p.run, found, read ▸ by decide +kernel⟩))
+theorem partial_witness : wRuns 2 2 := by reduce_wit 2
+theorem full_witness : wRuns 1 1 := by reduce_wit 1
+/-- **Non-vacuity, partial and full.** Every premise of `core_dispatch_bilateral_reduce_close_exists` holds on two
+    concrete chains at an OFF-MARK price (`200` against mark `100`: the short side pays and passes its IM gate):
+    `wChain 2` for a PARTIAL reduce (long basis `2`, `qty = 1`: the long leg stays open, the market's `activeLegs`
+    counter goes from `3` to `2`) and `wChain 1` for a FULL one (long basis `1`: both legs close, `activeLegs` goes
+    from `3` to `1`). In both the paying short leg closes in full (`PayerOk`). -/
+theorem close_witness : wRuns 2 2 ∧ wRuns 1 1 := ⟨partial_witness, full_witness⟩
 
 end Percolator.Verify.PromiseCoreKernelFwd
 
