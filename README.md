@@ -258,10 +258,10 @@ mint the designated incentive token.
 collateral, vault shares, insurance capital or voting escrow.
 
 **Proof boundary (Compiled):**
-[Token CPI restricted to capped minting](Percolator/Verify/AbstractIncentivesSpecs.lean#L896) ·
-[Receipt authorization](Percolator/Verify/AbstractIncentivesSpecs.lean#L702) ·
-[Timelocked governance application](Percolator/Verify/AbstractIncentivesSpecs.lean#L499) ·
-[Global epoch cap (issuance model)](Percolator/Verify/AbstractIncentivesSpecs.lean#L1618).
+[Token CPI restricted to capped minting](Percolator/Verify/AbstractIncentivesSpecs.lean#L847) ·
+[Receipt authorization](Percolator/Verify/AbstractIncentivesSpecs.lean#L631) ·
+[Timelocked governance application](Percolator/Verify/AbstractIncentivesSpecs.lean#L348) ·
+[Global epoch cap (issuance model)](Percolator/Verify/AbstractIncentivesSpecs.lean#L1487).
 
 ### 11. Voting escrow — `governance_module.so`
 
@@ -274,7 +274,7 @@ capital or insurance, and holds no incentive mint authority.
 **Proof boundary (Compiled):**
 [No mint/treasury authority; only token CPIs are the escrow transfers](Percolator/Verify/AbstractGovernanceSpecs.lean#L558)
 · [Owner-signed unlock](Percolator/Verify/AbstractGovernanceSpecs.lean#L219) ·
-[Open epochs protected](Percolator/Verify/AbstractIncentivesSpecs.lean#L546). `AllocVoteRecord` also invokes the
+[Open epochs protected](Percolator/Verify/AbstractIncentivesSpecs.lean#L479). `AllocVoteRecord` also invokes the
 System program, a non-token CPI. Unlock liveness is proved on an escrow model (vote while open, then wait out the lock).
 On compiled code one transaction has a forward theorem: an owner-signed `UnlockVoteCoins` of the full staked amount
 succeeds once the lock slot is reached, from an assumed staked pre-state
@@ -473,17 +473,17 @@ needs a counterparty.
 **18. How many new tokens can be issued?** *(Compiled; issuance model.)* The compiled claim enforces the
 per-pool cap and the only token CPI is the capped mint. Over registration and claim histories, total issuance
 fits each epoch's budget and the schedule. This is not a universal Solana mint-supply trace theorem.
-[Claim cap](Percolator/Verify/AbstractIncentivesSpecs.lean#L179) ·
-[Combined issuance](Percolator/Verify/AbstractIncentivesSpecs.lean#L1618) ·
-[Cumulative bound](Percolator/Verify/AbstractIncentivesSpecs.lean#L139) ·
+[Claim cap](Percolator/Verify/AbstractIncentivesSpecs.lean#L162) ·
+[Combined issuance](Percolator/Verify/AbstractIncentivesSpecs.lean#L1487) ·
+[Cumulative bound](Percolator/Verify/AbstractIncentivesSpecs.lean#L123) ·
 [Bundle](Percolator/Verify/PromiseGovernanceAndIncentives.lean#L219)
 
 **19. Can governance redirect future incentives?** *(Compiled.)* Governance can schedule future emission
 parameters behind a timelock while preserving epochs still accepting receipts. A vetoed proposal never applies.
 A one-epoch delay can leave little notice; it does not guarantee time to unwind.
-[Timelock](Percolator/Verify/AbstractIncentivesSpecs.lean#L499) ·
-[Open epochs](Percolator/Verify/AbstractIncentivesSpecs.lean#L546) ·
-[Veto](Percolator/Verify/AbstractIncentivesSpecs.lean#L1245) ·
+[Timelock](Percolator/Verify/AbstractIncentivesSpecs.lean#L348) ·
+[Open epochs](Percolator/Verify/AbstractIncentivesSpecs.lean#L479) ·
+[Veto](Percolator/Verify/AbstractIncentivesSpecs.lean#L1144) ·
 [Veto threshold](Percolator/Verify/AbstractGovernanceSpecs.lean#L137)
 
 **20. What happens to my voting tokens?** *(Compiled; Model for liveness.)* A vote keeps recorded principal and
@@ -704,8 +704,8 @@ conditional on the undischarged per-handler interface `Token2022HandlerPres`.
   and [KYC configuration accepted](Percolator/Verify/AbstractSimpleSpecs.lean#L879) (Compiled).
 - [Transfer syscall guard](Percolator/Verify/TypedToken2022Guard.lean#L122) and
   [Vault initialization step](Percolator/Verify/TypedToken2022Guard.lean#L365).
-- [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1277) and
-  [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1288)
+- [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1271) and
+  [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1282)
   connect token effects to account bytes.
 - [One concrete InitDex fixture (Witness)](Percolator/Verify/TypedToken2022InitFixture.lean#L85).
 - [boring_93_token2022_kyc_stable_collateral](svm-runner/src/boring_tests.rs#L20099) exercises the KYC

@@ -154,6 +154,9 @@ structure MirrorTransferPrep (b : Slots c metas signers ix pid) (src dst mint au
   hCallerPost : sPost.callerProgramId = sPrep.callerProgramId
   hMemPost : ∀ x, sPost.mem x =
     if cpiAddrWritable sPrep.mem proposedMem inv x (cpiModeOf sPrep inv) then proposedMem x else sPrep.mem x
+  hInvProg : inv.progKeyPtr = AccountView.keyPtr (b.slotPtr 6)
+  hInvMetasPtr : inv.metasPtr = buf + 40
+  hInvMetasLen : inv.metasLen = 4
   hInvInfos : inv.infos = [tcInfo sA (buf + 104) (b.slotPtr src.val), tcInfo sA (buf + 160) (b.slotPtr mint.val),
     tcInfo sA (buf + 216) (b.slotPtr dst.val), tcInfo sA (buf + 272) (b.slotPtr auth.val)]
   hMetas : decodeCpiMetas sPrep.mem inv.metasPtr inv.metasLen.toNat =
@@ -237,7 +240,6 @@ noncomputable def mirrorExecTransferChecked_prep
           decide)
       (by simp only [L, CpiInvokeAuto.metasFirstLayout, views, List.length_cons, List.length_nil]
           decide) hM hI hIx
-    have hdr := CpiInvokeAuto.IxHdrReady.of_write (bg.hi0 (w := 40) (by decide)) hIx
     have signed := CpiInvokeAuto.signedCall_of_run (call := L.call) hSys
     have hPrepOut : ∀ x, ¬ inSpanNat buf 344 x → sPrep.mem x = sA.mem x := fun x hx =>
       scU.outside x (by
@@ -276,7 +278,8 @@ noncomputable def mirrorExecTransferChecked_prep
     exact ⟨⟨buf, sPrep, CpiInvokeAuto.proposal L.call sPrep, L.call.inv sPrep, rfl, hBufEq.trans (by rw [hASp]),
       by omega, hBuf344, hPrepOut, hPrepAbv, scU.sp, scU.handler.trans (hAH.trans hHand0), scU.caller.trans hAC,
       scU.privileges.trans hAPriv, scU.origDataLens, hSys, signed.privileges, hHandCall, hSpPost, hHandPost,
-      hCallerPost, signed.writeback, hInvInfos, hMetas, hProgKey22,
+      hCallerPost, signed.writeback, wire.programPtr, mPtrEq,
+      (CpiInvokeAuto.IxHdrReady.of_write (bg.hi0 (w := 40) (by decide)) hIx).2.2.2.1, hInvInfos, hMetas, hProgKey22,
       (isProgInv_iff_readPubkey splToken2022ProgId sPrep _).mpr hProgKey22, wire.dataPtr ▸ hOp12,
       wire.dataPtr ▸ ((memReadU64_eq_readU64 sPrep _).trans brU64.to_readU64)⟩⟩
 private theorem alloc_store4_ptrs
@@ -1138,10 +1141,9 @@ private theorem token2022AccountReadback_of_mirrorPrep
     have : k < 64 ∨ k = 108 ∨ ((b.slotPtr i.val).toNat = (b.slotPtr dst.val).toNat ∧ 72 ≤ k ∧ k < 76) :=
       hk.imp id (Or.imp id fun ⟨he, h⟩ => ⟨he ▸ rfl, h⟩)
     rcases hm with hm | hm | hm | hm
-    · exact tokenDataByte_not_inSpan (nd i) (nd src) (offw := 64) (lenw := 8) (by decide) (by omega) (by omega) hm
-    · exact tokenDataByte_not_inSpan (nd i) (nd dst) (offw := 64) (lenw := 8) (by decide) (by omega) (by omega) hm
-    · exact tokenDataByte_not_inSpan (nd i) (nd src) (offw := 72) (lenw := 36) (by decide) (by omega) (by omega) hm
-    · exact tokenDataByte_not_inSpan (nd i) (nd src) (offw := 121) (lenw := 8) (by decide) (by omega) (by omega) hm
+    all_goals refine tokenDataByte_not_inSpan (nd i) (nd _) (by decide) (by omega) ?_ hm
+    all_goals simp only []
+    all_goals omega
   have fieldPrefix (k : Nat) (hk : k < 64) : byteArrayRead account.data k = byteArrayRead (b.acct i).data k :=
     same k (by omega) (stable k (Or.inl hk))
   have delegateEq (hk' : ∀ k : Nat, 72 ≤ k → k < 76 →
@@ -1188,7 +1190,8 @@ private theorem dirty01_clean_src_dst {b : Slots c metas signers ix pid} (nd : �
 section
 variable (hp : CpiPolicyAgaveToken2022 pid hCpi)
     (b : Slots c metas signers ix pid) (nd : ∀ i, b.nonDup i = true)
-    {src dst mint auth : Fin 7} (hTok : b.key 6 = splToken2022ProgId)
+    {src dst mint auth : Fin 7} (hsrcN : src.val ∉ [0, 1]) (hdstN : dst.val ∉ [0, 1])
+    (hTok : b.key 6 = splToken2022ProgId)
     (srcSize : (b.acct src).data.size = 165) (dstSize : (b.acct dst).data.size = 165)
     (srcOwner : (b.acct src).owner = splToken2022ProgId) (dstOwner : (b.acct dst).owner = splToken2022ProgId)
     (srcMint : (b.acct src).splMint = b.key mint) (dstMint : (b.acct dst).splMint = b.key mint)
@@ -1237,17 +1240,8 @@ noncomputable def token2022TransferRunDirty_of_signed {dirty : List (Fin 7)}
   exact ⟨token2022TransferRunDirty_of_mirror hp b nd hTok srcSize dstSize srcOwner dstOwner
     srcMint dstMint srcWrite dstWrite pre hClean hHand0 hAH hAC hAPriv hASp hALo hAHi
     hAbvA hA0 hA1 hA2 hA3 hExec⟩
-end
 section
-variable (hp : CpiPolicyAgaveToken2022 pid hCpi)
-    (b : Slots c metas signers ix pid) (nd : ∀ i, b.nonDup i = true)
-    {src dst mint auth : Fin 7} (hsrcN : src.val ∉ [0, 1]) (hdstN : dst.val ∉ [0, 1])
-    (hTok : b.key 6 = splToken2022ProgId)
-    (srcSize : (b.acct src).data.size = 165) (dstSize : (b.acct dst).data.size = 165)
-    (srcOwner : (b.acct src).owner = splToken2022ProgId) (dstOwner : (b.acct dst).owner = splToken2022ProgId)
-    (srcMint : (b.acct src).splMint = b.key mint) (dstMint : (b.acct dst).splMint = b.key mint)
-    (srcWrite : metaIsWritable metas (b.key src) = true) (dstWrite : metaIsWritable metas (b.key dst) = true)
-include hp nd hsrcN hdstN hTok srcSize dstSize srcOwner dstOwner srcMint dstMint srcWrite dstWrite
+include hsrcN hdstN
 /-- Recover the actual unsigned Token-2022 invocation and committed caller readbacks. -/
 noncomputable def token2022TransferRun_of_unsigned
     {amount : UInt64} {dec : UInt8} {s0 post : SvmState}
@@ -1295,6 +1289,7 @@ theorem tokenTransferCheckedSigned_token2022_commit
   transferChecked_token2022_commit hp b src dst mint amount post
     (token2022TransferRun_of_signed hp b nd hsrcN hdstN hTok srcSize dstSize
       srcOwner dstOwner srcMint dstMint srcWrite dstWrite pre hHand0 hSpLo hSpHi run)
+end
 end
 end Percolator.Verify.AbstractToken2022VaultCpi
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractToken2022VaultCpi."

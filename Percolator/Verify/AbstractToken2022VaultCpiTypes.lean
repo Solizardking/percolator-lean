@@ -254,6 +254,27 @@ structure Token2022TransferRunDirty (dirty : List (Fin 7)) (b : Slots c metas si
 abbrev Token2022TransferRun (b : Slots c metas signers ix pid) (src dst mint : Fin 7)
     (amount : UInt64) (h : VerifyCpiHandler) (post : SvmState) :=
   Token2022TransferRunDirty [0, 1] b src dst mint amount h post
+/-- Source account readback projection on `Token2022TransferRun`. -/
+theorem Token2022TransferRun.source {b : Slots c metas signers ix pid} {src dst mint : Fin 7}
+    {amount : UInt64} {h : VerifyCpiHandler} {post : SvmState}
+    (run : Token2022TransferRun b src dst mint amount h post) :
+    Token2022AccountReadback b src mint run.before.mem run.propMem run.srcInfo post :=
+  Token2022TransferRunDirty.source run
+/-- Destination account readback projection on `Token2022TransferRun`. -/
+theorem Token2022TransferRun.destination {b : Slots c metas signers ix pid} {src dst mint : Fin 7}
+    {amount : UInt64} {h : VerifyCpiHandler} {post : SvmState}
+    (run : Token2022TransferRun b src dst mint amount h post) :
+    Token2022AccountReadback b dst mint run.before.mem run.propMem run.dstInfo post :=
+  Token2022TransferRunDirty.destination run
+/-- Outer caller memory frame projection on `Token2022TransferRun`. -/
+theorem Token2022TransferRun.frame {b : Slots c metas signers ix pid} {src dst mint : Fin 7}
+    {amount : UInt64} {h : VerifyCpiHandler} {post : SvmState}
+    (run : Token2022TransferRun b src dst mint amount h post) :
+    ∀ x, ACC_MEM_LO.toNat ≤ x.toNat →
+      ¬ (TxCommitFrame.dirtyData b [0, 1] x ∨
+        CollateralTransferFootprint splToken2022ProgId (b.slotPtr src.val) (b.slotPtr dst.val) x) →
+      post.mem x = b.sPre.mem x :=
+  Token2022TransferRunDirty.frame run
 /-- Exact committed accounting follows from the Token-2022 policy and callee semantics.
     The run's caller readbacks contain no assumed balance change. -/
 theorem transferChecked_token2022_commit
