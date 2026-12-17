@@ -215,10 +215,9 @@ structure Token2022AccountReadback (b : Slots c metas signers ix pid) (i mint : 
     ((b.acct i).splDelegateOpt = 0 → a'.splDelegateOpt = 0) ∧
     a'.splAmount = memReadU64 mem' (info.dataPtr + 64) ∧
     byteArrayReadU32 a'.data 0 = byteArrayReadU32 (b.acct i).data 0
-/-- An actual CPI syscall and its decoded Token-2022 call, together with the outer caller frame.
-    Unsigned and PDA-signed calls share this interface through the decoded seed fields. -/
-structure Token2022TransferRun (b : Slots c metas signers ix pid) (src dst mint : Fin 7)
-    (amount : UInt64) (h : VerifyCpiHandler) (post : SvmState) where
+/-- An actual CPI syscall and its decoded Token-2022 call, parameterized by the pre-transfer dirty slot set. -/
+structure Token2022TransferRunDirty (dirty : List (Fin 7)) (b : Slots c metas signers ix pid)
+    (src dst mint : Fin 7) (amount : UInt64) (h : VerifyCpiHandler) (post : SvmState) where
   before : SvmState
   after : SvmState
   ixPtr : UInt64
@@ -248,9 +247,13 @@ structure Token2022TransferRun (b : Slots c metas signers ix pid) (src dst mint 
   destinationDelegate : ∀ a', (commitTx c metas signers post).accts (b.key dst) = some a' →
     a'.splDelegateOpt = (b.acct dst).splDelegateOpt
   frame : ∀ x, ACC_MEM_LO.toNat ≤ x.toNat →
-    ¬ (b.inDirtyDataSlots [0, 1] x ∨
+    ¬ (TxCommitFrame.dirtyData b dirty x ∨
       CollateralTransferFootprint splToken2022ProgId (b.slotPtr src.val) (b.slotPtr dst.val) x) →
     post.mem x = b.sPre.mem x
+/-- Standard `[0, 1]` dirty-slot Token-2022 transfer run. -/
+abbrev Token2022TransferRun (b : Slots c metas signers ix pid) (src dst mint : Fin 7)
+    (amount : UInt64) (h : VerifyCpiHandler) (post : SvmState) :=
+  Token2022TransferRunDirty [0, 1] b src dst mint amount h post
 /-- Exact committed accounting follows from the Token-2022 policy and callee semantics.
     The run's caller readbacks contain no assumed balance change. -/
 theorem transferChecked_token2022_commit

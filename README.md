@@ -702,8 +702,8 @@ conditional on the undischarged per-handler interface `Token2022HandlerPres`.
   and [KYC configuration accepted](Percolator/Verify/AbstractSimpleSpecs.lean#L877) (Compiled).
 - [Transfer syscall guard](Percolator/Verify/TypedToken2022Guard.lean#L122) and
   [Vault initialization step](Percolator/Verify/TypedToken2022Guard.lean#L365).
-- [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1439) and
-  [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1451)
+- [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1277) and
+  [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1288)
   connect token effects to account bytes.
 - [One concrete InitDex fixture (Witness)](Percolator/Verify/TypedToken2022InitFixture.lean#L85).
 - [boring_93_token2022_kyc_stable_collateral](svm-runner/src/boring_tests.rs#L20099) exercises the KYC
