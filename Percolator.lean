@@ -30,6 +30,7 @@ import Percolator.Verify.AbstractTradeAndLiqSpecs
 import Percolator.Verify.AbstractVaultSpecsCollateral
 import Percolator.Verify.AbstractVaultSpecsFinalize
 import Percolator.Verify.AbstractWorld
+import Percolator.Verify.Promise6ProgCompiledRefinement
 import Percolator.Verify.Promise6ProgRg
 import Percolator.Verify.PromiseCertifiedForward
 import Percolator.Verify.PromiseCompBackwardSafety

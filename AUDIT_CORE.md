@@ -11,8 +11,10 @@
 > [`core_dispatch_mktInsStepLaw`](Percolator/Verify/PromiseCoreMktInsLaw.lean#L171) proves `MktInsStepLaw` across all
 > 21 opcodes. `WaveHandlers` covers the SPL v1 Core trace invariants; the Token-2022 trace theorems are conditional
 > on the separate interface `Token2022HandlerPres` (G11), which is not constructed. User
-> promises such as flat-cash exit are proved on an abstract model that the compiled Core is not yet shown to
-> refine. See [`PROOFS.md` §8](PROOFS.md#8-known-proof-gaps).
+> promises such as flat-cash exit are proved on an abstract `CoreWorld` model that compiled Core is not yet shown to
+> refine (while the 6-program `Percolator6World` stuttering refinement in
+> [`Promise6ProgCompiledRefinement`](Percolator/Verify/Promise6ProgCompiledRefinement.lean) refines compiled Core 21/21
+> and companion traces under `CoreRely` on the five CPI companions). See [`PROOFS.md` §8](PROOFS.md#8-known-proof-gaps).
 >
 > **No proof bodies need to be read.** The Lean 4 kernel (`leanprover/lean4:v4.36.0`) and
 > [`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) check every proof on `lake build`, reject `sorry` and reject axioms outside

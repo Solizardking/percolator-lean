@@ -37,6 +37,7 @@ import Percolator.Verify.PromiseInsBufDelayedExitFwd
 import Percolator.Verify.PromiseVaultDelayedExitFwd
 import Percolator.Verify.PromiseCoreCranksFwd
 import Percolator.Verify.PromiseCoreFlatWithdrawFwd
+import Percolator.Verify.Promise6ProgCompiledRefinement
 import Percolator.Verify.Promise6ProgRg
 import Percolator.Verify.PromiseCoreWaveHandlers
 import Percolator.Verify.PromiseCoreWaveHandlersVault
@@ -106,10 +107,11 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
     13 (`ClearDeadLeg`, zero open interest) and 17 (`ClaimResolved`, `posPnl < totalPosPnl`) with concrete
     witnesses (`PromiseCoreCranksFwd`), and of a flat Op 7 `WithdrawCollateral` on classic SPL Token
     (`PromiseCoreFlatWithdrawFwd`).
-15. **Compiled rely-guarantee assembly, `#176`** (`Promise6ProgRg`): both matchers are `AgaveExternalIxStep`s,
-    interleaved traces of the eight compiled dispatches keep Core's invariant and vault custody with no
-    `WaveHandlers` hypothesis and with `CoreRely` as a per-step PREMISE of the five CPI-bearing companions, and a
-    non-vacuity witness on empty transactions.
+15. **Compiled rely-guarantee & 6-program refinement, `#176` / `#206` G2** (`Promise6ProgRg`,
+    `Promise6ProgCompiledRefinement`): both matchers are `AgaveExternalIxStep`s, and interleaved compiled traces keep
+    `w.Inv` and refine `Percolator6World` via `OpContractAuto` (`coreOpContract`, `percolator6_compiled_trace_safe`)
+    with 0 `WaveHandlers` premise and `CoreRely` as a per-step premise of the five CPI-bearing companions, plus Op 7
+    (`100 → 60`) + `LimitMatcher` witness (`compiled_6prog_refinement_witness`).
 16. **`WaveHandlers`, `#200` G1** (all 21 `HandlerPres`, no hypothesis): commit kit and foreign-account frame
     (`PromiseCoreWaveHandlers`), `VaultOpsPres` for ops 6, 7, 8, 9, 21, 24, 25 (`PromiseCoreWaveHandlersVault`),
     `SimpleOpsPres` for ops 0, 2, 4, 5, 14, 16, 19, 22 (`PromiseCoreWaveHandlersSimple`), the leg cranks 10, 13, 17

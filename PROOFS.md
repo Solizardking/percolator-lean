@@ -30,19 +30,19 @@ Measured on this working tree with `wc -l` over the listed files.
 | Quantity | Value | How measured |
 |---|---:|---|
 | Implementation (`Percolator/` outside `Verify/`) | `13,098` LOC, `18` files | `wc -l` |
-| Verification stack (`Percolator/Verify/`) | `38,051` LOC, `93` files | `wc -l Percolator/Verify/*.lean` |
+| Verification stack (`Percolator/Verify/`) | `38,346` LOC, `94` files | `wc -l Percolator/Verify/*.lean` |
 | Legacy byte-tower stack it replaces | `417,123` LOC, `1,970` files | `git grep -c ''` on the historical baseline commit `3cd058ee` |
-| Reduction | `11.0x` fewer proof lines | `417,123 / 38,051` |
-| File accounting | `1,970 − 1,925 = 45` baseline file names kept, `+ 45` new `Promise*` files, `+ 3` new `Abstract*` files (`AbstractGovernanceSpecs`, `AbstractGovernanceSpecsCore`, `AbstractInsuranceSpecsTrace`) `= 93` | `git ls-tree 3cd058ee Percolator/Verify/` against `ls Percolator/Verify/` |
-| Proof lines per implementation line | `2.91` | `38,051 / 13,098` |
-| Theorems audited by `TypedHygieneCheck` | `9,461` | verified on this tree (`lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck`, 813/813 jobs) |
-| ... under `Percolator.Verify.` | `8,985` | same |
+| Reduction | `10.9x` fewer proof lines | `417,123 / 38,346` |
+| File accounting | `1,970 − 1,925 = 45` baseline file names kept, `+ 46` new `Promise*` files, `+ 3` new `Abstract*` files (`AbstractGovernanceSpecs`, `AbstractGovernanceSpecsCore`, `AbstractInsuranceSpecsTrace`) `= 94` | `git ls-tree 3cd058ee Percolator/Verify/` against `ls Percolator/Verify/` |
+| Proof lines per implementation line | `2.93` | `38,346 / 13,098` |
+| Theorems audited by `TypedHygieneCheck` | `9,534` | verified on this tree (`lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck`, 815/815 jobs) |
+| ... under `Percolator.Verify.` | `9,058` | same |
 | ... under `Percolator.Core.Kernels.Specs.` | `476` | same |
 | Allowed axioms | `propext`, `Classical.choice`, `Quot.sound` | same audit |
 | Lean toolchain | `leanprover/lean4:v4.36.0` | [`lean-toolchain`](lean-toolchain) |
 
 The line counts are measured on this working tree. The three theorem counts and the axiom result come from
-`lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck` (813/813 jobs) on this tree.
+`lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck` (815/815 jobs) on this tree.
 The pinned compiler and runtime model is **`lean-svm` revision `3a065765105f62de10a5e573ae94706f78873771`**
 ([`lakefile.toml`](lakefile.toml), [`lake-manifest.json`](lake-manifest.json)).
 
@@ -57,23 +57,25 @@ market-field frames from `WaveHandlers` directly (`PromiseCoreFullFrame` deleted
 helpers, added `#206` (`MktInsStepLaw` + Core G6 trace lifts) and `#218` (stuttering refinement), compressed Layer-0
 companion specs (folding `AbstractIncentivesSpecsCore` into `AbstractIncentivesSpecs` and trimming
 `AbstractGovernanceSpecs` / `TypedRewardModuleSpecs`), tightened `MktKept` non-retirement on the 20 non-close
-opcodes, and removed redundant `WaveHandlers` projection wrappers, bringing the stack to `38,051` lines (`93` files).
+opcodes, removed redundant `WaveHandlers` projection wrappers, and discharged the compiled 6-program
+`Percolator6World` stuttering refinement (`Promise6ProgCompiledRefinement` via `OpContractAuto`, closing `#176` / `#206`
+row A relative to `CoreRely` on the five CPI companions), bringing the stack to `38,346` lines (`94` files).
 Each file states what it leaves open. Per `#203` the earlier ~285-line leaves were folded into files with one subject
 each, which is why the file count fell from `140` to `93` while the line count rose.
 A smaller stack is easier to audit. It is not a stronger result.
 
 ## 3. The four-layer architecture
 
-`93` files in `Percolator/Verify/`: four layers (`91` files, `37,760` LOC) plus the hygiene driver
-[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) (`290` LOC, of which `92` are its import list) and
-its one-line alias [`HygieneCheck`](Percolator/Verify/HygieneCheck.lean) (`291` LOC together).
+`94` files in `Percolator/Verify/`: four layers (`92` files, `38,054` LOC) plus the hygiene driver
+[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) (`291` LOC, of which `93` are its import list) and
+its one-line alias [`HygieneCheck`](Percolator/Verify/HygieneCheck.lean) (`292` LOC together).
 
 | Layer | Files | LOC | Contents | Kind |
 |---|---:|---:|---|---|
 | **0. Compiled handler & kernel specs** | `31` | `17,377` | Specs of the Lean handlers and kernels of Core and the ten companions, plus the generic frameworks | Compiled (backward), a few forward, generic lemmas |
 | **1. Certified ELF bridges** | `15` | `2,097` | One leaf per `--certify` ELF target, the shared bridge, the index and non-vacuity witnesses | Conditional bridge |
 | **2. Core user promises** | `25` | `11,734` | `CoreWorld` model promises, compiled Core summaries, compiled backward safety (`#200`), two write-frame files (`#139`, `#178` / `#182`), forward existence of Core Ops 7, 10, 13, 14, 16, 17, 19 and of the mode-1 reduce-only `Trade` (`#199`), the eight files that prove `WaveHandlers` (`#200` G1) and the 21-opcode field frames (`#139`, `#178` / `#182`), and `MktInsStepLaw` across all 21 opcodes (`#206` row E / G5) | Model, conditional bridge, compiled (backward and forward), witness |
-| **3. Companion & 6-program promises** | `20` | `6,552` | LP exit games, companion promise bundles, `Percolator6World`, the compiled `#200` / `#176` files (backward safety, footprints, the eight-program rely-guarantee assembly, exit queues, certified Core traces), and the `#201` serialized-transaction insurance file | Model, compiled (backward and forward), conditional bridge, witness |
+| **3. Companion & 6-program promises** | `21` | `6,846` | LP exit games, companion promise bundles, `Percolator6World`, the compiled `#200` / `#176` / `#206` files (backward safety, footprints, the eight-program rely-guarantee assembly, the compiled 6-program `OpContractAuto` stuttering refinement, exit queues, certified Core traces), and the `#201` serialized-transaction insurance file | Model, compiled (backward and forward), conditional bridge, witness |
 
 Dependencies point downward across the layers (Layer 2 and 3 import Layer 0 and 1), with three upward imports and no
 cycle:
@@ -87,7 +89,7 @@ supply `core_wave_handlers` directly with no `WaveHandlers` premise (`#219` Cut 
 [`PromiseCoreFlatWithdrawFwd`](Percolator/Verify/PromiseCoreFlatWithdrawFwd.lean) imports the forward-existence
 kit [`PromiseGovIncRewardFwdKit`](Percolator/Verify/PromiseGovIncRewardFwdKit.lean) (its line 22). The single entry point
 for an auditor is [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean), which imports every promise file and proves
-[`master_promise_layers_inhabited`](Percolator/Verify/PromiseMasterIndex.lean#L134) (three of the model layers are
+[`master_promise_layers_inhabited`](Percolator/Verify/PromiseMasterIndex.lean#L136) (three of the model layers are
 inhabited at once).
 
 ### 3.1 Layer 0 file list (`31` files)
@@ -176,7 +178,7 @@ and `AbstractInsuranceSpecsModel` + `AbstractInsuranceSpecs` + `AbstractInsuranc
 | 3 | [`PromiseInsuranceTxSpecs`](Percolator/Verify/PromiseInsuranceTxSpecs.lean) | `248` |
 | 3 | [`PromiseGovernanceAndIncentives`](Percolator/Verify/PromiseGovernanceAndIncentives.lean) | `229` |
 | 3 | [`PromiseRewardAndOracles`](Percolator/Verify/PromiseRewardAndOracles.lean) | `207` |
-| 3 | [`PromiseCrossProgram6`](Percolator/Verify/PromiseCrossProgram6.lean) | `286` |
+| 3 | [`PromiseCrossProgram6`](Percolator/Verify/PromiseCrossProgram6.lean) | `299` |
 | 3 | [`PromiseCompBackwardSafety`](Percolator/Verify/PromiseCompBackwardSafety.lean) | `270` |
 | 3 | [`PromiseVaultWithdrawStack`](Percolator/Verify/PromiseVaultWithdrawStack.lean) | `263` |
 | 3 | [`PromiseGovIncRewardFwd`](Percolator/Verify/PromiseGovIncRewardFwd.lean) | `282` |
@@ -186,10 +188,11 @@ and `AbstractInsuranceSpecsModel` + `AbstractInsuranceSpecs` + `AbstractInsuranc
 | 3 | [`PromiseLinkedCoreCpi`](Percolator/Verify/PromiseLinkedCoreCpi.lean) | `261` |
 | 3 | [`PromiseCompanionFootprints`](Percolator/Verify/PromiseCompanionFootprints.lean) | `793` |
 | 3 | [`Promise6ProgRg`](Percolator/Verify/Promise6ProgRg.lean) | `479` |
+| 3 | [`Promise6ProgCompiledRefinement`](Percolator/Verify/Promise6ProgCompiledRefinement.lean) | `279` |
 | 3 | [`PromiseDelayedExitFwdKit`](Percolator/Verify/PromiseDelayedExitFwdKit.lean) | `134` |
 | 3 | [`PromiseInsBufDelayedExitFwd`](Percolator/Verify/PromiseInsBufDelayedExitFwd.lean) | `474` |
 | 3 | [`PromiseVaultDelayedExitFwd`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean) | `819` |
-| 3 | [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean) | `153` |
+| 3 | [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean) | `155` |
 
 ## 4. Layer 0: compiled handler and kernel specs
 
@@ -1174,28 +1177,31 @@ OracleAdapter together with the matchers** (one module). IncentivesModule is not
 
 | Result | Theorem | Kind |
 |---|---|---|
-| All 30 ordered pairs are rely-guarantee compatible | [`percolator6_pairwise_compatible`](Percolator/Verify/PromiseCrossProgram6.lean#L193) | Model |
-| Global safety over any interleaving | [`percolator6_global_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L226) | Model, [`GlobalSafe`](Percolator/Verify/PromiseCrossProgram6.lean#L200) |
-| No identity steps | [`percolator6_no_identity_step`](Percolator/Verify/PromiseCrossProgram6.lean#L245) | Model: every step of every module changes state |
-| Ten-step trace through all six programs | [`percolator6_trace_witness`](Percolator/Verify/PromiseCrossProgram6.lean#L267) | Witness |
-| Compiled lift | [`percolator6_compiled_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L234) | **Conditional** on six [`RefinesStutterStep`](Percolator/Verify/AbstractWorld.lean#L287) hypotheses (`#218`) |
+| All 30 ordered pairs are rely-guarantee compatible | [`percolator6_pairwise_compatible`](Percolator/Verify/PromiseCrossProgram6.lean#L206) | Model |
+| Global safety over any interleaving | [`percolator6_global_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L239) | Model, [`GlobalSafe`](Percolator/Verify/PromiseCrossProgram6.lean#L213) |
+| No identity steps | [`percolator6_no_identity_step`](Percolator/Verify/PromiseCrossProgram6.lean#L258) | Model: every step of every module changes state |
+| Ten-step trace through all six programs | [`percolator6_trace_witness`](Percolator/Verify/PromiseCrossProgram6.lean#L280) | Witness |
+| Generic compiled lift | [`percolator6_compiled_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L247) | **Conditional** on six [`RefinesStutterStep`](Percolator/Verify/AbstractWorld.lean#L287) hypotheses (`#218`), discharged for `CompiledPercolator6Step` by [`percolator6_compiled_trace_safe`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L179) |
 
 `Percolator6World` is a ledger of 28 natural numbers. Each step is a hand-written balance delta with its guard, including
-stutter-compatible non-zero steps (`CoreStep.vaultTradePnl`, `VaultStep.cancel`, `InsStep.cancel`).
+stutter-compatible non-zero steps (`CoreStep.vaultTradePnl`, `CoreStep.coreRebalance`, `VaultStep.cancel`, `InsStep.cancel`),
+while preserving `percolator6_no_identity_step`.
 **`percolator6_compiled_safety` needs one stuttering forward simulation `RefinesStutterStep` per program, from the compiled
 program to its model step** (each concrete step either leaves the abstract ledger unchanged — preserving the composed
 invariant trivially — or takes one strict model step, lifted via
 [`rg_lifts_multi_compiled_stutter`](Percolator/Verify/AbstractRelyGuarantee.lean#L182); `#218`).
-**None of the six is discharged.** This is tracked as `#176` and is gap **G2**. What `#176`
-has so far is in §7.4: run and frame facts for a linked Core CPI, write footprints for `LimitMatcher` and
-`OracleAmmMatcher`, a program-independent CPI write wall, and a rely-guarantee assembly over the eight compiled
-dispatches that proves Core's invariant along interleaved traces with `CoreRely` assumed for the five CPI-bearing
-companions. None of these is a `RefinesStutterStep`.
+**[`Promise6ProgCompiledRefinement`](Percolator/Verify/Promise6ProgCompiledRefinement.lean) (§7.4) discharges this
+6-program simulation for `CompiledPercolator6Step` (`#176` / `#206` row A) using `LeanSVM.Verify.OpContractAuto`**:
+unconditionally on Core (all 21 opcodes) and the two matchers, and under per-step `CoreRely` on the five CPI-bearing
+companions (`CoreWorld` refinement `flat_exit_lifts_to_compiled` and removing `CoreRely` remain gap **G2**).
 
-### 7.4 Compiled `#200` / `#176` files (nine files)
+### 7.4 Compiled `#200` / `#176` files (ten files)
 
-Every statement here is about compiled handlers or the runtime model. None of them is a `RefinesStutterStep`, so **G2** stays
-open, and each file header lists what it does not prove.
+The first nine files state run, frame, footprint and invariant-preservation facts; the tenth
+([`Promise6ProgCompiledRefinement`](Percolator/Verify/Promise6ProgCompiledRefinement.lean)) instantiates `OpContractAuto`
+to prove stuttering forward simulation from `CompiledPercolator6Step` into `Percolator6World` (relative to `CoreRely`
+on the five CPI-bearing companions), leaving `CoreWorld` refinement open (**G2**). Each file header states what it leaves
+open.
 
 **Companion backward safety (`#200` items 1, 2, 14):
 [`PromiseCompBackwardSafety`](Percolator/Verify/PromiseCompBackwardSafety.lean), with the stack kit
@@ -1365,8 +1371,29 @@ each `executeChainTxnWithCpi` of a real compiled entrypoint: `Core.dispatch`, `L
   state. **A paying `WithdrawVault` or insurance `Withdraw` through the Core CPI is therefore outside these traces.**
 - The witness uses transactions with no accounts, which commit nothing. It shows that the hypotheses of the trace
   relation are jointly satisfiable. It does not exhibit a successful or money-moving transaction.
-- This is an invariant-preservation result on compiled traces. It is not a `RefinesStep` into `Percolator6World`,
-  so `percolator6_compiled_safety` (§7.3) is still conditional (**G2**).
+- On its own this is an invariant-preservation result; [`Promise6ProgCompiledRefinement`](Percolator/Verify/Promise6ProgCompiledRefinement.lean)
+  below lifts `CompiledPercolator6Step` traces through `percolator6_compiled_safety` (§7.3) using `OpContractAuto`
+  (still relative to `CoreRely` on the five CPI companions, while `CoreWorld` refinement remains **G2**).
+
+**Compiled 6-program stuttering refinement (`#176` / `#206` row A):
+[`Promise6ProgCompiledRefinement`](Percolator/Verify/Promise6ProgCompiledRefinement.lean).** Uses
+`LeanSVM.Verify.OpContractAuto` (`OpContract`, `TxStep`, `OpContract.dispatch_inv`, `OpContract.refines_stutter`)
+to discharge [`percolator6_compiled_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L247) across
+[`CompiledPercolator6Step`](Percolator/Verify/Promise6ProgRg.lean#L299) traces via the relational abstraction
+[`Percolator6ChainRel`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L87).
+
+| Theorem | Statement |
+|---|---|
+| [`coreOpContract`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L43), [`core_invalid_op_fails`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L58) | `OpContract w.progId Percolator.Core.dispatch op` across all 21 live Core opcodes directly from `core_wave_handlers` (zero `WaveHandlers` premise) and `core_dispatch_mktInsStepLaw`; invalid opcodes fail vacuously |
+| [`core_txTrace_inv`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L66), [`core_txTrace_refines_stutter`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L125) | Whole-trace `w.Inv` preservation and `Stutter (stepOf cap 0)` refinement over `OpContractAuto.TxStep` traces of `Core.dispatch` |
+| [`core_compiled_refines_stutter`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L133), [`noncore_compiled_refines_stutter`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L162) | `RefinesStutterStep` into `Percolator6World`: all 21 Core opcodes + reverted txs (`CoreStep.coreRebalance` on bucket-changing commits), `LimitMatcher`/`OracleAmmMatcher` unconditional, and the 5 CPI companions under `CoreRely` |
+| [`percolator6_compiled_trace_safe`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L179) | Every finite compiled trace of `CompiledPercolator6Step` ends in a state whose abstraction satisfies `GlobalSafe`, `bucketSum sₙ = sₙ.coreVault`, and `sₙ.coreVault ≤ w.splBal cₙ` (0 `WaveHandlers` or `RefinesStutterStep` premise) |
+| [`compiled_6prog_refinement_witness`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L236) | Closed witness: compiled Core Op 7 `WithdrawCollateral 40` on `wChain` (`100 → 60`, non-stutter `CoreStep`) followed by `LimitMatcher.dispatch` |
+
+- **Honest scope:** the five CPI-bearing companions still carry per-step `CoreRely` (lamport-only on Core accounts, no
+  vault SPL debits or Core-mutating CPIs), `Percolator6ChainRel` sets `s.iReserved = 0` (reflecting compiled
+  `InsuranceModule` queuing shares without reserving Core cash), non-Core `W` fields carry from `GlobalSafe s₀`, and
+  `OracleAdapter` / `EwmaOracle` remain outside `Prog`.
 
 ### 7.5 Delayed-exit forward files (three files, `#200` G3)
 
@@ -1426,7 +1453,7 @@ named hypothesis of a theorem above or a statement that does not exist.
 | Id | Gap | Where it shows up |
 |---|---|---|
 | **G1** | **Discharged.** `core_wave_handlers` (§6.7) proves `WaveHandlers w` for every `TypedWorld`: all 21 `HandlerPres` obligations. Downstream Core and certified-Core trace theorems supply it internally and carry **no** `H : WaveHandlers …` hypothesis (`core_compiled_trace_preserves_globalInv`, `core_compiled_trace_no_unauthorized_outflow`, `two_dex_solvency_compose`, `compiled_trace_backs_five_buckets`, `compiled_trace_abstract_solvency`, `compiled_trace_vault_no_delegate`, `certified_core_chain_step_preserves_globalInv`, `certified_core_full_cursor_replay_chain_step`, `certified_core_trace_preserves_globalInv`, `certified_core_trace_no_unauthorized_outflow`, `compiled_6prog_trace_preserves_core_inv`, `compiled_6prog_trace_vault_custody`). Only the generic Layer 0 `typedChainTrace_*` / `programAgaveTrace_*` trace combinators retain `H : WaveHandlers …`. The per-step premises of `HandlerPres` and the `TypedWorld` assumptions (§9) remain | `typedChainTrace_*`, `programAgaveTrace_*` |
-| **G2** | **`RefinesStutterStep` / `RefinesStep` is undischarged.** Compiled `Core.dispatch` is not shown to refine `CoreStep`, and none of the six programs is shown to refine its `Percolator6World` step under `RefinesStutterStep` (`#176`, `#218`). The `#176` files of §7.4 are run, frame, footprint and invariant-preservation facts: the three Core CPI contracts are not discharged, only `LimitMatcher` and `OracleAmmMatcher` have a write footprint, the CPI write wall is not lifted to any CPI-bearing companion, and the compiled eight-program traces assume `CoreRely` for the five CPI-bearing companions and so exclude a CPI that runs `Core.dispatch` and mutates Core account data (a CPI that runs `Core.dispatch` without changing Core data is compatible with the rely). The Core 21-opcode write frames of §6.4 (`#139`, `#178` / `#182`) and `WaveHandlers` (§6.7) are backward facts too. | `flat_exit_lifts_to_compiled`, `percolator6_compiled_safety` |
+| **G2** | **`CoreWorld` `RefinesStep` is undischarged; 6-program `Percolator6World` stuttering refinement is proved under `CoreRely` on CPI companions.** Compiled `Core.dispatch` is still not shown to refine `CoreWorld` (`flat_exit_lifts_to_compiled`), so `CoreWorld` model promises do not transfer to compiled code. On the six-program model (`#176` / `#206` row A), [`Promise6ProgCompiledRefinement`](Percolator/Verify/Promise6ProgCompiledRefinement.lean) (§7.4) discharges all six `RefinesStutterStep` premises of `percolator6_compiled_safety` via `OpContractAuto` ([`percolator6_compiled_trace_safe`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L179)): unconditionally for Core (all 21 opcodes) and both matchers, and under per-step `CoreRely` for the five CPI-bearing companions (`CoreRely` itself is still assumed rather than proved from companion dispatch footprints, excluding CPIs that run `Core.dispatch` and mutate Core data; `s.iReserved = 0` and non-Core fields carry from `GlobalSafe s₀`; the three Core CPI contracts and Core 21-opcode write frames stay backward). | `flat_exit_lifts_to_compiled`, `CoreRely` on the five CPI companions (`Promise6ProgRg` / `Promise6ProgCompiledRefinement`) |
 | **G3** | **No general forward-existence (liveness) theorems on compiled code.** Thirteen single transactions have one, each under the restrictions stated where it is listed: Core `StartWindDown`, `ResolveMarket` with `totalPosPnl ≠ 0` and `CloseAccount` (§6.3), the Core mode-1 reduce-only `Trade`, partial or full, with the off-mark payer closing in full (§6.5), Core `RefreshLeg` (one-byte form), `ClearDeadLeg` (zero open interest), `ClaimResolved` (`posPnl < totalPosPnl`) and a flat classic-SPL `WithdrawCollateral` (§6.6), Governance `UnlockVoteCoins` from an assumed staked pre-state (§7.4), InsuranceModule `RequestWithdraw` and `CancelWithdraw`, and PercolatorVault `RequestWithdrawVault` and `CancelWithdrawVault` (§7.5). The rest is local: helper kernels, CPI stages and concrete fixtures (§4.6). Flat-cash exit with an open leg, every other trade, liquidation, the composed wind-down sequence, an insurance or buffer `Withdraw`, any vault `WithdrawVault`, and reward claims are model statements. | Layers 2 and 3 exit games; the five companion `certified_<mod>_<op>_sound` leaves |
 | **G4** | The compiled PercolatorVault share ledger is not shown to refine `VaultStep`, the reducing-fill step of the LP exit game is assumed, and the payout floor additionally needs the no-dilution rely `ValueEnv`. | `vault_deposit_withdraw_no_dilution`, `vault_sovereign_exit_game`, `vault_sovereign_exit_bounded_under_losses` |
 | **G5** | **Discharged on compiled Core dispatches.** `core_dispatch_mktInsStepLaw` derives `MktInsStepLaw` for all 21 live Core opcodes, and `ins_lp_share_conservation_unconditional_core` (§6.8) proves live insurance LP share conservation over `CompiledInsStep` traces (InsuranceModule `Deposit` / `Withdraw` plus committed `Core.dispatch` steps) with **no `MktInsStepLaw` hypothesis**. The Layer 0 `CombinedInsTrace` theorem `ins_lp_share_conservation_compiled` still takes `MktInsStepLaw` per abstract Core market step, and the compiled theorem retains per-step `w.Inv c`, live-market, `poolKey` and no-signer premises | `CombinedInsStep` (`ins_lp_share_conservation_compiled`); discharged on `Core.dispatch` by `ins_lp_share_conservation_unconditional_core` |
@@ -1462,7 +1489,9 @@ trace preservation relative to `Token2022HandlerPres` instead of unconditionally
 Core CPI instead of end-to-end witnesses (§7.4). The market-field write frames of §6.4 cover all 21 opcodes for the
 four oracle fields (`Liquidate` in both modes) and all opcodes except `ClearDeadLeg`, buffer-moving opcodes, and mode-0
 `Liquidate` for the bad-debt and buffer fields, and §6.8 discharges `MktInsStepLaw` across all 21 Core opcodes.
-The other items of the list are unchanged.
+The compiled six-program stuttering refinement into `Percolator6World` (§7.4 `Promise6ProgCompiledRefinement`, via
+`OpContractAuto`) closes `percolator6_compiled_safety` over `CompiledPercolator6Step` relative to `CoreRely` on the
+five CPI companions. The other items of the list are unchanged.
 
 Earlier known boundaries still apply: there is no whole-trace PnL-solvency theorem, no chain-wide no-saturation
 guarantee without raw-basis and keeper-rate hypotheses, and no general unwind progress without supplied

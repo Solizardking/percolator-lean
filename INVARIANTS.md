@@ -14,11 +14,11 @@ gap list are in [`PROOFS.md`](PROOFS.md). The user-facing summary is [`README.md
 - **Arithmetic**: a closed fact about `Nat`/`UInt64` formulas.
 - **Witness**: one concrete inhabited case.
 
-The implementation is `13,098` lines in `18` files. The proof stack is `93` files and `38,051` lines in
-`Percolator/Verify/`: four layers of `17,377`, `2,097`, `11,734` and `6,552` lines plus a `291`-line hygiene
-driver. The build-time `TypedHygieneCheck` audit reported `9,461`
-theorems (`8,985` under `Percolator.Verify.`, `476` under `Percolator.Core.Kernels.Specs.`) using only
-`[propext, Classical.choice, Quot.sound]` (verified on this tree, 813/813 jobs). Lean `v4.36.0` checks the proofs
+The implementation is `13,098` lines in `18` files. The proof stack is `94` files and `38,346` lines in
+`Percolator/Verify/`: four layers of `17,377`, `2,097`, `11,734` and `6,846` lines plus a `292`-line hygiene
+driver. The build-time `TypedHygieneCheck` audit reported `9,534`
+theorems (`9,058` under `Percolator.Verify.`, `476` under `Percolator.Core.Kernels.Specs.`) using only
+`[propext, Classical.choice, Quot.sound]` (verified on this tree, 815/815 jobs). Lean `v4.36.0` checks the proofs
 against the program on the pinned `lean-svm` revision `3a065765105f62de10a5e573ae94706f78873771`.
 
 **This stack replaced a much larger one and proves less on compiled code.** Whole-trace invariants of the compiled Core
@@ -173,7 +173,7 @@ Full explanation and theorem links: [`PROOFS.md` §5.1](PROOFS.md#51-certificati
 | 21 | **Vault 10% / 20% hysteresis.** From the 10% entry cap a withdrawal of up to half of equity passes the 20% exit gate; a zero payout passes for every IM when `equityOf f s < 2 ^ 64`. | [`vault_hysteresis_headroom`](Percolator/Verify/PromiseVaultLp.lean#L119), [`vault_dust_burn_always_exits`](Percolator/Verify/PromiseVaultLp.lean#L139), [`pv_hysteresis_half_equity_withdrawal_headroom`](Percolator/PercolatorVault.lean#L380) | Compiled (gate kernel) | About `pvRequireExitGate` on a state supplied by hypothesis, not a whole successful `WithdrawVault`. The dust-burn statement requires the non-overflow premise. Headroom is aggregate and first-come. |
 | 22 | **Vault takeover authorization.** Only a reduce-only liquidation vault takes over, on its pinned portfolio, and the post-takeover state is at or below the 10% IM entry cap, hence inside the 20% exit-gate inequality for payouts up to half of equity. | [`vault_takeover_authorization`](Percolator/Verify/PromiseVaultLp.lean#L191) | Compiled | Headroom on the post-takeover state only: no executable withdrawal transaction is proved. Victim liquidatability is checked by Core behind the CPI and not restated. |
 | 23 | **Queued LP exit game.** Progress: starting from `.idle`, at most `delay + 3` attempts (an already-queued state with timer `wait` needs `wait + 1` when `im = 0`, or `wait + 2` when `im > 0`) and at most the request-time cap, even under realized losses. Value: additionally at least the starting pro-rata cash claim, under no dilution. | Progress rely [`ProgressEnv`](Percolator/Verify/PromiseLpExitGame.lean#L99): [`queued_exit_bounded_under_losses`](Percolator/Verify/PromiseLpExitGame.lean#L284), [`vault_sovereign_exit_bounded_under_losses`](Percolator/Verify/PromiseVaultLp.lean#L251). Value rely [`ValueEnv`](Percolator/Verify/PromiseLpExitGame.lean#L108) = [`Env`](Percolator/Verify/PromiseLpExitGame.lean#L105): [`queued_exit_bounded_and_fair`](Percolator/Verify/PromiseLpExitGame.lean#L272), [`vault_sovereign_exit_game`](Percolator/Verify/PromiseVaultLp.lean#L241), [`ins_delayed_exit_request_cap_fair`](Percolator/Verify/PromiseInsuranceLp.lean#L227) | Model | The `..._under_losses` theorems claim **no payout floor**: a loss can shrink the payout to zero. The floor needs `ValueEnv` (cash per share must not fall). A reducing fill is assumed available in both. |
-| 24 | **Six-program global safety.** Any interleaving of the six modules keeps bucket conservation, frozen rules, LP solvency, reward conservation, escrow reserves and oracle bounds. | [`percolator6_global_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L226), [`percolator6_pairwise_compatible`](Percolator/Verify/PromiseCrossProgram6.lean#L193), witness [`percolator6_trace_witness`](Percolator/Verify/PromiseCrossProgram6.lean#L267) | Model | [`percolator6_compiled_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L234) needs six undischarged stuttering forward simulations (`RefinesStutterStep`, `#218`, `#176`). The compiled eight-program traces [`compiled_6prog_trace_preserves_core_inv`](Percolator/Verify/Promise6ProgRg.lean#L374) keep Core's invariant, assuming `CoreRely` on the five CPI-bearing companions; they are not this model's lift. |
+| 24 | **Six-program global safety.** Any interleaving of the six modules keeps bucket conservation, frozen rules, LP solvency, reward conservation, escrow reserves and oracle bounds. | [`percolator6_global_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L239), [`percolator6_pairwise_compatible`](Percolator/Verify/PromiseCrossProgram6.lean#L206), [`percolator6_compiled_trace_safe`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L179), [`core_compiled_refines_stutter`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L133), [`noncore_compiled_refines_stutter`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L162), witnesses [`percolator6_trace_witness`](Percolator/Verify/PromiseCrossProgram6.lean#L280), [`compiled_6prog_refinement_witness`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L236) | Model + Compiled | [`Promise6ProgCompiledRefinement`](Percolator/Verify/Promise6ProgCompiledRefinement.lean) instantiates `OpContractAuto` ([`coreOpContract`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L43)) from `core_wave_handlers` and `core_dispatch_mktInsStepLaw` and discharges [`percolator6_compiled_safety`](Percolator/Verify/PromiseCrossProgram6.lean#L247) across `CompiledPercolator6Step` traces (unconditional for Core 21/21 and both matchers, assuming per-step `CoreRely` on the five CPI-bearing companions, with `s.iReserved = 0` and non-Core fields carried from `GlobalSafe s₀`; `OracleAdapter` / `EwmaOracle` excluded from `Prog`). Also [`compiled_6prog_trace_preserves_core_inv`](Percolator/Verify/Promise6ProgRg.lean#L374). |
 | 25 | **Token-2022 collateral.** Accounting-breaking extensions are rejected; the KYC configuration is accepted; `TransferChecked` commits the exact amount. | [`handleInitDex_rejects_accounting_extensions`](Percolator/Verify/AbstractSimpleSpecs.lean#L866), [`handleInitDex_accepts_kyc_extension`](Percolator/Verify/AbstractSimpleSpecs.lean#L903), [`tokenTransferChecked_token2022_commit`](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1516), [`defaultCpiHandler_token2022NoOwnerEscalation`](Percolator/Verify/TypedToken2022Guard.lean#L25) | Compiled | The chain-trace theorem [`token2022_trace_custody`](Percolator/Verify/PromiseToken2022Trace.lean#L232) is conditional on the undischarged `Token2022HandlerPres` (G11). No liveness while frozen, no protection from issuer seizure. |
 
 ---
@@ -237,22 +237,23 @@ Proof gaps, with the same identifiers as [`PROOFS.md` §8](PROOFS.md#8-known-pro
   hypothesis. They remain backward statements with per-step premises (transaction bounds, CPI policy, Token-2022 guard,
   signer policy, vault seed scope) and the `TypedWorld` assumptions of §1. The Token-2022 trace theorems use the
   separate interface `Token2022HandlerPres` instead (G11).
-- **G2. `RefinesStep` / `RefinesStutterStep` are undischarged.** Compiled `Core.dispatch` is not shown to refine
-  `CoreWorld`, and the six programs are not shown to refine `Percolator6World` under stuttering simulation (`#176`, `#218`). The model promises of rows 1 to 6, 16, 20, 23 and 24
-  therefore do not yet transfer to compiled code. What `#176` has so far is not a refinement: a successful linked CPI
-  ran `Core.dispatch` with a frame outside writable infos
+- **G2. `CoreWorld` `RefinesStep` is undischarged; 6-program `Percolator6World` stuttering refinement is proved under
+  `CoreRely` on CPI companions.** Compiled `Core.dispatch` is not shown to refine `CoreWorld`, so model promises in
+  rows 1 to 6, 16, 20 and 23 still do not transfer to compiled code. For row 24 (`#176` / `#206` row A),
+  [`percolator6_compiled_trace_safe`](Percolator/Verify/Promise6ProgCompiledRefinement.lean#L179) discharges
+  `RefinesStutterStep` into `Percolator6World` via `OpContractAuto` unconditionally for Core (all 21 opcodes) and
+  both matchers, and under per-step `CoreRely` on the five CPI-bearing companions (reflecting `s.iReserved = 0` and
+  non-Core ledger carry from `GlobalSafe s₀`). Otherwise `#176` gives a linked Core CPI run/frame
   ([`linked_core_cpi_run`](Percolator/Verify/PromiseLinkedCoreCpi.lean#L111),
   [`linked_core_cpi_frame`](Percolator/Verify/PromiseLinkedCoreCpi.lean#L245); the three Core CPI contracts are not
-  discharged), a `LimitMatcher` or `OracleAmmMatcher` transaction writes only its own accounts
+  discharged), write footprints for `LimitMatcher` and `OracleAmmMatcher`
   ([`limitMatcher_dispatch_foot`](Percolator/Verify/PromiseCompanionFootprints.lean#L438),
-  [`oracleAmm_dispatch_foot`](Percolator/Verify/PromiseCompanionFootprints.lean#L688)), and a CPI changes only bytes
-  inside callee-writable account-info windows ([`cpi_wall`](Percolator/Verify/PromiseCompanionFootprints.lean#L731); not
-  lifted to any CPI-bearing companion, none of which has a footprint theorem). Along interleaved compiled transactions
-  of eight programs Core's invariant and vault custody hold
+  [`oracleAmm_dispatch_foot`](Percolator/Verify/PromiseCompanionFootprints.lean#L688)), the raw CPI wall
+  ([`cpi_wall`](Percolator/Verify/PromiseCompanionFootprints.lean#L731); not lifted to any CPI-bearing companion, none
+  of which has a footprint theorem), and the underlying Core-invariant traces
   ([`compiled_6prog_trace_preserves_core_inv`](Percolator/Verify/Promise6ProgRg.lean#L374),
-  [`compiled_6prog_trace_vault_custody`](Percolator/Verify/Promise6ProgRg.lean#L381)): unconditional for Core,
-  `LimitMatcher` and `OracleAmmMatcher`, and **assuming the rely `CoreRely` on every step of the five CPI-bearing
-  companions**. A transaction whose CPI runs `Core.dispatch` and changes Core data is outside those traces.
+  [`compiled_6prog_trace_vault_custody`](Percolator/Verify/Promise6ProgRg.lean#L381)), which exclude any CPI running
+  `Core.dispatch` that mutates Core data.
 - **G3. No general forward-existence theorems on compiled code** for withdrawal with an open leg, opening trades,
   liquidation, the wind-down sequence or paying LP exits. Liveness is proved on models. Thirteen narrowly scoped single
   transactions have a compiled forward theorem: Core `StartWindDown`
