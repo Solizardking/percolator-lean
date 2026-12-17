@@ -843,16 +843,6 @@ theorem keep_of_mem {n : Nat} {b : TxSlotBundle c metas signers ix pid n} {i : F
     have hOwn0 : (b.acct i).owner = Pubkey.zero := by simp [TxSlotBundle.acct, Chain.acctOrEmpty, hNone]
     cases ha'.symm.trans rd.lookup
     exact ⟨rd.owner_eq.trans hOwn0, rd.data_size_eq.trans hSz0⟩
-private theorem tok22Keep_of_mem {b : Slots c metas signers ix pid} (nd : ∀ i, b.nonDup i = true)
-    {i : Fin 7} {post : SvmState}
-    (hAg : ∀ x : Ptr,
-      (inSpan (AccountView.ownerPtr (b.slotPtr i.val)) 32 x ∨
-        inSpanNat (b.slotPtr i.val + ABI.accDataLenOffset) (8 + (b.acct i).data.size) x) →
-      post.mem x = b.sPre.mem x) :
-    (∀ a, c.accts (b.key i) = some a → ∃ a', (commitTx c metas signers post).accts (b.key i) = some a' ∧
-      a'.owner = a.owner ∧ a'.data = a.data) ∧
-    (c.accts (b.key i) = none → ∀ a', (commitTx c metas signers post).accts (b.key i) = some a' →
-      a'.owner = Pubkey.zero ∧ a'.data.size = 0) := keep_of_mem (nd i) hAg
 theorem finalizeTok22 {α : Type} (codec : TypedStructCodec α)
     (b : Slots c metas signers ix pid) (nd : ∀ i, b.nonDup i = true)
     (d : StateSlot b 0 Dex.size) (a : StateSlot b 1 codec.size)
@@ -889,7 +879,7 @@ theorem finalizeTok22 {α : Type} (codec : TypedStructCodec α)
     fun h => ⟨d', rbD.lookup, rbD.owner_eq, rbD.data_size_eq, conRead h⟩,
     ⟨a', rbA.lookup, rbA.owner_eq, rbA.data_size_eq, stRead⟩,
     fun hSpl => absurd (hSpl.symm.trans htok22) (by decide),
-    fun _ i hi hNot22 => tok22Keep_of_mem nd (hKeep i hi hNot22), ?_,
+    fun _ i hi hNot22 => keep_of_mem (nd i) (hKeep i hi hNot22), ?_,
     fun k old h0 h1 hs hd hk => ⟨old, (other_slots b frSlots h0 h1 hs hd).1 old hk, rfl, rfl⟩,
     fun k h0 h1 hs ht => (other_slots b frSlots h0 h1 hs ht).2⟩,
     fun hSpl => absurd (hSpl.symm.trans htok22) (by decide)⟩

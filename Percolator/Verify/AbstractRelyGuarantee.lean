@@ -6,8 +6,9 @@
   1. Two-module parallel composition (`InterleavedStep`, `rg_parallel_compose`, `rgCompose2`).
   2. N-program compositional lifting (`MultiModuleStep`, `rg_n_compose`, `rgComposeN`) for
      Percolator's 6-program architecture (Core, Vault, InsuranceLp, BufferLp, OracleAdapter, Matcher).
-  3. Three-line Layer-1 -> Layer-2 lifting (`rg_lifts_compiled`, `rg_lifts_multi_compiled`)
-     combining `RefinesStep` forward simulation with `rg_n_compose` over arbitrary compiled traces.
+  3. Three-line Layer-1 -> Layer-2 lifting (`rg_lifts_compiled`, `rg_lifts_multi_compiled`, and the
+     stuttering `rg_lifts_multi_compiled_stutter`) combining `RefinesStep` / `RefinesStutterStep`
+     forward simulation with `rg_n_compose` over arbitrary compiled traces.
 -/
 import Percolator.Verify.AbstractWorld
 import LeanSVM.Verify.Hygiene
@@ -175,6 +176,19 @@ theorem rg_lifts_multi_compiled {α σ : Type} {n : Nat} {R : α → σ → Prop
     (hTr : Star (MultiCompiledStep Cs) c₀ cₙ) :
     ∃ sₙ, R cₙ sₙ ∧ ∀ i, (Ms i).inv sₙ :=
   rg_lifts_compiled Ms (multiCompiledStep_refines hRef) hCompat hR₀ hInv₀ hTr
+
+/-- Stuttering form of `rg_lifts_multi_compiled`: each compiled step of program `i` either leaves the
+    abstract state unchanged or refines one `(Ms i).step`. -/
+theorem rg_lifts_multi_compiled_stutter {α σ : Type} {n : Nat} {R : α → σ → Prop}
+    {Cs : Fin n → α → α → Prop} (Ms : Fin n → RGModule σ)
+    (hRef : ∀ i, RefinesStutterStep R (Cs i) (Ms i).step)
+    (hCompat : PairwiseCompatible Ms)
+    {c₀ cₙ : α} {s₀ : σ} (hR₀ : R c₀ s₀) (hInv₀ : ∀ i, (Ms i).inv s₀)
+    (hTr : Star (MultiCompiledStep Cs) c₀ cₙ) :
+    ∃ sₙ, R cₙ sₙ ∧ ∀ i, (Ms i).inv sₙ :=
+  sim_lifts_inv_stutter (AStep := MultiModuleStep Ms)
+    (fun c c' s hR ⟨i, hCi⟩ => (hRef i c c' s hR hCi).imp fun _ h => ⟨h.1, h.2.imp id (.step i)⟩)
+    (fun _ _ => rg_n_compose_step Ms hCompat) hR₀ hInv₀ hTr
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.AbstractRelyGuarantee."
 

@@ -19,11 +19,13 @@
   Operational: checking that the deployed ProgramData really has authority `none`.
 -/
 import Percolator.Verify.AbstractRelyGuarantee
+import Percolator.Verify.PromiseCoreWaveHandlersLiq
 
 namespace Percolator.Verify.PromiseCoreMultiDex
 
 open LeanSVM LeanSVM.Verify Percolator Percolator.Verify.TypedChainComposition
 open Percolator.Verify.AbstractWorld Percolator.Verify.AbstractRelyGuarantee
+open Percolator.Verify.PromiseCoreWaveHandlersLiq (core_wave_handlers)
 
 /-! ## 1. DEX key domains and domain-scoped steps -/
 
@@ -152,27 +154,23 @@ theorem solventAt_of_inv {w : TypedWorld} {c : AccountDb} (h : w.Inv c) : Solven
   ⟨dA, vA, hD, hIs, hBk, hV, hInit, hBack⟩
 
 /-- Instance: the verified Core chain steps of a `TypedWorld` (run from a globally invariant
-    state, writes inside `dom`) with vault solvency as the local invariant. `WaveHandlers` is
-    the per-handler preservation interface of `TypedChainComposition`. -/
-def solvencyDex (w : TypedWorld) (H : WaveHandlers w) (dom : Domain) (hD : dom w.dexKey)
-    (hV : dom w.vaultKey) : LocalDex where
+    state, writes inside `dom`) with vault solvency as the local invariant (preserved by `core_wave_handlers`). -/
+def solvencyDex (w : TypedWorld) (dom : Domain) (hD : dom w.dexKey) (hV : dom w.vaultKey) : LocalDex where
   dom := dom
   step := fun c c' => w.Inv c ∧ DexStep dom c c' ∧ ∃ k, TypedChainStep w k c c'
   inv := SolventAt w
   footprint := fun _ _ h => h.2.1
   frame := fun _ _ hS ⟨dA, vA, hd, hRest⟩ =>
     ⟨dA, vA, (hS _ hD).trans hd, hRest.1, hRest.2.1, (hS _ hV).trans hRest.2.2.1, hRest.2.2.2⟩
-  pres := fun _ _ _ ⟨hInv, _, _, hStep⟩ => solventAt_of_inv (hStep.facts H hInv).1
+  pres := fun _ _ _ ⟨hInv, _, _, hStep⟩ => solventAt_of_inv (hStep.facts (core_wave_handlers w) hInv).1
 
 /-- Two verified DEX deployments on disjoint domains stay solvent under any interleaving. -/
-theorem two_dex_solvency_compose (w₁ w₂ : TypedWorld) (H₁ : WaveHandlers w₁) (H₂ : WaveHandlers w₂)
-    (dom₁ dom₂ : Domain) (hDisj : Disjoint dom₁ dom₂) (hD₁ : dom₁ w₁.dexKey) (hV₁ : dom₁ w₁.vaultKey)
-    (hD₂ : dom₂ w₂.dexKey) (hV₂ : dom₂ w₂.vaultKey) {c₀ cₙ : AccountDb}
-    (h₁ : SolventAt w₁ c₀) (h₂ : SolventAt w₂ c₀)
-    (hTr : AbstractRelyGuarantee.Star (InterleavedStep (solvencyDex w₁ H₁ dom₁ hD₁ hV₁).module
-      (solvencyDex w₂ H₂ dom₂ hD₂ hV₂).module) c₀ cₙ) :
-    SolventAt w₁ cₙ ∧ SolventAt w₂ cₙ :=
-  multi_dex_parallel_compose (solvencyDex w₁ H₁ dom₁ hD₁ hV₁) (solvencyDex w₂ H₂ dom₂ hD₂ hV₂) hDisj ⟨h₁, h₂⟩ hTr
+theorem two_dex_solvency_compose (w₁ w₂ : TypedWorld) (dom₁ dom₂ : Domain) (hDisj : Disjoint dom₁ dom₂)
+    (hD₁ : dom₁ w₁.dexKey) (hV₁ : dom₁ w₁.vaultKey) (hD₂ : dom₂ w₂.dexKey) (hV₂ : dom₂ w₂.vaultKey)
+    {c₀ cₙ : AccountDb} (h₁ : SolventAt w₁ c₀) (h₂ : SolventAt w₂ c₀)
+    (hTr : AbstractRelyGuarantee.Star (InterleavedStep (solvencyDex w₁ dom₁ hD₁ hV₁).module
+      (solvencyDex w₂ dom₂ hD₂ hV₂).module) c₀ cₙ) : SolventAt w₁ cₙ ∧ SolventAt w₂ cₙ :=
+  multi_dex_parallel_compose (solvencyDex w₁ dom₁ hD₁ hV₁) (solvencyDex w₂ dom₂ hD₂ hV₂) hDisj ⟨h₁, h₂⟩ hTr
 
 /-- Non-vacuity: singleton domains of two distinct keys are disjoint. -/
 theorem singleton_domains_disjoint {k₁ k₂ : Pubkey} (hne : k₁ ≠ k₂) : Disjoint (· = k₁) (· = k₂) :=
@@ -243,21 +241,12 @@ def frozenData : ByteArray := ByteArray.mk (#[3, 0, 0, 0] ++ Array.replicate 41 
 theorem frozenData_layout :
     45 ≤ frozenData.size ∧ byteArrayReadU32 frozenData 0 = 3 ∧ byteArrayRead frozenData 12 = 0 := by decide
 
-def frozenProgramData (loader pd : Pubkey) : ChainAcct where
-  key := pd
-  owner := loader
-  lamports := 1
-  data := frozenData
+def frozenProgramData (loader pd : Pubkey) : ChainAcct := ⟨pd, loader, 1, frozenData, false⟩
 
-def frozenChain (loader pd : Pubkey) : AccountDb where
-  accts := fun k => if k = pd then some (frozenProgramData loader pd) else none
-  keysConsistent := fun k a h => by
-    split at h
-    · exact (Option.some.inj h) ▸ (‹k = pd›).symm
-    · cases h
+def frozenChain (loader pd : Pubkey) : AccountDb := WitnessAuto.mkChain 0 [frozenProgramData loader pd]
 
 theorem frozenChain_frozen (loader pd : Pubkey) : FrozenAt loader pd (frozenChain loader pd) :=
-  ⟨frozenProgramData loader pd, by simp [frozenChain], ⟨rfl, frozenData_layout.1, frozenData_layout.2.1⟩,
+  ⟨frozenProgramData loader pd, WitnessAuto.find?_key_hit rfl, ⟨rfl, frozenData_layout.1, frozenData_layout.2.1⟩,
     by simp [upgradeAuthority, frozenProgramData, frozenData_layout.2.2]⟩
 
 /-- The loader model is not degenerate: a live authority that signs IS authorized, while a

@@ -6,9 +6,18 @@
   `PromiseCoreWaveHandlersLiq` the `trade` field (6) and `core_wave_handlers : WaveHandlers w`.
   PROVED here:
   * `dirtyOK_market`, `dirtyOK_portfolio_upd`: `DirtyOK` for a rewritten market or portfolio record.
-  * `stepFacts_core`: a committed run satisfies `StepFacts` when every account outside a dirty key set keeps
-    owner and bytes, each dirty key has a `DirtyOK` certificate, and the DEX and vault post-states are given
-    (the vault post-state includes `splCloseAuthOpt = 0`).
+  * `stepFacts_core`: a committed run satisfies `StepKept w F` when every account outside a dirty key set keeps
+    owner and bytes, each dirty key has a `DirtyOK w F` certificate, and the DEX and vault post-states are given
+    (the vault post-state includes `splCloseAuthOpt = 0`). `StepKept w F` is `StepFacts` together with the
+    market-field frame `MktKept w.progId F`: every `w.progId`-owned `Market` of the pre-state, of any DEX, is
+    afterwards retired or still such a `Market` with the same `F`. `F` is any function of the market record.
+  DEFINED here for the 21 handler proofs: `keptOf orc bad buf` (the oracle fields `markPrice`, `lastOracleSlot`,
+  `kLong`, `kShort`, then `cumBadDebtPaid`, then `buffer`, each only when its flag is set), `opKept ix o` (the
+  flags of opcode `o`, #139 and #178 / #182), `HandlerKept w o` (`HandlerPres w o` with `StepKept` for
+  `opKept ix o`), `MktsRel R`, `StepRel R`, `HandlerRel R` (relation `R` between the typed records of every
+  market, used for `MktInsStepLaw`), and `StepBoth` / `HandlerBoth` combining both.
+  * `postGen_markets`: in `PostGen`, every pre-existing `pid`-owned `Market` keeps owner and size and either
+    keeps all its bytes or is slot 1 rewritten by `au`.
   * `commitTx_readonly_kept`: for ANY post-state, so for all 21 opcodes, `ForeignKept` holds outside the keys
     writable in the transaction. This is a fact about `commitTx`, not about a handler. `ForeignKept` covers only
     owner and data bytes of accounts `pid` does not own, and lets an absent key gain an ownerless empty account.
@@ -46,60 +55,159 @@ theorem spl_eq_of_data_eq {a a' : ChainAcct} (hO : a'.owner = a.owner) (hD : a'.
       a'.splDelegateOpt = a.splDelegateOpt ∧ a'.splAmount = a.splAmount ∧ a'.splCloseAuthOpt = a.splCloseAuthOpt := by
   simp only [ChainAcct.isInitSplTokenV1, ChainAcct.splState, ChainAcct.splMint, ChainAcct.splOwner,
     ChainAcct.splDelegateOpt, ChainAcct.splAmount, ChainAcct.splCloseAuthOpt, hO, hD, and_self]
-/-- Everything `StepFacts` needs about one rewritten key (market / portfolio / frozen / retired clauses). -/
-structure DirtyOK (w : TypedWorld) (c c' : AccountDb) (k : Pubkey) : Prop where
+/-- The four oracle fields of a `Market`. Only opcode 4 (`UpdateOracle`) changes them. -/
+def oracleF (m : Market) : UInt64 × UInt64 × UInt64 × UInt64 := (m.markPrice, m.lastOracleSlot, m.kLong, m.kShort)
+/-- The oracle fields, `cumBadDebtPaid` and `buffer` of a `Market`, each present only when selected. -/
+abbrev Kept : Type := Option (UInt64 × UInt64 × UInt64 × UInt64) × Option UInt64 × Option UInt64
+/-- The `Market` fields selected by three flags: the oracle fields, `cumBadDebtPaid`, `buffer`. -/
+def keptOf (orc bad buf : Bool) (m : Market) : Kept :=
+  (if orc then some (oracleF m) else none, if bad then some m.cumBadDebtPaid else none,
+    if buf then some m.buffer else none)
+/-- Every account that is an initialised `pid`-owned `Market` in `c` is in `c'` either still such a `Market` with
+    the same `F`, or a retired account. No DEX link is required of the market. -/
+def MktKept {α : Type} (pid : Pubkey) (F : Market → α) (c c' : AccountDb) : Prop :=
+  ∀ k a, c.accts k = some a → IsMktAcct pid a →
+    ∃ a', c'.accts k = some a' ∧ ((IsMktAcct pid a' ∧ F (mktOf a') = F (mktOf a)) ∨ IsRetiredAcct pid a')
+/-- `StepFacts` of a live step together with the market-field frame `MktKept` for the fields `F`. -/
+def StepKept {α : Type} (w : TypedWorld) (F : Market → α) (o : LiveOp) (c c' : AccountDb) : Prop :=
+  StepFacts w (.live o) c c' ∧ MktKept w.progId F c c'
+/-- The `Market` fields opcode `o` keeps. Opcode 4 (`UpdateOracle`) alone drops the oracle fields, opcode 13
+    (`ClearDeadLeg`) drops `cumBadDebtPaid` and `buffer`, opcodes 16, 17, 24 and 25 drop `buffer`, and opcode 12
+    (`Liquidate`) keeps `cumBadDebtPaid` and `buffer` exactly when its mode byte `ix[1]` is 1 (takeover). -/
+def opKept (ix : ByteArray) : LiveOp → Market → Kept
+  | .updateOracle => keptOf false true true
+  | .liquidate => keptOf true (byteArrayRead ix 1 == 1) (byteArrayRead ix 1 == 1)
+  | .clearDeadLeg => keptOf true false false
+  | .resolveMarket | .claimResolved | .depositBuffer | .withdrawBuffer => keptOf true true false
+  | _ => keptOf true true true
+/-- `HandlerPres` with `StepFacts` strengthened to `StepKept` for the fields `opKept ix o`. -/
+def HandlerKept (w : TypedWorld) (o : LiveOp) : Prop :=
+  ∀ (c : AccountDb) (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray)
+    (hCpi : VerifyCpiHandler) (sPost : SvmState),
+    AgaveTxBounds c metas signers ix → w.Inv c → CpiPolicyAgave w.progId hCpi →
+    TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi →
+    ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers →
+    o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost →
+    w.VaultSeedScope o metas → StepKept w (opKept ix o) o c (commitTx c metas signers sPost)
+theorem HandlerKept.pres {w : TypedWorld} {o : LiveOp} (h : HandlerKept w o) : HandlerPres w o :=
+  fun c metas signers ix hCpi sPost hB hInv hPol h22 hSig run hScope =>
+    (h c metas signers ix hCpi sPost hB hInv hPol h22 hSig run hScope).1
+/-- Every account that is a `pid`-owned `Market` before and after the step has its two records related by `R`. -/
+def MktsRel (R : Market → Market → Prop) (pid : Pubkey) (c c' : AccountDb) : Prop :=
+  ∀ k a a', c.accts k = some a → c'.accts k = some a' → IsMktAcct pid a → IsMktAcct pid a' → R (mktOf a) (mktOf a')
+/-- `StepFacts` together with the relation `R` on every market. -/
+def StepRel (R : Market → Market → Prop) (w : TypedWorld) (o : LiveOp) (c c' : AccountDb) : Prop :=
+  StepFacts w (.live o) c c' ∧ MktsRel R w.progId c c'
+/-- `HandlerPres` with `StepRel R` in place of `StepFacts`. -/
+def HandlerRel (R : Market → Market → Prop) (w : TypedWorld) (o : LiveOp) : Prop :=
+  ∀ (c : AccountDb) (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray)
+    (hCpi : VerifyCpiHandler) (sPost : SvmState),
+    AgaveTxBounds c metas signers ix → w.Inv c → CpiPolicyAgave w.progId hCpi →
+    TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi →
+    ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers →
+    o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost →
+    w.VaultSeedScope o metas → StepRel R w o c (commitTx c metas signers sPost)
+theorem HandlerRel.pres {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp} (h : HandlerRel R w o) :
+    HandlerPres w o := fun c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope =>
+  (h c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope).1
+/-- `MktsRel R` for a reflexive `R` from a step that keeps the bytes of every key outside `D` and relates the
+    market records at the keys of `D`. -/
+theorem MktsRel.of_dirty {R : Market → Market → Prop} (hR : ∀ M, R M M) {pid : Pubkey} {c c' : AccountDb}
+    (D : Pubkey → Prop)
+    (keep : ∀ k a, ¬ D k → c.accts k = some a → ∃ a', c'.accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data)
+    (dirty : ∀ k, D k → ∀ a a', c.accts k = some a → c'.accts k = some a' → IsMktAcct pid a → IsMktAcct pid a' →
+      R (mktOf a) (mktOf a')) : MktsRel R pid c c' := by
+  intro k a a' ha ha' hm hm'
+  by_cases hk : D k
+  · exact dirty k hk a a' ha ha' hm hm'
+  · obtain ⟨a2, h2, -, data⟩ := keep k a hk ha
+    cases Option.some.inj (h2.symm.trans ha')
+    rw [mktOf, mktOf, data]
+    exact hR _
+/-- `StepFacts` together with the market-field frame `MktKept` for `F` and the market-record relation `MktsRel`. -/
+def StepBoth {α : Type} (R : Market → Market → Prop) (w : TypedWorld) (F : Market → α) (o : LiveOp)
+    (c c' : AccountDb) : Prop :=
+  StepKept w F o c c' ∧ MktsRel R w.progId c c'
+/-- `HandlerPres` strengthened to both `StepKept` (`opKept ix o`) and `MktsRel R`. -/
+def HandlerBoth (R : Market → Market → Prop) (w : TypedWorld) (o : LiveOp) : Prop :=
+  ∀ (c : AccountDb) (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray)
+    (hCpi : VerifyCpiHandler) (sPost : SvmState),
+    AgaveTxBounds c metas signers ix → w.Inv c → CpiPolicyAgave w.progId hCpi →
+    TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi →
+    ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers →
+    o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost →
+    w.VaultSeedScope o metas → StepBoth R w (opKept ix o) o c (commitTx c metas signers sPost)
+theorem HandlerBoth.kept {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp}
+    (h : HandlerBoth R w o) : HandlerKept w o :=
+  fun c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope =>
+    (h c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope).1
+theorem HandlerBoth.rel {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp}
+    (h : HandlerBoth R w o) : HandlerRel R w o :=
+  fun c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope =>
+    let hb := h c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope
+    ⟨hb.1.1, hb.2⟩
+theorem HandlerBoth.pres {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp}
+    (h : HandlerBoth R w o) : HandlerPres w o := h.kept.pres
+/-- Everything `StepKept` needs about one rewritten key (market / portfolio / frozen / retired / kept clauses). -/
+structure DirtyOK {α : Type} (w : TypedWorld) (F : Market → α) (c c' : AccountDb) (k : Pubkey) : Prop where
   mkt : ∀ a', c'.accts k = some a' → IsMktAcct w.progId a' → (mktOf a').dex = w.dexKey → MktGlobalInv (mktOf a')
   pfl : ∀ a', c'.accts k = some a' → IsPflAcct w.progId a' → (pflOf a').dex = w.dexKey → PflMmExact a'
   fmkt : ∀ a, c.accts k = some a → IsMktAcct w.progId a → (mktOf a).dex = w.dexKey → ∃ a', c'.accts k = some a' ∧
       ((IsMktAcct w.progId a' ∧ (mktOf a').dex = w.dexKey ∧ mktFrozenFields (mktOf a') = mktFrozenFields (mktOf a))
         ∨ IsRetiredAcct w.progId a')
   fret : ∀ a, c.accts k = some a → IsRetiredAcct w.progId a → ∃ a', c'.accts k = some a' ∧ IsRetiredAcct w.progId a'
+  keep : ∀ a, c.accts k = some a → IsMktAcct w.progId a → ∃ a', c'.accts k = some a' ∧
+    ((IsMktAcct w.progId a' ∧ F (mktOf a') = F (mktOf a)) ∨ IsRetiredAcct w.progId a')
 /-- Specialize the invariant obligations to the accounts identified by their database lookups. -/
-theorem DirtyOK.of_lookups {w : TypedWorld} {c postDb : AccountDb} {k : Pubkey} {pre post : ChainAcct}
-    (old : c.accts k = some pre) (new : postDb.accts k = some post)
+theorem DirtyOK.of_lookups {α : Type} {w : TypedWorld} {F : Market → α} {c postDb : AccountDb} {k : Pubkey}
+    {pre post : ChainAcct} (old : c.accts k = some pre) (new : postDb.accts k = some post)
     (market : IsMktAcct w.progId post → (mktOf post).dex = w.dexKey → MktGlobalInv (mktOf post))
     (portfolio : IsPflAcct w.progId post → (pflOf post).dex = w.dexKey → PflMmExact post)
-    (frozen : IsMktAcct w.progId pre → (mktOf pre).dex = w.dexKey → (IsMktAcct w.progId post ∧
-      (mktOf post).dex = w.dexKey ∧ mktFrozenFields (mktOf post) = mktFrozenFields (mktOf pre)) ∨
+    (frozen : IsMktAcct w.progId pre → (IsMktAcct w.progId post ∧ F (mktOf post) = F (mktOf pre) ∧
+      ((mktOf pre).dex = w.dexKey →
+        (mktOf post).dex = w.dexKey ∧ mktFrozenFields (mktOf post) = mktFrozenFields (mktOf pre))) ∨
       IsRetiredAcct w.progId post)
-    (retired : IsRetiredAcct w.progId pre → IsRetiredAcct w.progId post) : DirtyOK w c postDb k where
-  mkt _ h := Option.some.inj (new.symm.trans h) ▸ market
-  pfl _ h := Option.some.inj (new.symm.trans h) ▸ portfolio
-  fmkt _ h hm key := ⟨post, new, (Option.some.inj (old.symm.trans h) ▸ frozen) hm key⟩
-  fret _ h hr := ⟨post, new, retired (Option.some.inj (old.symm.trans h) ▸ hr)⟩
+    (retired : IsRetiredAcct w.progId pre → IsRetiredAcct w.progId post) : DirtyOK w F c postDb k := by
+  refine ⟨fun _ h => Option.some.inj (new.symm.trans h) ▸ market,
+    fun _ h => Option.some.inj (new.symm.trans h) ▸ portfolio, fun a h hm key => ?_,
+    fun _ h hr => ⟨post, new, retired (Option.some.inj (old.symm.trans h) ▸ hr)⟩, fun a h hm => ?_⟩
+  all_goals cases Option.some.inj (old.symm.trans h)
+  · exact ⟨post, new, (frozen hm).imp_left fun x => ⟨x.1, x.2.2 key⟩⟩
+  · exact ⟨post, new, (frozen hm).imp_left fun x => ⟨x.1, x.2.1⟩⟩
 /-- A dirty key whose pre/post accounts are not market-sized and whose post account is not portfolio-sized. -/
-theorem DirtyOK.sized {w : TypedWorld} {c c' : AccountDb} {k : Pubkey} {pre post : ChainAcct}
-    (hPre : c.accts k = some pre) (hPost : c'.accts k = some post) (hMktPre : pre.data.size ≠ Market.size.toNat)
+theorem DirtyOK.sized {α : Type} {w : TypedWorld} {F : Market → α} {c c' : AccountDb} {k : Pubkey}
+    {pre post : ChainAcct} (hPre : c.accts k = some pre) (hPost : c'.accts k = some post)
+    (hMktPre : pre.data.size ≠ Market.size.toNat)
     (hMktPost : post.data.size ≠ Market.size.toNat) (hPflPost : post.data.size ≠ portfolioLayout.totalSize.toNat)
-    (hRet : IsRetiredAcct w.progId pre → IsRetiredAcct w.progId post) : DirtyOK w c c' k :=
+    (hRet : IsRetiredAcct w.progId pre → IsRetiredAcct w.progId post) : DirtyOK w F c c' k :=
   .of_lookups hPre hPost (fun hm => (hMktPost hm.2.1).elim) (fun hp => (hPflPost hp.2.1).elim)
     (fun hm => (hMktPre hm.2.1).elim) hRet
 /-- Dirty-key certificate for an untouched key whose database entry (if present) kept owner and bytes. -/
-theorem DirtyOK.unchanged {w : TypedWorld} {c c' : AccountDb} {k : Pubkey} (hInv : w.Inv c)
+theorem DirtyOK.unchanged {α : Type} {w : TypedWorld} {F : Market → α} {c c' : AccountDb} {k : Pubkey} (hInv : w.Inv c)
     (hKeep : ∀ a, c.accts k = some a → ∃ a', c'.accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data)
     (hKeepN : c.accts k = none → ∀ a', c'.accts k = some a' → a'.owner = Pubkey.zero ∧ a'.data.size = 0) :
-    DirtyOK w c c' k := by
+    DirtyOK w F c c' k := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hMk, hPf⟩ := id hInv
   cases hk : c.accts k with
   | none =>
     exact ⟨fun a ha hm _ => ((not_mkt (sz := 0) (hKeepN hk a ha).2) hm).elim,
-      fun a ha hp _ => ((not_pfl (sz := 0) (hKeepN hk a ha).2) hp).elim, by simp [hk], by simp [hk]⟩
+      fun a ha hp _ => ((not_pfl (sz := 0) (hKeepN hk a ha).2) hp).elim, by simp [hk], by simp [hk], by simp [hk]⟩
   | some a =>
     obtain ⟨a', ha', owner, data⟩ := hKeep a hk
     have legs j : legOf a' j = legOf a j := congrArg (portfolioLayout.readSlotBytes · j) data
     exact .of_lookups hk ha' (by simpa only [IsMktAcct, mktOf, owner, data] using hMk k a hk)
       (by simpa only [IsPflAcct, PflMmExact, TypedChainComposition.legSum, pflOf, owner, data, legs] using hPf k a hk)
-      (fun hm hd => .inl ⟨by simpa only [IsMktAcct, mktOf, owner, data] using hm,
-        by simpa only [mktOf, data] using hd, by simp only [mktOf, data]⟩)
+      (fun hm => .inl ⟨by simpa only [IsMktAcct, mktOf, owner, data] using hm, by simp only [mktOf, data],
+        fun hd => ⟨by simpa only [mktOf, data] using hd, by simp only [mktOf, data]⟩⟩)
       fun hr => by simpa only [IsRetiredAcct, owner, data] using hr
 /-- **Core**: a handler rewriting only `DirtyKeys` (with `DirtyOK`) whose DEX + vault post-state matches `hDV`
-    satisfies `StepFacts`. -/
-theorem stepFacts_core (hInv : w.Inv c) (DirtyKeys : Pubkey → Prop)
+    satisfies `StepKept`: `StepFacts`, and every `Market` is retired or keeps the fields `F` of its certificate. -/
+theorem stepFacts_core {α : Type} {F : Market → α} (hInv : w.Inv c) (DirtyKeys : Pubkey → Prop)
     (hOth : ∀ k a, ¬ DirtyKeys k → c.accts k = some a →
       ∃ a', (commitTx c metas signers sPost).accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data)
     (hOthN : ∀ k, ¬ DirtyKeys k → c.accts k = none →
       ∀ a', (commitTx c metas signers sPost).accts k = some a' → a'.owner = Pubkey.zero ∧ a'.data.size = 0)
-    (hDirty : ∀ k, DirtyKeys k → DirtyOK w c (commitTx c metas signers sPost) k)
+    (hDirty : ∀ k, DirtyKeys k → DirtyOK w F c (commitTx c metas signers sPost) k)
     (hDV : ∀ dA vA, c.accts w.dexKey = some dA → c.accts w.vaultKey = some vA → IsDexAcct w.progId dA →
       (dexOf dA).vaultPda = w.vaultKey → DexBucketsConserved (dexOf dA) → vA.isInitSplTokenV1 →
       vA.splMint = (dexOf dA).quoteMint → vA.splOwner = w.vaultKey → vA.splDelegateOpt = 0 →
@@ -112,14 +220,15 @@ theorem stepFacts_core (hInv : w.Inv c) (DirtyKeys : Pubkey → Prop)
       vA'.splCloseAuthOpt = 0 ∧ (dexOf dA').vaultBalance.toNat ≤ vA'.splAmount.toNat ∧
       vA.splAmount.toNat + (dexOf dA').vaultBalance.toNat ≤ vA'.splAmount.toNat + (dexOf dA).vaultBalance.toNat ∧
       (o.isOutflow = false → vA.splAmount.toNat ≤ vA'.splAmount.toNat)) :
-    StepFacts w (.live o) c (commitTx c metas signers sPost) := by
+    StepKept w F o c (commitTx c metas signers sPost) := by
   obtain ⟨dA, vA, hD, hDl, hVk, hBk, hV, hVi, hMint, hOwn, hDel, hCls, hBack, -, -⟩ := id hInv
   obtain ⟨dA', vA', hD', hDxl, hVk', hBk', hQm', hV', hVi', hMint', hOwn', hDel', hCls', hBack', hLed, hMono⟩ :=
     hDV dA vA hD hV hDl hVk hBk hVi hMint hOwn hDel hCls hBack
-  have checked (k : Pubkey) : DirtyOK w c (commitTx c metas signers sPost) k := by
+  have checked (k : Pubkey) : DirtyOK w F c (commitTx c metas signers sPost) k := by
     by_cases hd : DirtyKeys k
     · exact hDirty k hd
     · exact DirtyOK.unchanged hInv (hOth k · hd) (hOthN k hd)
+  refine ⟨?_, fun k => (checked k).keep⟩
   unfold StepFacts
   simp only [TypedWorld.splBal, TypedWorld.vaultBal, acctOrEmpty_eq_of_lookup hV', acctOrEmpty_eq_of_lookup hV,
     acctOrEmpty_eq_of_lookup hD', acctOrEmpty_eq_of_lookup hD]
@@ -127,29 +236,30 @@ theorem stepFacts_core (hInv : w.Inv c) (DirtyKeys : Pubkey → Prop)
       fun k => (checked k).mkt, fun k => (checked k).pfl⟩,
     ⟨fun _ h _ => Option.some.inj (hD.symm.trans h) ▸ ⟨dA', hD', hDxl, hQm', hVk'.trans hVk.symm⟩,
       fun k => (checked k).fmkt, fun k => (checked k).fret⟩, hLed, hMono⟩
-/-- What `dirtyOK_market` needs of a rewritten market record `m'` with predecessor `m`. -/
-def MktKeep (m' m : Market) : Prop :=
-  m'.dex = m.dex ∧ mktFrozenFields m' = mktFrozenFields m ∧ m'.magic = m.magic ∧ (MktGlobalInv m → MktGlobalInv m')
-theorem dirtyOK_market {w : TypedWorld} {c c' : AccountDb} {k : Pubkey} {pre post : ChainAcct}
-    (hPre : c.accts k = some pre) (hPost : c'.accts k = some post)
+/-- What `dirtyOK_market` needs of a rewritten market record `m'` with predecessor `m`, for the kept fields `F`. -/
+def MktKeep {α : Type} (F : Market → α) (m' m : Market) : Prop :=
+  m'.dex = m.dex ∧ mktFrozenFields m' = mktFrozenFields m ∧ m'.magic = m.magic ∧
+    (MktGlobalInv m → MktGlobalInv m') ∧ F m' = F m
+theorem dirtyOK_market {α : Type} {w : TypedWorld} {F : Market → α} {c c' : AccountDb} {k : Pubkey}
+    {pre post : ChainAcct} (hPre : c.accts k = some pre) (hPost : c'.accts k = some post)
     (hO : post.owner = pre.owner) (hsz : post.data.size = pre.data.size) (hIs : IsMktAcct w.progId pre)
-    (hKeep : MktKeep (mktOf post) (mktOf pre))
-    (hGI : (mktOf pre).dex = w.dexKey → MktGlobalInv (mktOf pre)) : DirtyOK w c c' k :=
-  .of_lookups hPre hPost (fun _ key => hKeep.2.2.2 (hGI (hKeep.1 ▸ key)))
+    (hKeep : MktKeep F (mktOf post) (mktOf pre))
+    (hGI : (mktOf pre).dex = w.dexKey → MktGlobalInv (mktOf pre)) : DirtyOK w F c c' k :=
+  .of_lookups hPre hPost (fun _ key => hKeep.2.2.2.1 (hGI (hKeep.1 ▸ key)))
     (absurd · (not_pfl (hsz.trans hIs.2.1)))
-    (fun _ key => Or.inl ⟨⟨hO.trans hIs.1, hsz.trans hIs.2.1, hKeep.2.2.1.trans hIs.2.2⟩, hKeep.1.trans key,
-      hKeep.2.1⟩)
+    (fun _ => Or.inl ⟨⟨hO.trans hIs.1, hsz.trans hIs.2.1, hKeep.2.2.1.trans hIs.2.2⟩, hKeep.2.2.2.2,
+      fun key => ⟨hKeep.1.trans key, hKeep.2.1⟩⟩)
     (absurd · (not_retired hIs.2.2))
 /-- Portfolio state slot rewritten by a typed header update `au` keeping DEX link, `totalLockedMm`, and all legs. -/
-theorem dirtyOK_portfolio_upd {w : TypedWorld} {c c' : AccountDb} {k : Pubkey} {pre post : ChainAcct}
-    (hInv : w.Inv c) (hPre : c.accts k = some pre)
+theorem dirtyOK_portfolio_upd {α : Type} {w : TypedWorld} {F : Market → α} {c c' : AccountDb} {k : Pubkey}
+    {pre post : ChainAcct} (hInv : w.Inv c) (hPre : c.accts k = some pre)
     (hPost : c'.accts k = some post) (hsz : post.data.size = pre.data.size)
     (hOwn : pre.owner = w.progId) (hSize : pre.data.size = portfolioLayout.totalSize.toNat)
     (hMag : byteArrayReadU32 pre.data 0 = MAGIC_PORTFOLIO) {au : PortfolioHeader → PortfolioHeader}
     (hAu : ∀ p, (au p).dex = p.dex ∧ (au p).totalLockedMm = p.totalLockedMm)
     (har : PortfolioHeader.readBytes post.data = au (PortfolioHeader.readBytes pre.data))
     (hLeg : ∀ j : Nat, j < 8 → portfolioLayout.readSlotBytes post.data j = portfolioLayout.readSlotBytes pre.data j) :
-    DirtyOK w c c' k := by
+    DirtyOK w F c c' k := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hPf⟩ := id hInv
   have hpf : pflOf post = au (pflOf pre) := har
   obtain ⟨hDx, hLk⟩ := hAu (pflOf pre)
@@ -190,6 +300,42 @@ def TokenOp (o : LiveOp) : Prop := o.code ∈ tokenOpCodes
 section Frame
 variable {c : Chain} {metas : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey}
   {hCpi : VerifyCpiHandler} {post : SvmState}
+
+/-- **Markets under a vault handler.** In the vault handlers' post-state summary every pre-existing `pid`-owned
+    `Market` keeps owner and size and either keeps all its bytes or is the state account (slot 1), whose typed
+    record is rewritten by the state update `au`. -/
+theorem postGen_markets {α : Type} {codec : TypedStructCodec α}
+    {b : TxSlotBundle c metas sg ix pid 7} {sz : UInt64} {magic : UInt32} {src dst mint : Fin 7}
+    {amount : UInt64} {du : Dex → Dex} {au : α → α} (hNe22 : pid ≠ splToken2022ProgId)
+    (pre : PreGen codec b sz magic) (pg : PostGen codec b src dst mint amount du au hCpi post) {k : Pubkey}
+    {a : ChainAcct} (hOld : c.accts k = some a) (hMkt : IsMktAcct pid a) :
+    ∃ a', (commitTx c metas sg post).accts k = some a' ∧ a'.owner = a.owner ∧ a'.data.size = a.data.size ∧
+      (a'.data = a.data ∨ (a = b.acct 1 ∧ codec.readBytes a'.data = au (codec.readBytes a.data))) := by
+  have acct (i : Fin 7) (e : k = b.key i) : b.acct i = a := by
+    rw [TxSlotBundle.acct, ← e, Chain.acctOrEmpty, hOld]
+  by_cases h0 : k = b.key 0
+  · have := pre.dexSize
+    rw [acct 0 h0, hMkt.2.1] at this
+    exact absurd this (by decide)
+  by_cases h1 : k = b.key 1
+  · obtain ⟨a', hc, ho, hs, hr⟩ := pg.stateCommit
+    rw [acct 1 h1] at ho hs hr
+    exact ⟨a', h1 ▸ hc, ho, hs, .inr ⟨(acct 1 h1).symm, hr⟩⟩
+  by_cases hsd : k = b.key src ∨ k = b.key dst
+  · rcases pg.tokProg with spl | t22
+    · have sz := hsd.elim (fun e => acct src e ▸ (pg.spl spl).srcSize) fun e => acct dst e ▸ (pg.spl spl).dstSize
+      rw [hMkt.2.1] at sz
+      exact absurd sz (by decide)
+    · have keep (i : Fin 7) (hi : i = src ∨ i = dst) (e : k = b.key i) :
+          ∃ a', (commitTx c metas sg post).accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data := by
+        have own : (b.acct i).owner ≠ splToken2022ProgId := by
+          rw [acct i e, hMkt.1]
+          exact hNe22
+        exact e ▸ (pg.tok22Keep t22 i hi own).1 a (e ▸ hOld)
+      obtain ⟨a', hc, ho, hd⟩ := hsd.elim (keep src (.inl rfl)) (keep dst (.inr rfl))
+      exact ⟨a', hc, ho, congrArg ByteArray.size hd, .inl hd⟩
+  · obtain ⟨a', hc, ho, hd⟩ := pg.others k a h0 h1 (fun e => hsd (.inl e)) (fun e => hsd (.inr e)) hOld
+    exact ⟨a', hc, ho, congrArg ByteArray.size hd, .inl hd⟩
 
 /-- A vault handler's post-state summary gives `ForeignKept` (owner and data bytes on existing foreign accounts,
     ownerless empty at most on absent keys): slots 0 and 1 are `pid`-owned, outside slots 0, 1, `src`, `dst`. -/

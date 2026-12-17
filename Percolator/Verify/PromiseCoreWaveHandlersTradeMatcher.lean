@@ -12,11 +12,9 @@
   * `settle_rel`: `settleMatcherOffersLoop` keeps `TR` for every offered market, by induction on the leg index,
     and at or above its entry stack pointer writes only `LoopW` account bytes and the `args` buffer.
   * `Owned.of_checks` (from the handler's own checks), `Owned.disj`, `Owned.quad` (layout of a trade quad).
-  * `matcherStep`: commit lift. If a run writes only stack memory, any byte of the matcher-context slot and the
-    data of the dex, the two portfolios and the offered markets, the typed post-state satisfies `TR` against the
-    serialized pre-state for every offered market, and the context account is neither the vault token account
-    nor program-owned and ends too short for, or with the `MRET` magic instead of, a program record, then the
-    committed chain satisfies `StepFacts`.
+    the context account is neither the vault token account nor program-owned and ends too short for, or with the
+    `MRET` magic instead of, a program record, then the committed chain satisfies `StepBoth InsRel` for
+    `keptOf true true true`.
   * `tail_rel`: `twmTail` (header check, two stack buffers, settle loop) keeps `TR` for every offered market,
     writes above the stack only `LoopW` account bytes, and ran from a state whose matcher-context record starts
     with the `MRET` magic.
@@ -27,9 +25,9 @@
     non-duplicate, writable records, the CPI wrote only stack memory and the matcher-context slot 5, the
     context account is not program-owned and is not the vault token account, and the rest of the run is
     `twmTail`.
-  * `tradeWithMatcher_pres : HandlerPres w .tradeWithMatcher` for every `TypedWorld`, every offer count
-    `1 ≤ k ≤ 8`, every settlement mode and every matcher program allowed by `CpiPolicyAgave`, composing
-    `twm_mid`, `tail_rel` and `matcherStep`.
+  * `tradeWithMatcher_both : HandlerBoth InsRel w .tradeWithMatcher` (`tradeWithMatcher_rel`,
+    `tradeWithMatcher_pres`) for every `TypedWorld`, every offer count `1 ≤ k ≤ 8`, every settlement mode and
+    every matcher program allowed by `CpiPolicyAgave`, composing `twm_mid`, `tail_rel` and `matcherStep`.
   ASSUMED: by `call_rel` / `settle_rel` the layout `SG` (every offered market record forms a valid, pairwise
   disjoint quad with the dex and the two portfolios, distinct offered market records are disjoint, the stack
   buffers are ordered), the `ctx` cells and market-array entries in the statement, and 6400 bytes of stack per
@@ -52,6 +50,7 @@ open Percolator.Verify.TypedChainComposition Percolator.Verify.PromiseCoreWaveHa
 open Percolator.Verify.PromiseCoreWaveHandlersTrade Percolator.Verify.PromiseCoreWaveHandlersTradeCore
 open Percolator.Verify.PromiseCoreKernelFootprints Percolator.Verify.PromiseCoreMatcherFootprints
 open Percolator.Verify.AbstractTradeAndLiqSpecs
+open Percolator.Core.Kernels.Specs (InsRel)
 
 /-! ### Settle loop -/
 /-- The trade quad of market record `m` with the taker and LP portfolios. -/
@@ -264,7 +263,7 @@ theorem matcherStep (hInv : w.Inv c) {iD iT iL iC : Fin n} {mk : Fin n → Prop}
     {oa : ChainAcct} (ctxOld : c.accts (b.key iC) = some oa) (ctxOwn : oa.owner ≠ w.progId)
     (ctxPost : ∀ a', (commitTx c metas signers sPost).accts (b.key iC) = some a' →
       a'.data.size < 4 ∨ byteArrayReadU32 a'.data 0 = MAGIC_MRET) :
-    StepFacts w (.live o) c (commitTx c metas signers sPost) := by
+    StepBoth InsRel w (keptOf true true true) o c (commitTx c metas signers sPost) := by
   have af := accountFrame_of_avoid (dirty := fun k => k = b.key iC ∨ k = b.key iD ∨ k = b.key iT ∨ k = b.key iL ∨
       ∃ im, mk im ∧ k = b.key im) b.hB rfl mem (SlotsAvoid.union
     (SlotsAvoid.of_dirtySlots (b := b) fun i hi => .inl (congrArg b.key (Fin.ext (List.mem_singleton.mp hi))))
@@ -276,7 +275,7 @@ theorem matcherStep (hInv : w.Inv c) {iD iT iL iC : Fin n} {mk : Fin n → Prop}
       exact (congrArg ChainAcct.owner (Option.some.inj (ctxOld.symm.trans (e ▸ x.old)))).trans x.is.1))).1
   have fit {i : Fin n} {sz : UInt64} {mg : UInt32} (x : Owned b i sz mg) : sz.toNat ≤ (b.acct i).data.size :=
     Nat.le_of_eq x.is.2.1.symm
-  have dx : DM (dexOf (b.acct iD)) (dexOf ((commitTx c metas signers sPost).acctOrEmpty (b.key iD)))
+  have dx : DM true true (dexOf (b.acct iD)) (dexOf ((commitTx c metas signers sPost).acctOrEmpty (b.key iD)))
       (Market.read b.sPre (b.dataPtr i0.val)) (Market.read sPost (b.dataPtr i0.val)) := by
     have dPre : dexOf (b.acct iD) = Dex.read b.sPre (b.dataPtr iD.val) :=
       (TxBuilderAuto.readStruct b dex.nd (svm_codec Dex) (fit dex)).symm
@@ -299,14 +298,22 @@ theorem matcherStep (hInv : w.Inv c) {iD iT iL iC : Fin n} {mk : Fin n → Prop}
   refine commit_quad_tail hInv af dex.old (rb dex).lookup isD' dx
     (fun _ hV token => clean hV token.2.1 (fun e => ctxKey e.symm) (fun _ => by decide) (by decide) (by decide))
     (fun _ hD isDex tracked => clean hD isDex.2.1 (fun e => ctxOwn (Option.some.inj
-      (ctxOld.symm.trans (e ▸ hD)) ▸ isDex.1)) (fun e => (tracked e.symm).elim) (by decide) (by decide)) ?_
+      (ctxOld.symm.trans (e ▸ hD)) ▸ isDex.1)) (fun e => (tracked e.symm).elim) (by decide) (by decide)) ?_ ?_
+  case refine_2 =>
+    rintro k (rfl | rfl | rfl | rfl | ⟨im, him, rfl⟩) a a' ha ha' isA
+    · exact (ctxOwn (Option.some.inj (ctxOld.symm.trans ha) ▸ isA.1)).elim
+    · exact (not_sized dex.old ha dex.is.2.1 isA (by decide)).elim
+    · exact (not_sized tk.old ha tk.is.2.1 isA (by decide)).elim
+    · exact (not_sized lp.old ha lp.is.2.1 isA (by decide)).elim
+    · exact mkt_ins (mkts im him).nd (mkts im him).old (mkts im him).is (rb (mkts im him)) (rel im him).dm.ins ha ha'
   rintro k (rfl | rfl | rfl | rfl | ⟨im, him, rfl⟩)
   · exact ⟨fun a ha hm _ => (ctxPost a ha).elim (fun lt => absurd (hm.2.1 ▸ lt) (by decide))
         fun mg => absurd (mg.symm.trans hm.2.2) (by decide),
       fun a ha hp _ => (ctxPost a ha).elim (fun lt => absurd (hp.2.1 ▸ lt) (by decide))
         fun mg => absurd (mg.symm.trans hp.2.2) (by decide),
       fun a ha hm _ => (ctxOwn (Option.some.inj (ctxOld.symm.trans ha) ▸ hm.1)).elim,
-      fun a ha hr => (ctxOwn (Option.some.inj (ctxOld.symm.trans ha) ▸ hr.1)).elim⟩
+      fun a ha hr => (ctxOwn (Option.some.inj (ctxOld.symm.trans ha) ▸ hr.1)).elim,
+      fun a ha hm => (ctxOwn (Option.some.inj (ctxOld.symm.trans ha) ▸ hm.1)).elim⟩
   · exact DirtyOK.sized dex.old (rb dex).lookup (dex.is.2.1 ▸ by decide) (isD'.2.1 ▸ by decide)
       (isD'.2.1 ▸ by decide) (absurd · (not_retired dex.is.2.2))
   · exact pfl_ok hInv tk.nd tk.old tk.is (rb tk) ((rel i0 h0).pp true)
@@ -683,8 +690,8 @@ end Handler
 
 /-! ### Opcode 23 -/
 /-- **Opcode 23.** The compiled `handleTradeWithMatcher` preserves the invariant, the frozen fields and the vault
-    ledger inequalities, for every offer count, mode and matcher program. -/
-theorem tradeWithMatcher_pres (w : TypedWorld) : HandlerPres w .tradeWithMatcher := by
+    ledger inequalities, for every offer count, mode and matcher program, and keeps `opKept` and `InsRel`. -/
+theorem tradeWithMatcher_both (w : TypedWorld) : HandlerBoth InsRel w .tradeWithMatcher := by
   intro c metas sg ix hCpi post hB hInv hPol _ _ run _
   obtain ⟨k, mktArr, ctxBuf, sP, sC, M⟩ := twm_mid w hB hInv hPol run
   obtain ⟨seq, pidPtr, ixPtr, after, trail, tail⟩ := M.run
@@ -811,5 +818,7 @@ theorem tradeWithMatcher_pres (w : TypedWorld) : HandlerPres w .tradeWithMatcher
       rw [ei]
       exact o) (i0 := ⟨6, by omega⟩) ⟨0, M.k1, rfl⟩ rel mem hData M.ctxKey hMc notPid ctxPost
 
+theorem tradeWithMatcher_rel (w : TypedWorld) : HandlerRel InsRel w .tradeWithMatcher := (tradeWithMatcher_both w).rel
+theorem tradeWithMatcher_pres (w : TypedWorld) : HandlerKept w .tradeWithMatcher := (tradeWithMatcher_both w).kept
 end Percolator.Verify.PromiseCoreWaveHandlersTradeMatcher
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCoreWaveHandlersTradeMatcher."

@@ -17,8 +17,7 @@ open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.Matcher
 open Percolator.Verify.TypedCertifiedElfBridge Percolator.Verify.TypedMatcherSpecs
 def expectedElfSize : Nat := 12256
-def expectedSha256Hex : String :=
-  "54e478a0a3c63238912ce51a9230a515c4d947a391a7354afe4b3e6d4afe994f"
+def expectedSha256Hex : String := "54e478a0a3c63238912ce51a9230a515c4d947a391a7354afe4b3e6d4afe994f"
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
     Matcher.entrypoint input s = (0, post) ↔ Matcher.dispatch input s = .ok () post :=
   runEntry_ok_iff
@@ -30,8 +29,9 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
        else if op == 2 then handlePropAmmQuote input
        else SolanaM.fail PErr.invalidInstruction) s := by
   obtain ⟨_, _, _, _, hP, hR, hL⟩ := opcode_prefix_ok hOp
-  unfold Matcher.dispatch
-  simp only [bind_ok hP, bind_ok hR, bind_ok hL]
+  simp only [Matcher.dispatch, bind_ok hP, bind_ok hR, bind_ok hL]
+variable (art : CheckedArtifact expectedElfSize expectedSha256Hex) {lowerPriv : Input → Ptr → Prop}
+  {op : UInt8} {x : Input} {s post : SvmState}
 
 /-- Transparent post-state config-update readback predicate shared by `post` and `machineSvmState z`. -/
 abbrev MatcherConfigFields (s t : SvmState) (ctx : AccountView) (ix : LeanSVM.ByteSlice)
@@ -46,11 +46,8 @@ abbrev MatcherConfigFields (s t : SvmState) (ctx : AccountView) (ix : LeanSVM.By
 /-- Headline certified-ELF config authorization theorem for `Matcher.entrypoint` (Op 1):
 lifts `matcher_config_requires_authority` and explicit `machineSvmState z` readback to the ELF. -/
 theorem certified_matcher_config_requires_authority
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     {ctx authority : AccountView} {ix : LeanSVM.ByteSlice} {progId : Ptr}
-    (obs : CheckedCursorRuntimeObligations art Matcher.dispatch lowerPriv x s)
-    (hOp : OpcodeInput 1 x.ptr s)
+    (obs : CheckedCursorRuntimeObligations art Matcher.dispatch lowerPriv x s) (hOp : OpcodeInput 1 x.ptr s)
     (hParse : Input.parseStrict2 x.ptr PErr.aliasedAccounts s = .ok (ctx, authority, ix, progId) s)
     (hEntry : Matcher.entrypoint x.ptr s = (0, post)) (hCtx : ctx.toNat + 360 < 2 ^ 64) :
     ∃ (a : LoadedArtifact) (z : Output),
@@ -97,11 +94,8 @@ theorem certified_matcher_config_requires_authority
 /-- Headline certified-ELF quote security theorem for `Matcher.entrypoint` (Op 2):
 lifts `matcher_match_return_header_and_bounds` directly to `machineSvmState z` on the ELF. -/
 theorem certified_matcher_quote_bounds
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     {n : UInt64} {ctx : AccountView} {ix : LeanSVM.ByteSlice} {progId : Ptr}
-    (obs : CheckedCursorRuntimeObligations art Matcher.dispatch lowerPriv x s)
-    (hOp : OpcodeInput 2 x.ptr s)
+    (obs : CheckedCursorRuntimeObligations art Matcher.dispatch lowerPriv x s) (hOp : OpcodeInput 2 x.ptr s)
     (hParse : Input.parseIxOnly x.ptr s = .ok (n, ctx, ix, progId) s)
     (hEntry : Matcher.entrypoint x.ptr s = (0, post))
     (hCtx : ctx.toNat + 360 < 2 ^ 64) (hAcc : ACC_MEM_LO.toNat ≤ ctx.toNat)
@@ -181,57 +175,19 @@ theorem certified_matcher_quote_bounds
     exact (accMemEq_readU64_off hMem (dataPtr ctx) (PropOff.allowedMarkets + i * 8)
       (by omega) (by omega)).trans (hPMkts i hi)
 theorem certified_matcher_unknown_opcode_rejects
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CheckedCursorRuntimeObligations art Matcher.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 3 ≤ op.toNat) :
-    CheckedCursorMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
-  have hErr : Matcher.dispatch x.ptr s = .err PErr.invalidInstruction s := by
-    rw [dispatch_eq_of_opcode hOp]
-    simp [op_ne_of_lt_le hGe (k := 0) (by decide), op_ne_of_lt_le hGe (k := 1) (by decide),
-      op_ne_of_lt_le hGe (k := 2) (by decide), SolanaM.fail]
-  exact checked_cursor_refines_err_nonzero art obs hErr (by decide)
-theorem certified_matcher_chain_txn_commit
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
-    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
-    (obs : CheckedCursorRuntimeObligations art Matcher.dispatch lowerPriv x
-      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
-    (hOk : Matcher.dispatch ACC_MEM_LO
-      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
-    (hFit : CommitSlotsInAccMem c metas signers post) :
-    CheckedChainCommitOutcome art c progId Matcher.dispatch metas signers ix cpi initSp x :=
-  lift_chain_txn_cursor_to_checked_elf art hPtr obs hOk hFit
+    CheckedCursorMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 :=
+  checked_cursor_refines_err_nonzero art obs (by opcode_tail_err dispatch_eq_of_opcode hOp with hGe) (by decide)
 
-/-- Full replay-certificate `Chain` commit lift for `Matcher.dispatch` directly from
-    `FullCursorReplayCertificate` + `SourceCorrespondenceOn RuntimeInputContract`
-    (zero `Lean.Environment`, zero `StrictElfArtifact`, zero manual `RuntimeAdmissibility`). -/
-theorem certified_matcher_full_cursor_replay_chain_commit
-    (cert : FullCursorReplayCertificate)
-    (hSz : cert.expectedSize = expectedElfSize) (hHex : cert.expectedSha256Hex = expectedSha256Hex)
-    (hSource : SourceCorrespondenceOn RuntimeInputContract
-      Matcher.dispatch cert.lowerReplay.monoProg cert.lowerReplay.rodata)
-    {c : Chain} {progId : Pubkey} {metas : List TxAccMeta} {signers : List Pubkey}
-    {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
-    (hIn : CursorRuntimeInput cert x
-      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp))
-    (hSrc : CursorSourceObligations cert.cursorBundle cert.lowerReplay.ctx (abiObservationInput x))
-    (hOk : Matcher.dispatch ACC_MEM_LO
-      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp) = .ok () post)
-    (hFit : CommitSlotsInAccMem c metas signers post) :
-    ∃ (a : LoadedArtifact) (z : Output),
-      CheckedElfExec cert.toCheckedArtifact x a z ∧
-      a.elfBytes.size = expectedElfSize ∧ a.sha256Hex = expectedSha256Hex ∧
-      commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpiSp c progId Matcher.dispatch metas signers ix cpi
-          sbpfInitStackSp := by
-  obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, hCommit, hNoTrap, hDet⟩ :=
-    fullCursorReplay_chain_step cert c progId Matcher.dispatch hSource hIn hSrc hOk hFit
-  exact ⟨a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩,
-    hSzE.trans hSz, hSha.trans hHex, hCommit⟩
+/-- Persistent `Chain` commit lift for any succeeding `Matcher.dispatch` transaction. -/
+theorem certified_matcher_chain_txn_commit : CursorChainCommit art Matcher.dispatch :=
+  lift_chain_txn_cursor_to_checked_elf art
+
+/-- Full replay-certificate `Chain` commit lift for `Matcher.dispatch` (`CursorReplayChainCommit`). -/
+theorem certified_matcher_full_cursor_replay_chain_commit (cert : FullCursorReplayCertificate) :
+    CursorReplayChainCommit cert Matcher.dispatch expectedElfSize expectedSha256Hex :=
+  fullCursorReplay_chain_commit cert _
 
 end Percolator.Verify.TypedCertifiedMatcher
-open Lean Elab Command in
-#eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedMatcher."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedMatcher."

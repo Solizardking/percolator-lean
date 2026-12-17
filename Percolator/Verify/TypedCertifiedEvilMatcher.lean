@@ -17,8 +17,7 @@ open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open LeanSVM.Compiler.RuntimeHostSafety
 open Percolator Percolator.EvilMatcher Percolator.Verify.TypedCertifiedElfBridge
 def expectedElfSize : Nat := 1776
-def expectedSha256Hex : String :=
-  "eb1d09e5c2952fee6efdcf7cb5dfe5c937464148d4311fa5566f36c38469d3c1"
+def expectedSha256Hex : String := "eb1d09e5c2952fee6efdcf7cb5dfe5c937464148d4311fa5566f36c38469d3c1"
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
     EvilMatcher.entrypoint input s = (0, post) ↔ EvilMatcher.handleEvil input s = .ok () post :=
   runEntry_ok_iff
@@ -92,7 +91,7 @@ theorem certified_evilMatcher_chain_txn_commit
     certified_evilMatcher_refines_runEntry art obs hRun
   refine ⟨a, z, ⟨hBytes, hSz, hSha, hBind, hHalts, hRc, hFault, hDet⟩, hHost, ?_⟩
   rw [hMem.commitTx_eq hFit]
-  simp only [executeChainTxnWithCpiSp, CertifiedProgramAuto.executeChainTxnWithCpiSp, hOk]
+  simp only [executeChainTxnWithCpiSp, hOk]
 
 /-- Full replay-certificate `Chain` commit lift for `EvilMatcher.handleEvil` directly from
     `FullReplayCertificate` + `SourceCorrespondenceOn RuntimeInputContract`
@@ -128,6 +127,4 @@ theorem certified_evilMatcher_full_replay_chain_commit
   exact ⟨a, z, hExec, hExec.2.1.trans hSz, hExec.2.2.1.trans hHex, hHost, hCommit⟩
 
 end Percolator.Verify.TypedCertifiedEvilMatcher
-open Lean Elab Command in
-#eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedEvilMatcher."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedEvilMatcher."

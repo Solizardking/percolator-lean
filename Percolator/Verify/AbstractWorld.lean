@@ -280,6 +280,23 @@ theorem sim_lifts_inv {α β : Type} {R : α → β → Prop}
   obtain ⟨wₙ, hRₙ, hATr⟩ := sim_lifts_trace hSim hR₀ hTr
   exact ⟨wₙ, hRₙ, hATr.preserves_inv hPres hI₀⟩
 
+/-- Stuttering closure of a step relation: either the state is unchanged or `Step` fires. -/
+def Stutter {α : Type} (Step : α → α → Prop) (s s' : α) : Prop := s' = s ∨ Step s s'
+
+/-- Stuttering forward simulation: a concrete step may leave the abstract state unchanged. -/
+abbrev RefinesStutterStep {α β : Type} (R : α → β → Prop)
+    (CStep : α → α → Prop) (AStep : β → β → Prop) : Prop := RefinesStep R CStep (Stutter AStep)
+
+/-- `sim_lifts_inv` under stuttering refinement: `hPres` is still only about strict `AStep`s. -/
+theorem sim_lifts_inv_stutter {α β : Type} {R : α → β → Prop}
+    {CStep : α → α → Prop} {AStep : β → β → Prop} {I : β → Prop}
+    (hSim : RefinesStutterStep R CStep AStep)
+    (hPres : ∀ w w', I w → AStep w w' → I w')
+    {c₀ cₙ : α} {w₀ : β} (hR₀ : R c₀ w₀) (hI₀ : I w₀)
+    (hTr : AbstractTrace CStep c₀ cₙ) :
+    ∃ wₙ, R cₙ wₙ ∧ I wₙ :=
+  sim_lifts_inv hSim (fun w w' hI h => h.elim (fun hEq => hEq ▸ hI) (hPres w w' hI)) hR₀ hI₀ hTr
+
 /-- One-line relational / trace-property lifting from Layer 2 to compiled concrete traces. -/
 theorem sim_lifts_rel {α β : Type} {R : α → β → Prop}
     {CStep : α → α → Prop} {AStep : β → β → Prop} {P : β → β → Prop}

@@ -49,7 +49,7 @@ open LeanSVM LeanSVM.Verify LeanSVM.Verify.ExecAuto Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps TxForward ConstructiveChainAuto ConstructiveExitAuto
 open Percolator.Verify.PromiseCoreKernelFwd
 open Percolator.Verify.TypedChainComposition (route)
-open Percolator.Verify.PromiseCoreWindDownCranksFwd (dispatch_route)
+open Percolator.Verify.PromiseCoreWindDownCranksFwd (dispatch_route witPolicy wk wb)
 
 /-! ## 1. Shared crank kit -/
 /-- The private `checkDexMarketPortfolio` of `Percolator.Core.TradeAndLiqOps`, as a term and as an unfold step. -/
@@ -92,19 +92,6 @@ structure CrankWire (ch : Chain) (pid dex mkt pfl : Pubkey) (i : UInt64) : Prop 
   hit : (legOf ch pfl i.toNat).active ≠ 0 ∧ (legOf ch pfl i.toNat).marketId = (mktOf ch mkt).marketId
   first : ∀ j < i.toNat, ¬ ((legOf ch pfl j).active ≠ 0 ∧ (legOf ch pfl j).marketId = (mktOf ch mkt).marketId)
 
-/-- A known first run reduces a bind. -/
-theorem bindK {α β : Type} {m : SolanaM α} {f : α → SolanaM β} {s t : SvmState} {a : α} (h : m s = .ok a t) :
-    (m >>= f) s = f a t := by
-  show SolanaM.bind m f s = _
-  unfold SolanaM.bind
-  rw [h]
-
-/-- A continuation shared by both branches of an `if` factors out of it. -/
-theorem iteBind {α β : Type} {c : Prop} [Decidable c] {m1 m2 : SolanaM α} {f : α → SolanaM β} :
-    (if c then m1 >>= f else m2 >>= f) = ((if c then m1 else m2) >>= f) := by
-  split
-  · rfl
-  · rfl
 /-- State-level facts of the serialized input derived from `CrankWire`: the typed layout, the decoded records,
     the leg lookup, the market key, the data sizes, and the four prefix steps as run equations. -/
 structure Wired (S : LocalTxSetup ch M₃ signers ix pid) (i : UInt64) : Prop where
@@ -191,8 +178,8 @@ theorem wire (S : LocalTxSetup ch M₃ signers ix pid) {i : UInt64} (w : CrankWi
     dj ⟨0, slot!⟩ ⟨1, slot!⟩ (fun e => by cases e) _ _ e₀ e₁, dj ⟨0, slot!⟩ ⟨2, slot!⟩ (fun e => by cases e) _ _ e₀ e₂,
     dj ⟨1, slot!⟩ ⟨2, slot!⟩ (fun e => by cases e) _ _ e₁ e₂⟩
   refine ⟨f, ⟨rd, rm, rh, lg i slot, MemStackOr.refl _ _⟩, ?_, ?_, ⟨f₁.keySpan, f₁.key⟩,
-    ⟨e₀, e₁, e₂⟩, fun f => ?_, fun _ => bindK chk, fun _ => bindK ((Market.require_dex_ok_iff ..).mpr ⟨k1, rfl⟩),
-    fun _ => bindK ((PortfolioHeader.require_dex_ok_iff ..).mpr ⟨k2, rfl⟩)⟩
+    ⟨e₀, e₁, e₂⟩, fun f => ?_, fun _ => bindRun chk, fun _ => bindRun ((Market.require_dex_ok_iff ..).mpr ⟨k1, rfl⟩),
+    fun _ => bindRun ((PortfolioHeader.require_dex_ok_iff ..).mpr ⟨k2, rfl⟩)⟩
   · unfold LegMatch
     rw [lg i slot]
     exact hit
@@ -201,7 +188,7 @@ theorem wire (S : LocalTxSetup ch M₃ signers ix pid) {i : UInt64} (w : CrankWi
     rw [lg j (by omega)] at h
     exact first j.toNat hj h
   · unfold DexMarketPortfolioAccs.unpack
-    exact (bindK (bindK hp.run)).trans rfl
+    exact (bindRun (bindRun hp.run)).trans rfl
 
 /-- Typed post-state of a crank run `s0 → t`: only the three account data spans (and the stack) are written, and
     the DEX, market, header and leg `i` decode to the given records. -/
@@ -462,7 +449,7 @@ theorem op13_clearDeadLeg_constructive {P : AgavePolicy} (S : LocalTxSetup ch M�
   obtain ⟨t2, run2, nM, nI, st2, hM, hI, c2, lf⟩ := settleAndRefreshLeg_fwd wd.pf hi _ true c (room.mono (by omega))
     fit (fun _ _ => settled.2) settled.1
   refine ExecOk.bind_of_eq run2 ?_
-  rw [ite_eq_right (by decide), iteBind]
+  rw [ite_eq_right (by decide), ← apply_ite (· >>= _)]
   have room := StackStep.room_after (need := 176) (k := 40) room st2
   have lock := lock_ok lf fit.2.2.2.2.1 fit.2.2.2.2.2
   refine ExecOk.bind (P := fun _ x => ∃ K : Market, K.activeLegs = M.activeLegs ∧
@@ -501,7 +488,6 @@ theorem op13_clearDeadLeg_constructive {P : AgavePolicy} (S : LocalTxSetup ch M�
   exact ⟨(), t6, run6, nM, nI, hM, hI, by simpa [syncHdr, syncLeg, flatLeg, lockRebal_zero, closedHdr] using q⟩
 
 /-! ## 3. `Op 10` (`RefreshLeg`), `Op 17` (`ClaimResolved`) and witnesses -/
-open Percolator.Verify.PromiseCoreWindDownCranksFwd (witPolicy)
 open Percolator.Verify.AbstractTradeAndLiqSpecs (resolvedPayout)
 
 /-- **Op 10, forward.** On any chain where slot `i` holds a settled leg of an active or wind-down market, compiled
@@ -624,7 +610,7 @@ theorem op17_claimResolved_constructive {P : AgavePolicy} (S : LocalTxSetup ch M
   ks
   ks
   ks
-  rw [iteBind]
+  rw [← apply_ite (· >>= _)]
   refine ExecOk.bind (P := fun pay x => pay.toNat = resolvedPayout M L ∧
     Ctx S.slots.sPre x (dat S 0) (dat S 1) (dat S 2) (legPtrAt (dat S 2) i) D M H L) ?_ fun pay x r => ?_
   · by_cases z : (M.resolvedDen == 0 || L.posPnl == 0) = true
@@ -677,10 +663,6 @@ theorem op17_claimResolved_constructive {P : AgavePolicy} (S : LocalTxSetup ch M
     exact ⟨(), _, rfl, pay, hp, q⟩
 
 /-! ## Non-vacuity: concrete chains on which the three cranks run -/
-/-- Witness key `n`, and `n` zero bytes with the listed single-byte fields set. -/
-def wk (n : UInt64) : Pubkey := ⟨n, 0, 0, 0⟩
-def wb (n : Nat) (sets : List (Nat × UInt8)) : ByteArray :=
-  ⟨sets.foldl (fun a p => a.setIfInBounds p.1 p.2) (Array.replicate n 0)⟩
 /-- Witness accounts: a DEX with residual `10`, market `7` in status `st` (mark `100`, pool `10`, pending winner
     PnL `10`, long side with raw basis `1` and no open interest, payout ratio `1/1`, one active leg), and a portfolio
     whose slot `0` holds that market's leg with the given side, raw basis and positive PnL. -/
@@ -689,10 +671,7 @@ def wMkt (st : UInt8) : ChainAcct := ⟨wk 11, wk 1, 1, wb 464 [(0, 0x4D), (1, 0
   (8, 7), (16, 10), (80, 100), (176, 10), (192, 10), (224, 1), (272, 1), (280, 1), (288, 1)], false⟩
 def wPfl (side raw pnl : UInt8) : ChainAcct := ⟨wk 12, wk 1, 1, wb 976 [(0, 0x50), (1, 0x46), (2, 0x4C), (3, 0x4F),
   (24, 10), (144, 1), (145, side), (152, 7), (160, 11), (192, raw), (208, pnl)], false⟩
-def wChain (m p : ChainAcct) : Chain where
-  accts k := [wDex, m, p].find? (·.key = k)
-  slot := 1
-  keysConsistent k _ h := of_decide_eq_true (List.find?_some (p := fun x : ChainAcct => decide (x.key = k)) h)
+def wChain (m p : ChainAcct) : Chain := WitnessAuto.mkChain 1 [wDex, m, p]
 /-- An active market with an open long leg on its dead side, and the resolved market with a flat winner. -/
 abbrev wLive : Chain := wChain (wMkt 0) (wPfl 1 1 0)
 abbrev wDone : Chain := wChain (wMkt 2) (wPfl 0 0 4)

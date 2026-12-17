@@ -39,13 +39,6 @@ theorem dispatch_route (S : LocalTxSetup c metas signers ix pid) (len : 0 < ix.s
   rw [dispatch_eq_route (fwd_parseIxOnly S.slots).run (S.ixLen ▸ len), byte]
   rfl
 
-/-- The Core clock read returns the chain slot and writes only its own 40-byte stack buffer. -/
-theorem fwd_clockSlot (s : SvmState) (room : MathSpecs.StackRoom s 41) (align : s.stackSp.toNat % 8 = 0) :
-    TxExecution (fun _ => False) Core.Kernels.getClockSlot s (fun r _ => r = s.slot) := by
-  obtain ⟨r, t, cert, hr, _⟩ := TxForward.fwd_getClockSlot s room align
-  exact ⟨r, t, ⟨(AbstractVaultSpecs.kernel_getClock_iff ..).mpr cert.run, cert.mem, cert.spGe,
-    cert.slotEq, cert.clockUnixTs, cert.clockEpoch⟩, hr⟩
-
 /-- Op 14 accounts: the market, writable. No signer is listed. -/
 def windDownMetas (mktKey : Pubkey) : List TxAccMeta := [⟨mktKey, true⟩]
 
@@ -83,8 +76,11 @@ theorem op14_startWindDown_constructive {P : AgavePolicy} (S : LocalTxSetup c M�
   have mg : S.slots.sPre.readU32 (dp₀ S) = MAGIC_MARKET := (congrArg Market.magic rd).trans hm
   have st := beq_iff_eq.mpr ((congrArg Market.status rd).trans active)
   have span := f.spanValid (w := Market.size) (Nat.le_of_eq sz.symm)
-  obtain ⟨r, t, cert, hr⟩ := fwd_clockSlot S.slots.sPre (S.room (by decide))
+  obtain ⟨r, t, lib, hr, -⟩ := TxForward.fwd_getClockSlot S.slots.sPre (S.room (by decide))
     (show STACK_MEM_HI.toNat % 8 = 0 by decide)
+  have cert : TxExecState (fun _ => False) Core.Kernels.getClockSlot S.slots.sPre r t :=
+    ⟨(AbstractVaultSpecs.kernel_getClock_iff ..).mpr lib.run, lib.mem, lib.spGe, lib.slotEq, lib.clockUnixTs,
+      lib.clockEpoch⟩
   have mem := cert.mem
   have clk : TxExecution (fun _ => False) Core.Kernels.getClockSlot S.slots.sPre (fun r t => r = S.slots.sPre.slot ∧
       t.readU64 ((dp₀ S) + Market.lastOracleSlotOff) = (Market.readBytes a.data).lastOracleSlot ∧
@@ -234,25 +230,21 @@ def witMkt : ChainAcct := ⟨⟨5, 6, 7, 8⟩, ⟨1, 2, 3, 4⟩, 1, ⟨#[0x4D, 0
 def witPfl : ChainAcct := ⟨⟨9, 9, 9, 9⟩, ⟨1, 2, 3, 4⟩, 1, ⟨#[0x50, 0x46, 0x4C, 0x4F] ++ Array.replicate 972 0⟩, false⟩
 
 /-- The two accounts at slot `1`. The market's oracle slot and staleness bound are both `0`. -/
-def witChain : Chain where
-  accts k := if k = witMkt.key then some witMkt else if k = witPfl.key then some witPfl else none
-  slot := 1
-  keysConsistent k a h := by
-    split at h
-    · next e => exact e ▸ Option.some.inj h ▸ rfl
-    · split at h
-      · next e => exact e ▸ Option.some.inj h ▸ rfl
-      · cases h
+def witChain : Chain := WitnessAuto.mkChain 1 [witMkt, witPfl]
 
-/-- The permissive policy used by the witnesses: every key may sign and none is a PDA. -/
+/-- Witness kit shared by the Core forward files: the permissive policy (every key may sign, none is a PDA),
+    the key `n`, and `n` zero bytes with the listed single-byte fields set. -/
 def witPolicy : AgavePolicy := ⟨fun _ => False, fun _ => False, fun _ => True, fun _ => False, fun _ => True⟩
+def wk (n : UInt64) : Pubkey := ⟨n, 0, 0, 0⟩
+def wb (n : Nat) (sets : List (Nat × UInt8)) : ByteArray :=
+  ⟨sets.foldl (fun a p => a.setIfInBounds p.1 p.2) (Array.replicate n 0)⟩
 
 /-- `op14_startWindDown_constructive` applies to `witChain`: the crank is a real successful run. -/
 theorem startWindDown_witness : ∃ t, Core.dispatch ACC_MEM_LO
     (serializeTx witChain (windDownMetas witMkt.key) [] ⟨#[14]⟩ witMkt.owner) = .ok () t := by
   obtain ⟨t, _, run, -⟩ := op14_startWindDown_constructive (P := witPolicy) (c := witChain) (mktKey := witMkt.key)
     (ix := ⟨#[14]⟩) (pid := witMkt.owner) (a := witMkt) ⟨by decide +kernel, by decide, by decide, by decide⟩
-    ⟨by decide, rfl⟩ (by simp [witChain]) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    ⟨by decide, rfl⟩ rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
   exact ⟨t, run⟩
 
@@ -272,7 +264,7 @@ theorem closeAccount_witness : ∃ t, Core.dispatch ACC_MEM_LO (serializeTx witC
   obtain ⟨t, _, _, run, -⟩ := op19_closeAccount_constructive (P := witPolicy) (c := witChain) (pfl := witPfl.key)
     (owner := ⟨0, 0, 0, 0⟩) (dest := ⟨7, 7, 7, 7⟩) (ix := ⟨#[19]⟩) (pid := witPfl.owner) (a := witPfl)
     ⟨by decide +kernel, by decide, by decide, by decide +kernel⟩ (fun _ _ => ⟨trivial, id⟩) ⟨by decide, rfl⟩
-    (by simp [witChain, witPfl, witMkt]) rfl size magic owner cap locked mm im flat (by decide +kernel)
+    rfl rfl size magic owner cap locked mm im flat (by decide +kernel)
   exact ⟨t, run⟩
 
 end Percolator.Verify.PromiseCoreWindDownCranksFwd
@@ -423,15 +415,7 @@ def witMkt : ChainAcct := ⟨⟨5, 6, 7, 8⟩, ⟨1, 2, 3, 4⟩, 1,
   ⟨#[0x4D, 0x4B, 0x54, 0x50, 1] ++ Array.replicate 187 0 ++ #[1] ++ Array.replicate 271 0⟩, false⟩
 
 /-- The two accounts at slot `1`. -/
-def witChain : Chain where
-  accts k := if k = witDex.key then some witDex else if k = witMkt.key then some witMkt else none
-  slot := 1
-  keysConsistent k a h := by
-    split at h
-    · next e => exact e ▸ Option.some.inj h ▸ rfl
-    · split at h
-      · next e => exact e ▸ Option.some.inj h ▸ rfl
-      · cases h
+def witChain : Chain := WitnessAuto.mkChain 1 [witDex, witMkt]
 
 /-- `witMkt` meets every market premise of `op16_resolveMarket_constructive`. -/
 theorem witMkt_drained : witMkt.data.size = Market.size.toNat ∧ byteArrayReadU32 witMkt.data 0 = MAGIC_MARKET ∧
@@ -450,8 +434,8 @@ theorem resolveMarket_witness : ∃ t m', Core.dispatch ACC_MEM_LO
   obtain ⟨size, magic, link, wd, z1, z2, z3, z4, z5, pnl⟩ := witMkt_drained
   obtain ⟨t, m', p, found, read⟩ := op16_resolveMarket_constructive (P := witPolicy) (c := witChain)
     (dex := witDex.key) (mkt := witMkt.key) (ix := ⟨#[16]⟩) (pid := witMkt.owner) (d := witDex) (m := witMkt)
-    ⟨by decide +kernel, by decide, by decide, by decide +kernel⟩ ⟨by decide, rfl⟩ (by simp [witChain]) rfl
-    (by decide +kernel) (by decide +kernel) (by simp [witChain, witDex, witMkt]) rfl size magic link wd z1 z2 z3
+    ⟨by decide +kernel, by decide, by decide, by decide +kernel⟩ ⟨by decide, rfl⟩ rfl rfl
+    (by decide +kernel) (by decide +kernel) rfl rfl size magic link wd z1 z2 z3
     z4 z5 pnl
   exact ⟨t, m', p.run, found, read ▸ rfl, read ▸ by decide +kernel⟩
 

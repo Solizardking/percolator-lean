@@ -206,7 +206,7 @@ theorem settle_noop {d m p : Ptr} {i slot sf : UInt64} {ab : Bool} {s t : SvmSta
   bdn pnl realized hWin
   have out := realizeWinnerPnl_spec f _ pnl _ realized c.rd c.rm c.rh c.rl (r1.mono (by omega)) hWin
   have r2 := (realizeWinnerPnl_stack (r1.mono (by omega)) hWin).room_after r1
-  obtain ⟨rfl, c2⟩ | ⟨rfl, -, _, _, _, c2, hcap, -, -, -, ⟨-, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩⟩ := out
+  obtain ⟨rfl, c2⟩ | ⟨rfl, -, _, _, _, c2, hcap, -, -, -, ⟨-, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, -⟩⟩ := out
   all_goals
     have c := c.trans c2
     setL Leg.read_after_set_posPnl

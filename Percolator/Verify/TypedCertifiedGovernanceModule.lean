@@ -19,8 +19,7 @@ open Percolator.Verify.AbstractGovernanceSpecs (gov_lock_credits_exact_amount
   gov_unlock_owner_only_and_disjoint_from_voting
   gov_castVote_no_double_vote_and_locks_past_end)
 def expectedElfSize : Nat := 24912
-def expectedSha256Hex : String :=
-  "3fafe1206ad823152c1b6c02e26ac04c38ac6281ef17f78a57b72397faa3fe9b"
+def expectedSha256Hex : String := "3fafe1206ad823152c1b6c02e26ac04c38ac6281ef17f78a57b72397faa3fe9b"
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
     GovernanceModule.entrypoint input s = (0, post) ↔
       GovernanceModule.dispatch input s = .ok () post :=
@@ -41,117 +40,58 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
        else if op == 10 then handleVetoProposal input
        else SolanaM.fail GErr.badOp) s := by
   obtain ⟨_, _, _, _, hP, hR, hL⟩ := opcode_prefix_ok hOp
-  unfold GovernanceModule.dispatch
-  simp only [bind_ok hP, bind_ok hR, bind_ok hL]
+  simp only [GovernanceModule.dispatch, bind_ok hP, bind_ok hR, bind_ok hL]
+variable (art : CheckedArtifact expectedElfSize expectedSha256Hex) {lowerPriv : Input → Ptr → Prop}
+  {op : UInt8} {x : Input} {s post : SvmState}
 
 /-- Certified-ELF `LockVoteCoins` (Op 1): a succeeding lock is voter-signed, pays the pinned vault and
     credits the escrow by the exact amount (`gov_lock_credits_exact_amount`). -/
 theorem certified_governanceModule_lock_sound
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
-    (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x s)
-    (hOp : OpcodeInput 1 x.ptr s)
+    (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x s) (hOp : OpcodeInput 1 x.ptr s)
     (hLo : 145 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hRun : handleLockVoteCoins x.ptr s = .ok () post) :
     GovernanceModule.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
-      type_of% (gov_lock_credits_exact_amount x.ptr s post hLo hHi hRun) := by
-  have hDisp : GovernanceModule.dispatch x.ptr s = .ok () post := by
-    simpa [dispatch_eq_of_opcode hOp] using hRun
-  exact ⟨entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp,
-    gov_lock_credits_exact_amount x.ptr s post hLo hHi hRun⟩
+      type_of% (gov_lock_credits_exact_amount x.ptr s post hLo hHi hRun) :=
+  cursor_sound art obs ((dispatch_eq_of_opcode hOp).trans hRun)
+    (gov_lock_credits_exact_amount x.ptr s post hLo hHi hRun)
 
 /-- Certified-ELF `UnlockVoteCoins` (Op 2): a succeeding unlock is owner-signed, past `unlockSlot`, and
     debits the escrow by the exact amount (`gov_unlock_owner_only_and_disjoint_from_voting`). -/
 theorem certified_governanceModule_unlock_sound
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
-    (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x s)
-    (hOp : OpcodeInput 2 x.ptr s)
+    (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x s) (hOp : OpcodeInput 2 x.ptr s)
     (hLo : 41 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hRun : handleUnlockVoteCoins x.ptr s = .ok () post) :
     GovernanceModule.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
-      type_of% (gov_unlock_owner_only_and_disjoint_from_voting x.ptr s post hLo hHi hRun) := by
-  have hDisp : GovernanceModule.dispatch x.ptr s = .ok () post := by
-    simpa [dispatch_eq_of_opcode hOp] using hRun
-  exact ⟨entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp,
-    gov_unlock_owner_only_and_disjoint_from_voting x.ptr s post hLo hHi hRun⟩
+      type_of% (gov_unlock_owner_only_and_disjoint_from_voting x.ptr s post hLo hHi hRun) :=
+  cursor_sound art obs ((dispatch_eq_of_opcode hOp).trans hRun)
+    (gov_unlock_owner_only_and_disjoint_from_voting x.ptr s post hLo hHi hRun)
 
 /-- Certified-ELF `CastVote` (Op 4): a succeeding vote is CPI-free, uses the unused canonical vote record
     and locks the escrow past the voting window (`gov_castVote_no_double_vote_and_locks_past_end`). -/
 theorem certified_governanceModule_castVote_sound
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
-    (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x s)
-    (hOp : OpcodeInput 4 x.ptr s)
+    (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x s) (hOp : OpcodeInput 4 x.ptr s)
     (hLo : 145 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hRun : handleCastVote x.ptr s = .ok () post) :
     GovernanceModule.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
-      type_of% (gov_castVote_no_double_vote_and_locks_past_end x.ptr s post hLo hHi hRun) := by
-  have hDisp : GovernanceModule.dispatch x.ptr s = .ok () post := by
-    simpa [dispatch_eq_of_opcode hOp] using hRun
-  exact ⟨entry_ok_iff.mpr hDisp, checked_cursor_refines_dispatch_ok art obs hDisp,
-    gov_castVote_no_double_vote_and_locks_past_end x.ptr s post hLo hHi hRun⟩
+      type_of% (gov_castVote_no_double_vote_and_locks_past_end x.ptr s post hLo hHi hRun) :=
+  cursor_sound art obs ((dispatch_eq_of_opcode hOp).trans hRun)
+    (gov_castVote_no_double_vote_and_locks_past_end x.ptr s post hLo hHi hRun)
 
 /-- Unknown opcodes (`op ≥ 11`) halt with `GErr.badOp` (`≠ 0`) on the checked ELF. -/
 theorem certified_governanceModule_unknown_opcode_rejects
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 11 ≤ op.toNat) :
-    CheckedCursorMachineOutcome art x GErr.badOp s ∧ GErr.badOp ≠ 0 := by
-  have hErr : GovernanceModule.dispatch x.ptr s = .err GErr.badOp s := by
-    rw [dispatch_eq_of_opcode hOp]
-    simp [op_ne_of_lt_le hGe (k := 0) (by decide), op_ne_of_lt_le hGe (k := 1) (by decide),
-      op_ne_of_lt_le hGe (k := 2) (by decide), op_ne_of_lt_le hGe (k := 3) (by decide),
-      op_ne_of_lt_le hGe (k := 4) (by decide), op_ne_of_lt_le hGe (k := 5) (by decide),
-      op_ne_of_lt_le hGe (k := 6) (by decide), op_ne_of_lt_le hGe (k := 7) (by decide),
-      op_ne_of_lt_le hGe (k := 8) (by decide), op_ne_of_lt_le hGe (k := 9) (by decide),
-      op_ne_of_lt_le hGe (k := 10) (by decide), SolanaM.fail]
-  exact checked_cursor_refines_err_nonzero art obs hErr (by decide)
+    CheckedCursorMachineOutcome art x GErr.badOp s ∧ GErr.badOp ≠ 0 :=
+  checked_cursor_refines_err_nonzero art obs (by opcode_tail_err dispatch_eq_of_opcode hOp with hGe) (by decide)
 
 /-- Persistent `Chain` commit lift for any succeeding `GovernanceModule.dispatch` transaction. -/
-theorem certified_governanceModule_chain_txn_commit
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
-    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
-    (obs : CheckedCursorRuntimeObligations art GovernanceModule.dispatch lowerPriv x
-      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
-    (hOk : GovernanceModule.dispatch ACC_MEM_LO
-      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
-    (hFit : CommitSlotsInAccMem c metas signers post) :
-    CheckedChainCommitOutcome art c progId GovernanceModule.dispatch metas signers ix cpi
-      initSp x :=
-  lift_chain_txn_cursor_to_checked_elf art hPtr obs hOk hFit
+theorem certified_governanceModule_chain_txn_commit : CursorChainCommit art GovernanceModule.dispatch :=
+  lift_chain_txn_cursor_to_checked_elf art
 
-/-- Full replay-certificate `Chain` commit lift for `GovernanceModule.dispatch` directly from
-    `FullCursorReplayCertificate` + `SourceCorrespondenceOn RuntimeInputContract`
-    (zero `Lean.Environment`, zero `StrictElfArtifact`, zero manual `RuntimeAdmissibility`). -/
-theorem certified_governanceModule_full_cursor_replay_chain_commit
-    (cert : FullCursorReplayCertificate)
-    (hSz : cert.expectedSize = expectedElfSize) (hHex : cert.expectedSha256Hex = expectedSha256Hex)
-    (hSource : SourceCorrespondenceOn RuntimeInputContract
-      GovernanceModule.dispatch cert.lowerReplay.monoProg cert.lowerReplay.rodata)
-    {c : Chain} {progId : Pubkey} {metas : List TxAccMeta} {signers : List Pubkey}
-    {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
-    (hIn : CursorRuntimeInput cert x
-      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp))
-    (hSrc : CursorSourceObligations cert.cursorBundle cert.lowerReplay.ctx (abiObservationInput x))
-    (hOk : GovernanceModule.dispatch ACC_MEM_LO
-      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp) = .ok () post)
-    (hFit : CommitSlotsInAccMem c metas signers post) :
-    ∃ (a : LoadedArtifact) (z : Output),
-      CheckedElfExec cert.toCheckedArtifact x a z ∧
-      a.elfBytes.size = expectedElfSize ∧ a.sha256Hex = expectedSha256Hex ∧
-      commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpiSp c progId GovernanceModule.dispatch metas signers ix cpi
-          sbpfInitStackSp := by
-  obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, hCommit, hNoTrap, hDet⟩ :=
-    fullCursorReplay_chain_step cert c progId GovernanceModule.dispatch hSource hIn hSrc hOk hFit
-  exact ⟨a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩,
-    hSzE.trans hSz, hSha.trans hHex, hCommit⟩
+/-- Full replay-certificate `Chain` commit lift for `GovernanceModule.dispatch` (`CursorReplayChainCommit`). -/
+theorem certified_governanceModule_full_cursor_replay_chain_commit (cert : FullCursorReplayCertificate) :
+    CursorReplayChainCommit cert GovernanceModule.dispatch expectedElfSize expectedSha256Hex :=
+  fullCursorReplay_chain_commit cert _
 
 end Percolator.Verify.TypedCertifiedGovernanceModule
-open Lean Elab Command in
-#eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedGovernanceModule."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedGovernanceModule."

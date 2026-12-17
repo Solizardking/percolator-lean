@@ -44,19 +44,8 @@ inductive CertifiedTarget
 
 /-- Ordered list of all 12 certified ELF targets. -/
 def CertifiedTarget.all : List CertifiedTarget :=
-  [ .core
-  , .percolatorVault
-  , .insuranceModule
-  , .rewardModule
-  , .governanceModule
-  , .incentivesModule
-  , .oracleAdapter
-  , .oracleAmmMatcher
-  , .ewmaOracle
-  , .matcher
-  , .limitMatcher
-  , .evilMatcher
-  ]
+  [.core, .percolatorVault, .insuranceModule, .rewardModule, .governanceModule, .incentivesModule,
+    .oracleAdapter, .oracleAmmMatcher, .ewmaOracle, .matcher, .limitMatcher, .evilMatcher]
 
 /-- Fully-qualified Lean entrypoint declaration name for each certified target. -/
 def CertifiedTarget.entry : CertifiedTarget → String
@@ -188,6 +177,4 @@ theorem certifiedTarget_leaf_digest_parity :
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end Percolator.Verify.TypedCertifiedIndex
-open Lean Elab Command in
-#eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedIndex."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedIndex."

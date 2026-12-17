@@ -248,28 +248,15 @@ def witnessVault : ChainAcct where
   data := ⟨Array.replicate 32 0 ++ (pubkeyToBytes concreteTypedWorld.vaultKey).toArray ++
     Array.replicate 44 0 ++ #[1] ++ Array.replicate 56 0⟩
 /-- The two-account database at slot `slot`. -/
-def witnessDb (slot : UInt64) : AccountDb where
-  slot := slot
-  accts := fun k => if k = concreteTypedWorld.dexKey then some witnessDex
-    else if k = concreteTypedWorld.vaultKey then some witnessVault else none
-  keysConsistent := fun k a h => by
-    split at h
-    · next hk => exact hk ▸ Option.some.inj h ▸ rfl
-    · split at h
-      · next hk => exact hk ▸ Option.some.inj h ▸ rfl
-      · cases h
+def witnessDb (slot : UInt64) : AccountDb := WitnessAuto.mkChain slot [witnessDex, witnessVault]
 theorem witness_inv22 (slot : UInt64) : Inv22 concreteTypedWorld (witnessDb slot) := by
-  have other {k a} (h : (witnessDb slot).accts k = some a) (size : a.data.size ≠ 136) : a.owner ≠
-      concreteTypedWorld.progId := by
-    simp only [witnessDb] at h
-    split at h
-    · exact absurd (Option.some.inj h ▸ by decide +kernel) size
-    · split at h
-      · exact Option.some.inj h ▸ by decide +kernel
-      · cases h
-  exact ⟨witnessDex, witnessVault, by simp [witnessDb], ⟨rfl, by decide +kernel, by decide +kernel⟩,
-    by decide +kernel, show _ + _ + _ + _ + _ = _ by decide +kernel,
-    by simp [witnessDb, concreteTypedWorld_vault_ne_dex],
+  have other {k a} (h : [witnessDex, witnessVault].find? (·.key == k) = some a) (size : a.data.size ≠ 136) :
+      a.owner ≠ concreteTypedWorld.progId := by
+    rcases List.mem_cons.mp (List.mem_of_find?_eq_some h) with rfl | m
+    · exact absurd (by decide +kernel) size
+    · exact List.mem_singleton.mp m ▸ by decide +kernel
+  exact ⟨witnessDex, witnessVault, rfl, ⟨rfl, by decide +kernel, by decide +kernel⟩, by decide +kernel,
+    show _ + _ + _ + _ + _ = _ by decide +kernel, rfl,
     (isCollateralTokenFor_2022_iff _).mpr ⟨rfl, by decide +kernel, Or.inl (by decide +kernel)⟩, by decide +kernel,
     by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     fun k a h m _ => absurd m.1 (other h (m.2.1 ▸ by decide)),

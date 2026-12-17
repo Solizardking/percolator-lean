@@ -16,16 +16,17 @@
   sides (`oi = rawBasis`, no ADL), `0 < qty ≤ rawBasis` on each side, `SyncFits` no-wrap bounds. OFF the mark the
   spread payer's own leg must be closed in FULL (`PayerOk`), while the receiver may close partially.
   NOT proved here: an off-mark reduce whose payer keeps an open leg, ADL-reduced sides, unsettled legs.
-  * `close_witness`: the premises hold on two concrete chains, `wChain 2` (partial off-mark reduce) and `wChain 1`
-    (full off-mark reduce).
+  * `partial_witness`: the premises hold on the concrete chain `wChain` (a partial off-mark reduce).
 -/
 import Percolator.Verify.PromiseCoreKernelFwd
+import Percolator.Verify.PromiseCoreWindDownFwd
 
 namespace Percolator.Verify.PromiseCoreKernelFwd
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.ExecAuto Percolator.Core.Kernels
 open Percolator.Core.Kernels.Specs Percolator.Core.TradeAndLiqOps TxForward ConstructiveChainAuto ConstructiveExitAuto
-open Percolator.Verify.TypedChainComposition (route dispatch_eq_route)
+open Percolator.Verify.TypedChainComposition (route)
+open Percolator.Verify.PromiseCoreWindDownCranksFwd (dispatch_route witPolicy wk wb)
 
 /-! ## 1. The `handleTrade` wire: account prefix and stack staging -/
 /-- The `tradeCore` entry state `s` staged by `handleTrade` from the serialized input `s0`: all non-stack memory
@@ -454,12 +455,8 @@ theorem core_dispatch_bilateral_reduce_close_exists {P : AgavePolicy} (S : Local
       dj ⟨2, slot!⟩ ⟨4, slot!⟩ (fun e => by cases e) _ _ z2 z4⟩
   obtain ⟨t, run, cl⟩ := handleTrade_wire S w fun s args st => tradeCore_close_fwd q hiL hiS
     ⟨w.rd, w.rm, w.hl, ll, w.hs, ls, MemStackOr.refl _ _, fun _ _ _ => rfl, fun _ _ _ => rfl⟩ st rfl h
-  have len : 0 < ix.size := w.ix.1 ▸ by decide
-  have byte := S.ixByte 0 len
-  rw [u64_add_0] at byte
   have runD : Core.dispatch ACC_MEM_LO S.slots.sPre = .ok () t :=
-    (dispatch_eq_route (fwd_parseIxOnly S.slots).run (S.ixLen ▸ len)).trans
-      ((congrArg (route · ACC_MEM_LO S.slots.sPre) (byte.trans tag)).trans run)
+    ((dispatch_route S (w.ix.1 ▸ by decide)).trans (congrArg (route · ACC_MEM_LO S.slots.sPre) tag)).trans run
   have p : ExitStep P pid Core.dispatch S [⟨0, slot!⟩, ⟨1, slot!⟩, ⟨2, slot!⟩, ⟨4, slot!⟩] t :=
     ⟨constructive_local_step S signed runD (cl.1.weaken fun x hx => hx.elim
       (S.dataFootprint (i := ⟨0, slot!⟩) (by simp) z0 x) fun hx => hx.elim
@@ -470,100 +467,81 @@ theorem core_dispatch_bilateral_reduce_close_exists {P : AgavePolicy} (S : Local
   exact ⟨t, mk', p, found, read.trans cl.2.1, cl⟩
 end Headline
 
-/-! ## 4. Non-vacuity: a partial and a full off-mark reduce on two concrete chains (`wChain 2`, `wChain 1`) -/
-/-- Witness key `n`. -/
-def wk (n : UInt64) : Pubkey := ⟨n, 0, 0, 0⟩
-/-- `n` zero bytes with the listed single-byte fields set. -/
-def wbytes (n : Nat) (sets : List (Nat × UInt8)) : ByteArray :=
-  ⟨sets.foldl (fun a p => a.setIfInBounds p.1 p.2) (Array.replicate n 0)⟩
+/-! ## 4. Non-vacuity: a partial off-mark reduce on the concrete chain `wChain` -/
 /-- Witness accounts: DEX, a market at mark `100` with two units of open interest per side and three active legs,
     and two portfolios (capital `5`) holding its leg in slot `0`: long with basis `raw`, short with basis `1`. -/
-def wDex : ChainAcct := ⟨wk 10, wk 1, 1, wbytes 136 [(0, 0x50), (1, 0x44), (2, 0x45), (3, 0x58)], false⟩
-def wMkt : ChainAcct := ⟨wk 11, wk 1, 1, wbytes 464 [(0, 0x4D), (1, 0x4B), (2, 0x54), (3, 0x50), (8, 7), (16, 10),
+def wDex : ChainAcct := ⟨wk 10, wk 1, 1, wb 136 [(0, 0x50), (1, 0x44), (2, 0x45), (3, 0x58)], false⟩
+def wMkt : ChainAcct := ⟨wk 11, wk 1, 1, wb 464 [(0, 0x4D), (1, 0x4B), (2, 0x54), (3, 0x50), (8, 7), (16, 10),
   (80, 100), (208, 2), (216, 2), (224, 2), (232, 2), (288, 3)], false⟩
-def wPfl (key owner : UInt64) (side raw : UInt8) : ChainAcct := ⟨wk key, wk 1, 1, wbytes 976 [(0, 0x50), (1, 0x46),
+def wPfl (key owner : UInt64) (side raw : UInt8) : ChainAcct := ⟨wk key, wk 1, 1, wb 976 [(0, 0x50), (1, 0x46),
   (2, 0x4C), (3, 0x4F), (24, 10), (56, owner.toUInt8), (88, 5), (144, 1), (145, side), (152, 7), (160, 11),
   (192, raw)], false⟩
-def wChain (raw : UInt8) : Chain where
-  accts k := [wDex, wMkt, wPfl 12 13 1 raw, wPfl 14 15 2 1].find? (·.key = k)
-  slot := 1
-  keysConsistent k _ h := of_decide_eq_true (List.find?_some (p := fun x : ChainAcct => decide (x.key = k)) h)
+def wChain : Chain := WitnessAuto.mkChain 1 [wDex, wMkt, wPfl 12 13 1 2, wPfl 14 15 2 1]
 /-- `Trade`, mode `1`, `qty = 1`, `execPrice = 200` (off the mark `100`: the short side pays a spread of `1`). -/
 def wIx : ByteArray := ⟨#[11, 1, 1, 0, 0, 0, 0, 0, 0, 0, 200, 0, 0, 0, 0, 0, 0, 0]⟩
-def wPolicy : AgavePolicy := ⟨fun _ => False, fun _ => False, fun _ => True, fun _ => False, fun _ => True⟩
 def wMetas : List TxAccMeta := tradeMetas (wk 10) (wk 11) (wk 12) (wk 13) (wk 14) (wk 15)
 /-- Records decoded from the witness accounts (leg slot `0`). -/
 def wM : Market := Market.readBytes wMkt.data
 def wH (a : ChainAcct) : PortfolioHeader := PortfolioHeader.readBytes a.data
 def wL (a : ChainAcct) (j : Nat) : Leg := legLayout.readBytes (svm_codec Leg) a.data j
 /-- The witness legs meet `SyncFits`. -/
-theorem wFit (a : ChainAcct) (h : a = wPfl 12 13 1 1 ∨ a = wPfl 12 13 1 2 ∨ a = wPfl 14 15 2 1) :
-    SyncFits (wL a 0) wM (wH a) := by
-  rcases h with rfl | rfl | rfl
+theorem wFit (a : ChainAcct) (h : a = wPfl 12 13 1 2 ∨ a = wPfl 14 15 2 1) : SyncFits (wL a 0) wM (wH a) := by
+  rcases h with rfl | rfl
   all_goals
     refine ⟨by decide +kernel, fun b hb => ?_, by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel⟩
     rcases hb with rfl | rfl
     all_goals decide +kernel
-/-- The compiled dispatch runs on the witness chain with long basis `raw`, and the COMMITTED market keeps one unit
-    of long open interest and `legs` active legs. -/
-def wRuns (raw : UInt8) (legs : UInt64) : Prop :=
-  ∃ t mk', Core.dispatch ACC_MEM_LO (serializeTx (wChain raw) wMetas [wk 13, wk 15] wIx (wk 1)) = .ok () t ∧
-    (commitTx (wChain raw) wMetas [wk 13, wk 15] t).accts (wk 11) = some mk' ∧
-    (Market.readBytes mk'.data).oiLong = 1 ∧ (Market.readBytes mk'.data).activeLegs = legs
-set_option hygiene false in
-/-- Discharge every premise of the headline on `wChain raw` and read the committed market. -/
-local macro "reduce_wit " raw:term : tactic => `(tactic| (
-  have S : LocalTxSetup (wChain $raw) wMetas [wk 13, wk 15] wIx (wk 1) :=
+/-- **Non-vacuity.** Every premise of `core_dispatch_bilateral_reduce_close_exists` holds on `wChain` at an OFF-MARK
+    price (`200` against mark `100`: the short side pays and passes its IM gate), a PARTIAL reduce (long basis `2`,
+    `qty = 1`): the compiled dispatch runs, the long leg stays open, the paying short leg closes in full
+    (`PayerOk`), and the COMMITTED market keeps one unit of long open interest and `2` of its `3` active legs. -/
+theorem partial_witness :
+    ∃ t mk', Core.dispatch ACC_MEM_LO (serializeTx wChain wMetas [wk 13, wk 15] wIx (wk 1)) = .ok () t ∧
+      (commitTx wChain wMetas [wk 13, wk 15] t).accts (wk 11) = some mk' ∧
+      (Market.readBytes mk'.data).oiLong = 1 ∧ (Market.readBytes mk'.data).activeLegs = 2 := by
+  have S : LocalTxSetup wChain wMetas [wk 13, wk 15] wIx (wk 1) :=
     ⟨by decide +kernel, by decide, by decide, by decide +kernel⟩
   have f1 := S.facts 1 (by decide)
   have lgL : ∀ j : UInt64, j.toNat < 8 → Leg.read S.slots.sPre (legPtrAt (AccountView.dataPtr (S.slots.slotPtr 2))
-      j) = wL (wPfl 12 13 1 $raw) j.toNat := fun j hj => legLayout_ptr (S.slots.dataPtr 2) j ▸
+      j) = wL (wPfl 12 13 1 2) j.toNat := fun j hj => legLayout_ptr (S.slots.dataPtr 2) j ▸
     S.readArray ⟨2, by decide⟩ legLayout (svm_codec Leg)
-      (by decide +kernel : legLayout.totalSize ≤ (wPfl 12 13 1 $raw).data.size) (by decide) hj
+      (by decide +kernel : legLayout.totalSize ≤ (wPfl 12 13 1 2).data.size) (by decide) hj
   have lgS : ∀ j : UInt64, j.toNat < 8 → Leg.read S.slots.sPre (legPtrAt (AccountView.dataPtr (S.slots.slotPtr 4))
       j) = wL (wPfl 14 15 2 1) j.toNat := fun j hj => legLayout_ptr (S.slots.dataPtr 4) j ▸
     S.readArray ⟨4, by decide⟩ legLayout (svm_codec Leg)
       (by decide +kernel : legLayout.totalSize ≤ (wPfl 14 15 2 1).data.size) (by decide) hj
-  have w : TradeWire S (Dex.readBytes wDex.data) wM (wH (wPfl 12 13 1 $raw)) (wH (wPfl 14 15 2 1)) :=
+  have w : TradeWire S (Dex.readBytes wDex.data) wM (wH (wPfl 12 13 1 2)) (wH (wPfl 14 15 2 1)) :=
     ⟨⟨by decide, by decide, by decide +kernel⟩, ⟨by decide, by decide⟩, by decide +kernel, by decide +kernel,
       (S.facts 0 (by decide)).readStruct (svm_codec Dex) (by decide +kernel : Dex.size.toNat ≤ wDex.data.size),
       f1.readStruct (svm_codec Market) (by decide +kernel : Market.size.toNat ≤ wMkt.data.size),
       (S.facts 2 (by decide)).readStruct (svm_codec PortfolioHeader)
-        (by decide +kernel : PortfolioHeader.size.toNat ≤ (wPfl 12 13 1 $raw).data.size),
+        (by decide +kernel : PortfolioHeader.size.toNat ≤ (wPfl 12 13 1 2).data.size),
       (S.facts 4 (by decide)).readStruct (svm_codec PortfolioHeader)
         (by decide +kernel : PortfolioHeader.size.toNat ≤ (wPfl 14 15 2 1).data.size),
       by decide +kernel, by decide +kernel⟩
   have others : ∀ n : Fin 8, n.val ≠ 0 → (wL (wPfl 14 15 2 1) n.val).active = 0 := by decide +kernel
   have h : ReduceHyps (AccountView.dataPtr (S.slots.slotPtr 2)) (AccountView.dataPtr (S.slots.slotPtr 4)) 0 0
       (AccountView.keyPtr (S.slots.slotPtr 1)) S.slots.sPre 1 wM
-      (wH (wPfl 12 13 1 $raw)) (wL (wPfl 12 13 1 $raw) 0) (wH (wPfl 14 15 2 1)) (wL (wPfl 14 15 2 1) 0)
+      (wH (wPfl 12 13 1 2)) (wL (wPfl 12 13 1 2) 0) (wH (wPfl 14 15 2 1)) (wL (wPfl 14 15 2 1) 0)
       (byteArrayReadU64 wIx 2) (byteArrayReadU64 wIx 10) :=
     ⟨f1.keySpan, ⟨(show readPubkey _ _ = wk 11 from f1.key).trans
-        (by decide +kernel : wk 11 = (wL (wPfl 12 13 1 $raw) 0).market),
+        (by decide +kernel : wk 11 = (wL (wPfl 12 13 1 2) 0).market),
         (by decide +kernel : (wL (wPfl 14 15 2 1) 0).market = wk 11).trans
-          (by decide +kernel : wk 11 = (wL (wPfl 12 13 1 $raw) 0).market)⟩,
+          (by decide +kernel : wk 11 = (wL (wPfl 12 13 1 2) 0).market)⟩,
       .inl (by decide +kernel), ⟨by
         rw [LegMatch, lgL 0 (by decide)]
         decide +kernel, fun j hj => absurd hj (Nat.not_lt_zero _)⟩, ⟨by
         rw [LegMatch, lgS 0 (by decide)]
         decide +kernel, fun j hj => absurd hj (Nat.not_lt_zero _)⟩, by decide +kernel, by decide +kernel,
-      wFit _ (by simp), wFit _ (.inr (.inr rfl)), by decide +kernel, by decide +kernel, by decide +kernel,
+      wFit _ (.inl rfl), wFit _ (.inr rfl), by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel, by decide +kernel, fun _ _ => by
         rw [ite_eq_left (by decide +kernel : byteArrayReadU64 wIx 10 > wM.markPrice)]
         exact ⟨by decide +kernel, by decide +kernel, fun j hj ne => .inl ((congrArg Leg.active (lgS j hj)).trans
           (others ⟨j.toNat, hj⟩ fun e => ne (UInt64.toNat_inj.mp e)))⟩⟩
-  obtain ⟨t, mk', p, found, read, -⟩ := core_dispatch_bilateral_reduce_close_exists (P := wPolicy) S
+  obtain ⟨t, mk', p, found, read, -⟩ := core_dispatch_bilateral_reduce_close_exists (P := witPolicy) S
     (fun _ _ => ⟨trivial, id⟩) (by decide) (by decide) (by decide) w (lgL 0 (by decide)) (lgS 0 (by decide)) h
-  exact ⟨t, mk', p.run, found, read ▸ by decide +kernel⟩))
-theorem partial_witness : wRuns 2 2 := by reduce_wit 2
-theorem full_witness : wRuns 1 1 := by reduce_wit 1
-/-- **Non-vacuity, partial and full.** Every premise of `core_dispatch_bilateral_reduce_close_exists` holds on two
-    concrete chains at an OFF-MARK price (`200` against mark `100`: the short side pays and passes its IM gate):
-    `wChain 2` for a PARTIAL reduce (long basis `2`, `qty = 1`: the long leg stays open, the market's `activeLegs`
-    counter goes from `3` to `2`) and `wChain 1` for a FULL one (long basis `1`: both legs close, `activeLegs` goes
-    from `3` to `1`). In both the paying short leg closes in full (`PayerOk`). -/
-theorem close_witness : wRuns 2 2 ∧ wRuns 1 1 := ⟨partial_witness, full_witness⟩
+  exact ⟨t, mk', p.run, found, read ▸ by decide +kernel⟩
 
 end Percolator.Verify.PromiseCoreKernelFwd
 

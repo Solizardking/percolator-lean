@@ -4,7 +4,8 @@
 
   Scope: this is a Layer-2 MODEL. Every step below is an explicit money-moving or state-moving ledger delta
   (no identity steps, see `percolator6_no_identity_step`). The link to compiled programs is the conditional
-  theorem `percolator6_compiled_safety`, which needs one forward simulation `RefinesStep` per program.
+  theorem `percolator6_compiled_safety`, which needs one STUTTERING forward simulation `RefinesStutterStep` per
+  program: a compiled tx that leaves the ledger unchanged (a no-op, an unchanged crank) needs no model step.
 -/
 import Percolator.Verify.AbstractRelyGuarantee
 
@@ -31,8 +32,9 @@ def bucketSum (s : W) : Nat := s.userCash + s.insurance + s.buffer + s.payout + 
 /-! ## 1. The six step relations (every constructor moves state) -/
 
 /-- Program 0, Core: direct user deposit and withdrawal, fee charge, insurance fronting and repayment, payout
-    settlement, and the clock. A withdrawal or fee never touches cash backing the vault's NAV, and fronting
-    never touches cash reserved for queued insurance exits. -/
+    settlement, the clock, and the vault portfolio's trading PnL against other Core users (`vNav` moves to any
+    other value still backed by `userCash`, no bucket moves). A withdrawal or fee never touches cash backing the
+    vault's NAV, and fronting never touches cash reserved for queued insurance exits. -/
 inductive CoreStep : W → W → Prop
   | userDeposit {s : W} (a : Nat) : 0 < a →
       CoreStep s { s with coreVault := s.coreVault + a, userCash := s.userCash + a }
@@ -47,26 +49,31 @@ inductive CoreStep : W → W → Prop
   | settlePayout {s : W} (a : Nat) : 0 < a → a ≤ s.payout →
       CoreStep s { s with payout := s.payout - a, userCash := s.userCash + a }
   | tick {s : W} : CoreStep s { s with slot := s.slot + 1 }
+  | vaultTradePnl {s : W} (nav : Nat) : nav ≠ s.vNav → nav ≤ s.userCash → CoreStep s { s with vNav := nav }
 
 /-- Program 1, PercolatorVault: Deposit CPIs tokens into Core and mints shares, RequestWithdraw queues shares,
-    Withdraw burns queued shares and CPIs `p` out of Core (the exit gate is `p ≤ vNav`), Takeover hands `a` of
-    NAV to another Core user. -/
+    CancelWithdraw unqueues shares without burning them, Withdraw burns queued shares and CPIs `p` out of Core
+    (the exit gate is `p ≤ vNav`), Takeover hands `a` of NAV to another Core user. -/
 inductive VaultStep : W → W → Prop
   | deposit {s : W} (a m : Nat) : 0 < a → 0 < m → VaultStep s { s with
       coreVault := s.coreVault + a, userCash := s.userCash + a, vNav := s.vNav + a, vShares := s.vShares + m }
   | request {s : W} (q : Nat) : 0 < q → s.vQueued + q ≤ s.vShares → VaultStep s { s with vQueued := s.vQueued + q }
+  | cancel {s : W} (q : Nat) : 0 < q → q ≤ s.vQueued → VaultStep s { s with vQueued := s.vQueued - q }
   | withdraw {s : W} (b p : Nat) : 0 < b → b ≤ s.vQueued → p ≤ s.vNav → p ≤ s.coreVault → VaultStep s { s with
       coreVault := s.coreVault - p, userCash := s.userCash - p, vNav := s.vNav - p, vShares := s.vShares - b,
       vQueued := s.vQueued - b }
   | takeover {s : W} (a : Nat) : 0 < a → a ≤ s.vNav → VaultStep s { s with vNav := s.vNav - a }
 
 /-- Program 2, InsuranceModule: Deposit CPIs tokens into Core's insurance bucket, RequestWithdraw queues shares and
-    reserves cash `c`, Withdraw burns queued shares and CPIs `p` of reserved cash out of Core. -/
+    reserves cash `c`, CancelWithdraw unqueues shares without burning them and releases `c` of the reservation,
+    Withdraw burns queued shares and CPIs `p` of reserved cash out of Core. -/
 inductive InsStep : W → W → Prop
   | deposit {s : W} (a m : Nat) : 0 < a → 0 < m → InsStep s { s with
       coreVault := s.coreVault + a, insurance := s.insurance + a, iShares := s.iShares + m }
   | request {s : W} (q c : Nat) : 0 < q → s.iQueued + q ≤ s.iShares → s.iReserved + c ≤ s.insurance →
       InsStep s { s with iQueued := s.iQueued + q, iReserved := s.iReserved + c }
+  | cancel {s : W} (q c : Nat) : 0 < q → q ≤ s.iQueued → c ≤ s.iReserved →
+      InsStep s { s with iQueued := s.iQueued - q, iReserved := s.iReserved - c }
   | withdraw {s : W} (b p : Nat) : 0 < b → b ≤ s.iQueued → p ≤ s.iReserved → p ≤ s.coreVault → InsStep s { s with
       coreVault := s.coreVault - p, insurance := s.insurance - p, iShares := s.iShares - b,
       iQueued := s.iQueued - b, iReserved := s.iReserved - p }
@@ -172,6 +179,11 @@ theorem rely_inv {rules₀ auth₀ cap : Nat} {j : Fin 6} {s s' : W} (hInv : inv
   all_goals and_intros
   all_goals first | exact True.intro | omega
 
+/-- Every rely is reflexive: an unchanged ledger respects every program's rely (stutter steps are free). -/
+theorem relyOf_refl (j : Fin 6) (s : W) : relyOf j s s := by
+  rcases fin6_cases j with rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals simp [relyOf, Nat.add_comm]
+
 /-- The six `RGModule Percolator6World` instances. -/
 def percolator6 (rules₀ auth₀ cap : Nat) (i : Fin 6) : RGModule W where
   step := stepOf cap i
@@ -220,14 +232,15 @@ theorem percolator6_global_safety {rules₀ auth₀ cap : Nat} {s₀ sₙ : W} (
     (hTr : Star (MultiModuleStep (percolator6 rules₀ auth₀ cap)) s₀ sₙ) : GlobalSafe rules₀ auth₀ cap sₙ :=
   globalSafe_iff.mpr (rg_n_compose _ (percolator6_pairwise_compatible rules₀ auth₀ cap) (globalSafe_iff.mp hSafe) hTr)
 
-/-- **Compiled lift (conditional).** Given a forward simulation of each compiled program by its model step,
-    every interleaved compiled trace ends in a state whose abstraction is `GlobalSafe`. The six `RefinesStep`
-    hypotheses are NOT discharged in this file. -/
+/-- **Compiled lift (conditional).** Given a STUTTERING forward simulation of each compiled program by its model
+    step (each compiled step either leaves the ledger unchanged or takes one strict model step), every interleaved
+    compiled trace ends in a state whose abstraction is `GlobalSafe`. The six `RefinesStutterStep` hypotheses are
+    NOT discharged in this file. -/
 theorem percolator6_compiled_safety {α : Type} {R : α → W → Prop} {Cs : Fin 6 → α → α → Prop}
-    {rules₀ auth₀ cap : Nat} (hRef : ∀ i, RefinesStep R (Cs i) (percolator6 rules₀ auth₀ cap i).step)
+    {rules₀ auth₀ cap : Nat} (hRef : ∀ i, RefinesStutterStep R (Cs i) (percolator6 rules₀ auth₀ cap i).step)
     {c₀ cₙ : α} {s₀ : W} (hR₀ : R c₀ s₀) (hSafe : GlobalSafe rules₀ auth₀ cap s₀)
     (hTr : Star (MultiCompiledStep Cs) c₀ cₙ) : ∃ sₙ, R cₙ sₙ ∧ GlobalSafe rules₀ auth₀ cap sₙ := by
-  obtain ⟨sₙ, hRₙ, hInv⟩ := rg_lifts_multi_compiled (percolator6 rules₀ auth₀ cap) hRef
+  obtain ⟨sₙ, hRₙ, hInv⟩ := rg_lifts_multi_compiled_stutter (percolator6 rules₀ auth₀ cap) hRef
     (percolator6_pairwise_compatible rules₀ auth₀ cap) hR₀ (globalSafe_iff.mp hSafe) hTr
   exact ⟨sₙ, hRₙ, globalSafe_iff.mpr hInv⟩
 

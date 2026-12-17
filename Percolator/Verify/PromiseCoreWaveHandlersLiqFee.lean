@@ -15,8 +15,9 @@
     5 and 3 and lowers the stack pointer by 448.
   * `liq_fee_commit`: a run that writes only the data of slots 0, 1, 2 up to `sF`, then executes
     `tokenTransferCheckedSigned` of `fee` from slot 5 (vault token account) to slot 3 with the dex-vault PDA seeds,
-    then writes only the data of slots 0, 1, 2 and of a portfolio slot `q`, commits to `StepFacts` for `.liquidate`.
-    `q = 2` is the three-record close (dex, market, victim), `7 ≤ q` the four-record takeover (plus the liquidator
+    then writes only the data of slots 0, 1, 2 and of a portfolio slot `q`, commits to `StepBoth InsRel` for
+    `.liquidate` and the fields `keptOf true bad buf` carried by its `FeePost` and `DM` premises (plus `InsRel`
+    on every market). `q = 2` is the three-record close (dex, market, victim), `7 ≤ q` the four-record takeover
     portfolio). SPL Token v1: balances move by `fee`, the vault keeps mint, owner, no delegate and
     `splCloseAuthOpt = 0`, and a debit of the tracked vault forces slot 0 to be the tracked dex (PDA seed uniqueness
     under `VaultSeedScope`). Token-2022: slot 5 is Token-2022-owned, so it is not the tracked SPL v1 vault and slot
@@ -271,20 +272,23 @@ theorem pp_trans {s u t : SvmState} {p : Ptr} (a : PP s u p) (b : PP u t p) : PP
 
 /-- What a run that pays `fee` out of the vault establishes about the dex and the market: the clause `DM` with
     the ledger `vaultBalance` lowered by exactly `fee` (and `fee` covered by it). -/
-structure FeePost (fee : UInt64) (D D' : Dex) (M M' : Market) : Prop where
+structure FeePost (bad buf : Bool) (fee : UInt64) (D D' : Dex) (M M' : Market) : Prop where
   dex : (D'.magic, D'.quoteMint, D'.vaultPda) = (D.magic, D.quoteMint, D.vaultPda)
   funded : fee.toNat ≤ D.vaultBalance.toNat
   debit : D'.vaultBalance = D.vaultBalance - fee
   buckets : DexBucketsConserved D → DexBucketsConserved D'
   mktInv : MktGlobalInv M → MktGlobalInv M'
-  mkt : (M'.magic, M'.dex, mktFrozenFields M') = (M.magic, M.dex, mktFrozenFields M)
+  mkt : (M'.magic, M'.dex, mktFrozenFields M', keptOf true bad buf M') =
+    (M.magic, M.dex, mktFrozenFields M, keptOf true bad buf M)
+  ins : InsRel M M'
+variable {bad buf : Bool}
 
 /-- A fee step followed by a `DM` step is a fee step. -/
-theorem FeePost.andThen {fee : UInt64} {D D1 D2 : Dex} {M M1 M2 : Market} (a : FeePost fee D D1 M M1)
-    (b : DM D1 D2 M1 M2) : FeePost fee D D2 M M2 :=
+theorem FeePost.andThen {fee : UInt64} {D D1 D2 : Dex} {M M1 M2 : Market} (a : FeePost bad buf fee D D1 M M1)
+    (b : DM bad buf D1 D2 M1 M2) : FeePost bad buf fee D D2 M M2 :=
   ⟨(congrArg (fun t => (t.1, t.2.1, t.2.2.1)) b.dex).trans a.dex, a.funded,
     (congrArg (fun t => t.2.2.2) b.dex).trans a.debit, b.buckets ∘ a.buckets, b.mktInv ∘ a.mktInv,
-    b.mkt.trans a.mkt⟩
+    b.mkt.trans a.mkt, a.ins.trans b.ins⟩
 
 section Typed
 variable {w : TypedWorld} {o : LiveOp} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
@@ -351,13 +355,16 @@ theorem xfer_frame {hCpi : VerifyCpiHandler} {sF sC : SvmState} {fee : UInt64} {
 
 /-- The committed facts that do not depend on the token program: the frame outside slots 0, 1, 2, `q`, 5, 3, the
     `DirtyOK` certificates of dex, market and both portfolios, and the committed dex with its debited ledger. -/
-structure CoreOut (w : TypedWorld) (b : TxSlotBundle c metas signers ix w.progId n) (h7 : 7 ≤ n) (q : Fin n)
-    (fee : UInt64) (d : ChainAcct) (post : SvmState) : Prop where
+structure CoreOut (w : TypedWorld) (bad buf : Bool) (b : TxSlotBundle c metas signers ix w.progId n) (h7 : 7 ≤ n)
+    (q : Fin n) (fee : UInt64) (d : ChainAcct) (post : SvmState) : Prop where
   others : ∀ k, (∀ i : Fin n, i.val ∈ [0, 1, 2, q.val, 5, 3] → k ≠ b.key i) →
     (∀ a, c.accts k = some a → (commitTx c metas signers post).accts k = some a) ∧
     (c.accts k = none → ∀ a, (commitTx c metas signers post).accts k = some a →
       a.owner = Pubkey.zero ∧ a.data.size = 0)
-  dirty : ∀ i : Fin n, i.val ≤ 2 ∨ i = q → DirtyOK w c (commitTx c metas signers post) (b.key i)
+  dirty : ∀ i : Fin n, i.val ≤ 2 ∨ i = q →
+    DirtyOK w (keptOf true bad buf) c (commitTx c metas signers post) (b.key i)
+  ins : ∀ a a', c.accts (b.key (Fin.castLE h7 1)) = some a →
+    (commitTx c metas signers post).accts (b.key (Fin.castLE h7 1)) = some a' → InsRel (mktOf a) (mktOf a')
   dex : ∃ d', (commitTx c metas signers post).accts (b.key (Fin.castLE h7 0)) = some d' ∧ IsDexAcct w.progId d' ∧
     (dexOf d').vaultPda = (dexOf d).vaultPda ∧ (dexOf d').quoteMint = (dexOf d).quoteMint ∧
     (DexBucketsConserved (dexOf d) → DexBucketsConserved (dexOf d')) ∧
@@ -377,12 +384,12 @@ theorem fee_core (hInv : w.Inv c) (h7 : 7 ≤ n) {q : Fin n} (hq : q.val = 2 ∨
     (pre : MemStackOr b.sPre sF (b.inDirtyDataSlots [0, 1, 2]))
     (xfer : ∀ x, ACC_MEM_LO.toNat ≤ x.toNat → ¬ b.inDirtySlots [5, 3] x → sC.mem x = sF.mem x)
     (tail : MemStackOr sC sPost (b.inDirtyDataSlots [0, 1, 2, q.val]))
-    (post1 : FeePost fee (Dex.read b.sPre (b.dataPtr 0)) (Dex.read sF (b.dataPtr 0))
+    (post1 : FeePost bad buf fee (Dex.read b.sPre (b.dataPtr 0)) (Dex.read sF (b.dataPtr 0))
       (Market.read b.sPre (b.dataPtr 1)) (Market.read sF (b.dataPtr 1)))
     (pp1 : PP b.sPre sF (b.dataPtr 2))
-    (post2 : DM (Dex.read sC (b.dataPtr 0)) (Dex.read sPost (b.dataPtr 0)) (Market.read sC (b.dataPtr 1))
+    (post2 : DM bad buf (Dex.read sC (b.dataPtr 0)) (Dex.read sPost (b.dataPtr 0)) (Market.read sC (b.dataPtr 1))
         (Market.read sPost (b.dataPtr 1)) ∧ PP sC sPost (b.dataPtr 2) ∧ PP sC sPost (b.dataPtr q.val)) :
-    CoreOut w b h7 q fee d sPost := by
+    CoreOut w bad buf b h7 q fee d sPost := by
   have ndc (i : Fin n) (hi : i.val ≤ 2 ∨ i = q) : b.nonDup i = true := nd i (hi.imp_left fun h => by omega)
   have noTok (i : Fin n) (hi : i.val ≤ 2 ∨ i = q) : i.val ∉ [5, 3] := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -424,7 +431,8 @@ theorem fee_core (hInv : w.Inv c) (h7 : 7 ≤ n) {q : Fin n} (hq : q.val = 2 ∨
   have sd := (accountEq b hd ▸ (rb _ i0).data_size_eq : _ = d.data.size)
   rw [← dR, ← rd] at post
   obtain ⟨dMagic, dMint, dPda⟩ := Prod.mk.inj post.dex |>.imp_right Prod.mk.inj
-  refine ⟨fun k hk => others (fun j hj => ?_) (liq_frame pre xfer tail) hk, fun i hi => ?_, _, (rb _ i0).lookup,
+  refine ⟨fun k hk => others (fun j hj => ?_) (liq_frame pre xfer tail) hk, fun i hi => ?_,
+    fun a a' ha ha' => mkt_ins (ndc _ i1) hm isM (rb _ i1) post.ins ha ha', _, (rb _ i0).lookup,
     ⟨od.trans isD.1, sd.trans isD.2.1, dMagic.trans isD.2.2⟩, dPda, dMint, post.buckets, post.funded, post.debit⟩
   · have := q.isLt
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
@@ -462,12 +470,12 @@ theorem liq_fee_commit {hCpi : VerifyCpiHandler} {sF sC sPost : SvmState} {fee :
     (xfer : CPI.tokenTransferCheckedSigned (b.slotPtr 6) (b.slotPtr 5) (b.slotPtr 4) (b.slotPtr 3) (b.slotPtr 5)
       fee dec TAG_DEX_VAULT (AccountView.keyPtr (b.slotPtr 0)) bump sF = .ok () sC)
     (tail : MemStackOr sC sPost (b.inDirtyDataSlots [0, 1, 2, q.val]))
-    (post1 : FeePost fee (Dex.read b.sPre (b.dataPtr 0)) (Dex.read sF (b.dataPtr 0))
+    (post1 : FeePost bad buf fee (Dex.read b.sPre (b.dataPtr 0)) (Dex.read sF (b.dataPtr 0))
       (Market.read b.sPre (b.dataPtr 1)) (Market.read sF (b.dataPtr 1)))
     (pp1 : PP b.sPre sF (b.dataPtr 2))
-    (post2 : DM (Dex.read sC (b.dataPtr 0)) (Dex.read sPost (b.dataPtr 0)) (Market.read sC (b.dataPtr 1))
+    (post2 : DM bad buf (Dex.read sC (b.dataPtr 0)) (Dex.read sPost (b.dataPtr 0)) (Market.read sC (b.dataPtr 1))
         (Market.read sPost (b.dataPtr 1)) ∧ PP sC sPost (b.dataPtr 2) ∧ PP sC sPost (b.dataPtr q.val)) :
-    StepFacts w (.live .liquidate) c (commitTx c metas signers sPost) := by
+    StepBoth InsRel w (keptOf true bad buf) .liquidate c (commitTx c metas signers sPost) := by
   have nd7 (i : Fin n) (hi : i.val < 7) : b.nonDup i = true := nd i (.inl hi)
   let b7 := view7 b h7 nd7
   have n7 : ∀ i, b7.nonDup i = true := fun _ => rfl
@@ -487,7 +495,8 @@ theorem liq_fee_commit {hCpi : VerifyCpiHandler} {sF sC sPost : SvmState} {fee :
     have : i.val = 5 ∨ i.val = 3 := hi.imp (congrArg Fin.val) (congrArg Fin.val)
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     omega
-  have viaCore (tok : ∀ i : Fin 7, i = 5 ∨ i = 3 → DirtyOK w c (commitTx c metas signers sPost) (b7.key i)) :=
+  have viaCore (tok : ∀ i : Fin 7, i = 5 ∨ i = 3 →
+      DirtyOK w (keptOf true bad buf) c (commitTx c metas signers sPost) (b7.key i)) :=
     stepFacts_core (o := .liquidate) hInv (fun k => ∃ i : Fin n, i.val ∈ [0, 1, 2, q.val, 5, 3] ∧ k = b.key i)
       (fun k a nk ha => ⟨a, (core.others k fun i hi e => nk ⟨i, hi, e⟩).1 a ha, rfl, rfl⟩)
       (fun k nk hn => (core.others k fun i hi e => nk ⟨i, hi, e⟩).2 hn) (by
@@ -500,6 +509,28 @@ theorem liq_fee_commit {hCpi : VerifyCpiHandler} {sF sC sPost : SvmState} {fee :
         · exact core.dirty i (.inr (Fin.ext e))
         · exact (Fin.ext e : i = Fin.castLE h7 5) ▸ tok 5 (.inl rfl)
         · exact (Fin.ext e : i = Fin.castLE h7 3) ▸ tok 3 (.inr rfl))
+  have insOf (tok : ∀ i : Fin 7, i = 5 ∨ i = 3 → ∀ a a', c.accts (b7.key i) = some a →
+      (commitTx c metas signers sPost).accts (b7.key i) = some a' → IsMktAcct w.progId a →
+      InsRel (mktOf a) (mktOf a')) : MktsRel InsRel w.progId c (commitTx c metas signers sPost) := by
+    intro k a a' ha ha' isA _
+    by_cases hk : ∃ i : Fin n, i.val ∈ [0, 1, 2, q.val, 5, 3] ∧ k = b.key i
+    · obtain ⟨i, hi, rfl⟩ := hk
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
+      rcases hi with e | e | e | e | e | e
+      · obtain rfl : i = Fin.castLE h7 0 := Fin.ext e
+        exact (not_sized hd ha isD.2.1 isA (by decide)).elim
+      · obtain rfl : i = Fin.castLE h7 1 := Fin.ext e
+        exact core.ins a a' ha ha'
+      · obtain rfl : i = Fin.castLE h7 2 := Fin.ext e
+        exact (not_sized hp ha isP.2.1 isA (by decide)).elim
+      · obtain rfl : i = q := Fin.ext e
+        exact (not_sized hl ha isL.2.1 isA (by decide)).elim
+      · obtain rfl : i = Fin.castLE h7 5 := Fin.ext e
+        exact tok 5 (.inl rfl) a a' ha ha' isA
+      · obtain rfl : i = Fin.castLE h7 3 := Fin.ext e
+        exact tok 3 (.inr rfl) a a' ha ha' isA
+    · cases Option.some.inj (((core.others k fun i hi e => hk ⟨i, hi, e⟩).1 a ha).symm.trans ha')
+      exact .refl
   have notSlot {k : Pubkey} {a : ChainAcct} (ha : c.accts k = some a) (h0 : k ≠ b7.key 0)
       (h1 : a.data.size ≠ Market.size.toNat) (h2 : a.data.size ≠ portfolioLayout.totalSize.toNat)
       (h5 : k ≠ b7.key 5) (h3 : k ≠ b7.key 3) (i : Fin n) (hi : i.val ∈ [0, 1, 2, q.val, 5, 3]) : k ≠ b.key i := by
@@ -529,11 +560,15 @@ theorem liq_fee_commit {hCpi : VerifyCpiHandler} {sF sC sPost : SvmState} {fee :
     rw [show splBalance sF (b7.slotPtr (3 : Fin 7).val) = _ from congrArg VaultTokenFields.amount eff.dstRead]
       at noOverflow credit
     have kept i hi := closeAuth_kept b7 (i := i) (n7 5) (n7 3) (by decide) hi eff.spl.frame
-    refine viaCore (by
+    refine ⟨viaCore (by
       rintro i (rfl | rfl)
       · exact PromiseCoreWaveHandlersVault.dirtyOK_token (token_slot_present eff.srcSize) hsc eff.srcSize hssz hso hsmg
       · exact PromiseCoreWaveHandlersVault.dirtyOK_token (token_slot_present eff.dstSize) hdc eff.dstSize hdsz hdo
-          hdmg) ?_
+          hdmg) ?_, insOf (by
+      rintro i (rfl | rfl) a a' ha - isA
+      · exact absurd (eff.srcSize.symm.trans ((congrArg (·.data.size) (accountEq b7 ha)).trans isA.2.1)) (by decide)
+      · exact absurd (eff.dstSize.symm.trans ((congrArg (·.data.size) (accountEq b7 ha)).trans isA.2.1))
+          (by decide))⟩
     intro dA vA hD hV isDex vaultK conserved token mintKey owner delegate closeAuth backed
     obtain ⟨d', hd', isD', pdaE, mintE, buck, fundedD, debitD⟩ := core.dex
     by_cases tracked : b7.key 0 = w.dexKey
@@ -595,13 +630,20 @@ theorem liq_fee_commit {hCpi : VerifyCpiHandler} {sF sC sPost : SvmState} {fee :
           (Nat.lt_of_lt_of_le i.isLt b7.hLen) rfl (b7.hNonDup i (n7 i)))), readChainAcctFromSlot_owner]
         exact fun e => hGuard h22 i hi ((hdrF i).2.1.trans hOwn) (Eq.trans (readPubkey_eq_of_memEqRange (by omega)
           fun x hx => clean_region (nd7 (Fin.castLE h7 i) i.isLt) tail (tokClean i hi) x (Or.inl hx)).symm e)
-    refine viaCore (fun i hi => ?_) ?_
+    refine ⟨viaCore (fun i hi => ?_) ?_, insOf fun i hi a a' ha ha' isA => ?_⟩
+    case refine_3 =>
+      by_cases hOwn : (b7.acct i).owner = splToken2022ProgId
+      · exact absurd (isA.1.symm.trans ((congrArg (·.owner) (accountEq b7 ha)).symm.trans hOwn)) w.hProgNe2022
+      · obtain ⟨a2, h2, -, data⟩ := (keep i hi hOwn).1 a ha
+        cases Option.some.inj (h2.symm.trans ha')
+        exact .ofEq (by rw [mktOf, mktOf, data])
     · by_cases hOwn : (b7.acct i).owner = splToken2022ProgId
       · have ownA (a : ChainAcct) (ha : c.accts (b7.key i) = some a) : a.owner = splToken2022ProgId :=
           (congrArg (·.owner) (accountEq b7 ha)).symm.trans hOwn
         exact ⟨fun _ ha hm _ => absurd hm.1 (noEsc i hi hOwn _ ha), fun _ ha hp _ => absurd hp.1 (noEsc i hi hOwn _ ha),
           fun _ ha hm _ => absurd (hm.1.symm.trans (ownA _ ha)) w.hProgNe2022,
-          fun _ ha hr => absurd (hr.1.symm.trans (ownA _ ha)) w.hProgNe2022⟩
+          fun _ ha hr => absurd (hr.1.symm.trans (ownA _ ha)) w.hProgNe2022,
+          fun _ ha hm => absurd (hm.1.symm.trans (ownA _ ha)) w.hProgNe2022⟩
       · exact DirtyOK.unchanged hInv (keep i hi hOwn).1 (keep i hi hOwn).2
     intro dA vA hD hV isDex vaultK conserved token mintKey owner delegate closeAuth backed
     have own5 : (b7.acct 5).owner = splToken2022ProgId := vaultOwner.trans t22

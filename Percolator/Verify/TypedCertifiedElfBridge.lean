@@ -21,42 +21,19 @@ open LeanSVM.Compiler.ExecutionContract LeanSVM.Compiler.RuntimeFrameSafety
 open LeanSVM.Compiler.RuntimeHostSafety
 open LeanSVM.Compiler.StrictElfDischarge LeanSVM.Compiler.StrictElfDischargeCursor
 open LeanSVM.Compiler.LowerReachEndToEnd
-abbrev DirectLowerConditions := CheckedProgramAuto.DirectLowerConditions
-abbrev DirectRuntimeObligations := @CheckedProgramAuto.DirectRuntimeObligations
-abbrev CheckedCursorRuntimeObligations := @CheckedProgramAuto.CheckedCursorRuntimeObligations
-abbrev CheckedOutcomeCore := @CheckedProgramAuto.CheckedOutcomeCore
-abbrev CheckedExactMachineOutcome := @CheckedProgramAuto.CheckedExactMachineOutcome
-abbrev CheckedCursorMachineOutcome := @CheckedProgramAuto.CheckedCursorMachineOutcome
-abbrev FullReplayCertificate := StrictElfDischarge.FullReplayCertificate
-abbrev FullCursorReplayCertificate := StrictElfDischargeCursor.FullCursorReplayCertificate
-abbrev CursorRuntimeInput := StrictElfDischargeCursor.CursorRuntimeInput
-abbrev CursorSourceObligations := StrictElfDischargeCursor.CursorSourceObligations
-abbrev RuntimeInputContract := ExecutionContract.RuntimeInputContract
-abbrev SourceCorrespondenceOn := ExecutionContract.SourceCorrespondenceOn
-abbrev sbpfInitStackSp := ExecutionContract.sbpfInitStackSp
-abbrev backendPrivate := RuntimeFrameSafety.backendPrivate
-abbrev RodataMirror := ProgramRefinement.RodataMirror
-abbrev checked_refines_runEntry := @CheckedProgramAuto.checked_refines_runEntry
-abbrev checked_refines_dispatch_ok := @CheckedProgramAuto.checked_refines_dispatch_ok
-abbrev checked_refines_dispatch_err := @CheckedProgramAuto.checked_refines_dispatch_err
-abbrev checked_cursor_refines_runEntry := @CheckedProgramAuto.checked_cursor_refines_runEntry
-abbrev checked_cursor_refines_dispatch_ok := @CheckedProgramAuto.checked_cursor_refines_dispatch_ok
-abbrev checked_cursor_refines_dispatch_err := @CheckedProgramAuto.checked_cursor_refines_dispatch_err
-abbrev checked_outcome_loader_exec := @CheckedProgramAuto.checked_outcome_loader_exec
-abbrev lift_chain_txn_to_checked_elf := @CheckedProgramAuto.lift_chain_txn_to_checked_elf
-abbrev lift_chain_txn_cursor_to_checked_elf :=
-  @CheckedProgramAuto.lift_chain_txn_cursor_to_checked_elf
-abbrev lift_chain_txn_canon_cursor_to_checked_elf :=
-  @CheckedProgramAuto.lift_chain_txn_canon_cursor_to_checked_elf
-abbrev checkedCursorRuntimeObligations_of_replay :=
-  @LowerReachEndToEnd.checkedCursorRuntimeObligations_of_replay
-abbrev AccMemEq := CertifiedProgramAuto.AccMemEq
-abbrev machineSvmState := CertifiedProgramAuto.machineSvmState
-abbrev CommitSlotsInAccMem := CertifiedProgramAuto.CommitSlotsInAccMem
-abbrev serializeTxWithCpiSp := CertifiedProgramAuto.serializeTxWithCpiSp
-abbrev serializeTxSp := CertifiedProgramAuto.serializeTxSp
-abbrev executeChainTxnWithCpiSp := CertifiedProgramAuto.executeChainTxnWithCpiSp
-abbrev StackSpAccAgreement := CertifiedProgramAuto.StackSpAccAgreement
+export CheckedProgramAuto (DirectLowerConditions DirectRuntimeObligations CheckedCursorRuntimeObligations
+  CheckedOutcomeCore CheckedExactMachineOutcome CheckedCursorMachineOutcome checked_refines_runEntry
+  checked_refines_dispatch_ok checked_refines_dispatch_err checked_cursor_refines_runEntry
+  checked_cursor_refines_dispatch_ok checked_cursor_refines_dispatch_err checked_outcome_loader_exec
+  lift_chain_txn_to_checked_elf lift_chain_txn_cursor_to_checked_elf lift_chain_txn_canon_cursor_to_checked_elf)
+export CertifiedProgramAuto (AccMemEq machineSvmState CommitSlotsInAccMem serializeTxWithCpiSp serializeTxSp
+  executeChainTxnWithCpiSp StackSpAccAgreement)
+export StrictElfDischarge (FullReplayCertificate)
+export StrictElfDischargeCursor (FullCursorReplayCertificate CursorRuntimeInput CursorSourceObligations)
+export ExecutionContract (RuntimeInputContract SourceCorrespondenceOn sbpfInitStackSp)
+export RuntimeFrameSafety (backendPrivate)
+export ProgramRefinement (RodataMirror)
+export LowerReachEndToEnd (checkedCursorRuntimeObligations_of_replay)
 
 /-- Parsed nonempty instruction buffer carrying opcode `op`. -/
 def OpcodeInput (op : UInt8) (input : Ptr) (s : SvmState) : Prop :=
@@ -76,6 +53,11 @@ theorem runEntry_ok_iff {dispatch : Ptr → SolanaM Unit} {input : Ptr} {s post 
     by_cases hz : code = 0
     · simp [hz, Err.customBase]
     · simp [hz]
+/-- A succeeding entrypoint ran the handler `h` that `dispatch` routes to (`hEq`), with the same post-state. -/
+theorem handler_ok_of_entry {dispatch h : Ptr → SolanaM Unit} {input : Ptr} {s post : SvmState}
+    (hEq : dispatch input s = h input s) (hEntry : SolanaM.runEntry (dispatch input) s = (0, post)) :
+    h input s = .ok () post :=
+  hEq.symm.trans (runEntry_ok_iff.mp hEntry)
 theorem opcode_prefix_ok {op : UInt8} {input : Ptr} {s : SvmState} (hOp : OpcodeInput op input s) :
     ∃ (n : UInt64) (acc : AccountView) (ix : LeanSVM.ByteSlice) (pid : Ptr),
       parseIxOnly input s = .ok (n, acc, ix, pid) s ∧
@@ -90,6 +72,16 @@ theorem op_ne_of_lt_le {op k : UInt8} {n : Nat} (hGe : n ≤ op.toNat) (hLt : k.
     op ≠ k := fun h => by
   subst h
   omega
+theorem beq_false_of_toNat_lt {op k : UInt8} (h : k.toNat < op.toNat) : (op == k) = false :=
+  beq_false_of_ne fun e => by
+    subst e
+    omega
+
+/-- Closes `dispatch x.ptr s = .err code s` once `hEq` rewrites `dispatch` into its opcode `if` chain and
+    `hGe : n ≤ op.toNat` puts `op` past every arm. -/
+macro "opcode_tail_err " hEq:term " with " hGe:term : tactic => `(tactic| (
+  rw [$hEq:term]
+  simp (disch := exact Nat.lt_of_lt_of_le (by decide) $hGe) [beq_false_of_toNat_lt, SolanaM.fail]))
 theorem u64_add_mul_toNat_noWrap {base i stride : UInt64}
     (hNW : base.toNat + i.toNat * stride.toNat < 2 ^ 64) :
     (base + i * stride).toNat = base.toNat + i.toNat * stride.toNat := by
@@ -240,7 +232,7 @@ theorem fullReplay_chain_step (c : FullReplayCertificate) (ch : Chain) (progId :
       hLower hRun
   refine ⟨a, z, ⟨hBytes, hSz, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩, hHost, ?_⟩
   rw [hMem.commitTx_eq hFit]
-  simp only [executeChainTxnWithCpiSp, CertifiedProgramAuto.executeChainTxnWithCpiSp, hOk]
+  simp only [executeChainTxnWithCpiSp, hOk]
 
 /-- Cursor-scratch `Chain`-step lift directly from `FullCursorReplayCertificate`. -/
 theorem fullCursorReplay_chain_step (c : FullCursorReplayCertificate) (ch : Chain)
@@ -265,9 +257,55 @@ theorem fullCursorReplay_chain_step (c : FullCursorReplayCertificate) (ch : Chai
     checkedCursor_halts_of_spec c progId dispatch hSource hIn hSrc hRun
   refine ⟨a, z, hBytes, hSz, hSha, hBind, hHalts, hRc, ?_, hNoTrap, hDet⟩
   rw [hMem.commitTx_eq hFit]
-  simp only [executeChainTxnWithCpiSp, CertifiedProgramAuto.executeChainTxnWithCpiSp, hOk]
+  simp only [executeChainTxnWithCpiSp, hOk]
+
+/-- Backward soundness shape of a cursor-scratch leaf: a succeeding `dispatch` is a succeeding entrypoint, the
+    checked ELF halts with code `0` in an agreeing state, and the handler-level fact `P` holds. -/
+theorem cursor_sound {sz hex} (art : CheckedArtifact sz hex) {dispatch : Ptr → SolanaM Unit}
+    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState} {P : Prop}
+    (obs : CheckedCursorRuntimeObligations art dispatch lowerPriv x s)
+    (hOk : dispatch x.ptr s = .ok () post) (hP : P) :
+    SolanaM.runEntry (dispatch x.ptr) s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧ P :=
+  ⟨runEntry_ok_iff.mpr hOk, checked_cursor_refines_dispatch_ok art obs hOk, hP⟩
+
+/-- Statement of the cursor-scratch `Chain` commit lift of a leaf: every succeeding `dispatch` transaction
+    serialized at `initSp` is committed by a halting, fault-free, deterministic run of the checked ELF
+    (proved for every `art` and `dispatch` by `lift_chain_txn_cursor_to_checked_elf`). -/
+abbrev CursorChainCommit {sz hex} (art : CheckedArtifact sz hex) (dispatch : Ptr → SolanaM Unit) : Prop :=
+  ∀ {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
+    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64} {x : Input}
+    {post : SvmState}, x.ptr = ACC_MEM_LO →
+    CheckedCursorRuntimeObligations art dispatch lowerPriv x
+      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) →
+    dispatch ACC_MEM_LO (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post →
+    CommitSlotsInAccMem c metas signers post →
+    CheckedChainCommitOutcome art c progId dispatch metas signers ix cpi initSp x
+
+/-- Statement of the full replay-certificate `Chain` commit lift of a cursor-scratch leaf, directly from a
+    `FullCursorReplayCertificate` pinned to `(sz, hex)` and `SourceCorrespondenceOn RuntimeInputContract`
+    (zero `Lean.Environment`, zero `StrictElfArtifact`, zero manual `RuntimeAdmissibility`). -/
+abbrev CursorReplayChainCommit (cert : FullCursorReplayCertificate) (dispatch : Entrypoint) (sz : Nat)
+    (hex : String) : Prop :=
+  cert.expectedSize = sz → cert.expectedSha256Hex = hex →
+  SourceCorrespondenceOn RuntimeInputContract dispatch cert.lowerReplay.monoProg cert.lowerReplay.rodata →
+  ∀ {c : Chain} {progId : Pubkey} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+    {cpi : VerifyCpiHandler} {x : Input} {post : SvmState},
+    CursorRuntimeInput cert x (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp) →
+    CursorSourceObligations cert.cursorBundle cert.lowerReplay.ctx (abiObservationInput x) →
+    dispatch ACC_MEM_LO (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp) = .ok () post →
+    CommitSlotsInAccMem c metas signers post →
+    ∃ (a : LoadedArtifact) (z : Output),
+      CheckedElfExec cert.toCheckedArtifact x a z ∧ a.elfBytes.size = sz ∧ a.sha256Hex = hex ∧
+      commitTx c metas signers (machineSvmState z) =
+        executeChainTxnWithCpiSp c progId dispatch metas signers ix cpi sbpfInitStackSp
+
+/-- Every cursor-scratch replay certificate of the pinned size and digest satisfies `CursorReplayChainCommit`. -/
+theorem fullCursorReplay_chain_commit (cert : FullCursorReplayCertificate) (dispatch : Entrypoint)
+    {sz : Nat} {hex : String} : CursorReplayChainCommit cert dispatch sz hex := by
+  intro hSz hHex hSource c progId metas signers ix cpi x post hIn hSrc hOk hFit
+  obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, hCommit, hNoTrap, hDet⟩ :=
+    fullCursorReplay_chain_step cert c progId dispatch hSource hIn hSrc hOk hFit
+  exact ⟨a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩, hSzE.trans hSz, hSha.trans hHex, hCommit⟩
 
 end Percolator.Verify.TypedCertifiedElfBridge
-open Lean Elab Command in
-#eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedElfBridge."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedElfBridge."

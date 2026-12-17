@@ -17,8 +17,7 @@ open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.EwmaOracle
 open Percolator.Verify.TypedCertifiedElfBridge Percolator.Verify.TypedEwmaAndOcoSpecs
 def expectedElfSize : Nat := 27008
-def expectedSha256Hex : String :=
-  "11bcb45e44836b54aeb7c9ddb47ee4d000dfdfd3f1e0450f1dfadce233a64f5e"
+def expectedSha256Hex : String := "11bcb45e44836b54aeb7c9ddb47ee4d000dfdfd3f1e0450f1dfadce233a64f5e"
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
     EwmaOracle.entrypoint input s = (0, post) ↔ EwmaOracle.dispatch input s = .ok () post :=
   runEntry_ok_iff
@@ -30,39 +29,22 @@ theorem dispatch_eq_of_opcode {op : UInt8} {input : Ptr} {s : SvmState}
        else if op == 2 then handleTriggerSettle input
        else SolanaM.fail PErr.invalidInstruction) s := by
   obtain ⟨_, _, _, _, hP, hR, hL⟩ := opcode_prefix_ok hOp
-  unfold EwmaOracle.dispatch
-  simp only [bind_ok hP, bind_ok hR, bind_ok hL]
+  simp only [EwmaOracle.dispatch, bind_ok hP, bind_ok hR, bind_ok hL]
+variable (art : CheckedArtifact expectedElfSize expectedSha256Hex) {lowerPriv : Input → Ptr → Prop}
+  {op : UInt8} {x : Input} {s post : SvmState}
 
 /-- Headline certified-ELF initialization theorem for `EwmaOracle.entrypoint` (Op 0). -/
 theorem certified_ewmaOracle_init_pins_authorities
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CheckedCursorRuntimeObligations art EwmaOracle.dispatch lowerPriv x s)
     (hOp : OpcodeInput 0 x.ptr s) (hEntry : EwmaOracle.entrypoint x.ptr s = (0, post)) :
     ∃ (a : LoadedArtifact) (z : Output),
       CheckedElfWitness art x 0 post a z ∧
       (∀ y, ACC_MEM_LO.toNat ≤ y.toNat → (machineSvmState z).mem y = post.mem y) ∧
-      ∃ (cfg ewo perc mkt : AccountView) (ix : LeanSVM.ByteSlice) (progId : UInt64)
-        (mode : UInt8) (s1 : SvmState),
-        s.readU8 (cfg + ABI.accIsSignerOffset) ≠ 0 ∧ s.readU8 (cfg + ABI.accIsWritableOffset) ≠ 0 ∧
-        readPubkey s (ownerPtr cfg) = readPubkey s progId ∧
-        s.readU64 (cfg + ABI.accDataLenOffset) = EwoOff.size ∧
-        s.readU32 (dataPtr cfg + EwoOff.magic) = 0 ∧
-        s.readU8 (perc + ABI.accIsExecutableOffset) ≠ 0 ∧
-        readPubkey s (keyPtr perc) ≠ readPubkey s progId ∧ mode = s.readU8 (ix.ptr + 2) ∧
-        verifyEwoPda cfg ewo (s.readU8 (ix.ptr + 1)) progId s = .ok () s1 ∧
-        readPubkey s1 (ownerPtr mkt) = readPubkey s1 (keyPtr perc) ∧
-        s1.readU64 (mkt + ABI.accDataLenOffset) = MktOff.size ∧
-        s1.readU32 (dataPtr mkt + MktOff.magic) = MAGIC_MARKET ∧
-        s1.readU8 (dataPtr mkt + MktOff.status) = STATUS_ACTIVE ∧
-        readPubkey s1 (dataPtr mkt + MktOff.oracleAuth) = readPubkey s1 (keyPtr ewo) ∧
-        (mode == MODE_AFTER_HOURS || mode == MODE_TERMINAL) = true := by
-  have hDisp := entry_ok_iff.mp hEntry
-  have hRun : handleInitEwmaOracle x.ptr s = .ok () post := by
-    simpa [dispatch_eq_of_opcode hOp] using hDisp
-  obtain ⟨a, z, hW⟩ := checked_cursor_refines_dispatch_ok art obs hDisp
-  exact ⟨a, z, hW, hW.2.2.2.2.2.2.2.1, ewmaOracle_init_pins_authorities x.ptr s post hRun⟩
-
+      type_of% (ewmaOracle_init_pins_authorities x.ptr s post
+        (handler_ok_of_entry (dispatch_eq_of_opcode hOp) hEntry)) :=
+  (checked_cursor_refines_dispatch_ok art obs (entry_ok_iff.mp hEntry)).elim fun a ⟨z, hW⟩ =>
+    ⟨a, z, hW, hW.2.2.2.2.2.2.2.1,
+      ewmaOracle_init_pins_authorities x.ptr s post (handler_ok_of_entry (dispatch_eq_of_opcode hOp) hEntry)⟩
 /-- Price-step clamp bound matching `TypedEwmaAndOcoSpecs.ewmaOracle_crank_price_clamp_and_horizon`. -/
 def EwmaPriceStep (cur next step : UInt64) (empty : Bool) : Prop :=
   (∃ target, next = computeSettleStepU64 cur target step empty ∧ (empty = true → next = target) ∧
@@ -90,8 +72,6 @@ abbrev EwmaCrankPost (sC t : SvmState) (d : Ptr) (nextMark curSlot : UInt64) : P
 /-- Headline certified-ELF crank security theorem for `EwmaOracle.entrypoint` (Op 1):
 lifts `ewmaOracle_crank_price_clamp_and_horizon` and explicit `machineSvmState z` readback. -/
 theorem certified_ewmaOracle_crank_sound
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {x : Input} {s post : SvmState}
     (obs : CheckedCursorRuntimeObligations art EwmaOracle.dispatch lowerPriv x s)
     (hOp : OpcodeInput 1 x.ptr s) (hEntry : EwmaOracle.entrypoint x.ptr s = (0, post)) :
     ∃ (a : LoadedArtifact) (z : Output),
@@ -160,57 +140,19 @@ theorem certified_ewmaOracle_crank_sound
      (accMemEq_readU8_off hMem (dataPtr cfg) EwoOff.state hAcc
         (show (dataPtr cfg).toNat + 4 < 2 ^ 64 from by omega)).symm ▸ hSt'⟩⟩
 theorem certified_ewmaOracle_unknown_opcode_rejects
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {op : UInt8} {x : Input} {s : SvmState}
     (obs : CheckedCursorRuntimeObligations art EwmaOracle.dispatch lowerPriv x s)
     (hOp : OpcodeInput op x.ptr s) (hGe : 3 ≤ op.toNat) :
-    CheckedCursorMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 := by
-  have hErr : EwmaOracle.dispatch x.ptr s = .err PErr.invalidInstruction s := by
-    rw [dispatch_eq_of_opcode hOp]
-    simp [op_ne_of_lt_le hGe (k := 0) (by decide), op_ne_of_lt_le hGe (k := 1) (by decide),
-      op_ne_of_lt_le hGe (k := 2) (by decide), SolanaM.fail]
-  exact checked_cursor_refines_err_nonzero art obs hErr (by decide)
-theorem certified_ewmaOracle_chain_txn_commit
-    (art : CheckedArtifact expectedElfSize expectedSha256Hex)
-    {lowerPriv : Input → Ptr → Prop} {c : Chain} {progId : Pubkey} {metas : List TxAccMeta}
-    {signers : List Pubkey} {ix : ByteArray} {cpi : VerifyCpiHandler} {initSp : UInt64}
-    {x : Input} {post : SvmState} (hPtr : x.ptr = ACC_MEM_LO)
-    (obs : CheckedCursorRuntimeObligations art EwmaOracle.dispatch lowerPriv x
-      (serializeTxWithCpiSp c metas signers ix progId cpi initSp))
-    (hOk : EwmaOracle.dispatch ACC_MEM_LO
-      (serializeTxWithCpiSp c metas signers ix progId cpi initSp) = .ok () post)
-    (hFit : CommitSlotsInAccMem c metas signers post) :
-    CheckedChainCommitOutcome art c progId EwmaOracle.dispatch metas signers ix cpi initSp x :=
-  lift_chain_txn_cursor_to_checked_elf art hPtr obs hOk hFit
+    CheckedCursorMachineOutcome art x PErr.invalidInstruction s ∧ PErr.invalidInstruction ≠ 0 :=
+  checked_cursor_refines_err_nonzero art obs (by opcode_tail_err dispatch_eq_of_opcode hOp with hGe) (by decide)
 
-/-- Full replay-certificate `Chain` commit lift for `EwmaOracle.dispatch` directly from
-    `FullCursorReplayCertificate` + `SourceCorrespondenceOn RuntimeInputContract`
-    (zero `Lean.Environment`, zero `StrictElfArtifact`, zero manual `RuntimeAdmissibility`). -/
-theorem certified_ewmaOracle_full_cursor_replay_chain_commit
-    (cert : FullCursorReplayCertificate)
-    (hSz : cert.expectedSize = expectedElfSize) (hHex : cert.expectedSha256Hex = expectedSha256Hex)
-    (hSource : SourceCorrespondenceOn RuntimeInputContract
-      EwmaOracle.dispatch cert.lowerReplay.monoProg cert.lowerReplay.rodata)
-    {c : Chain} {progId : Pubkey} {metas : List TxAccMeta} {signers : List Pubkey}
-    {ix : ByteArray} {cpi : VerifyCpiHandler} {x : Input} {post : SvmState}
-    (hIn : CursorRuntimeInput cert x
-      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp))
-    (hSrc : CursorSourceObligations cert.cursorBundle cert.lowerReplay.ctx (abiObservationInput x))
-    (hOk : EwmaOracle.dispatch ACC_MEM_LO
-      (serializeTxWithCpiSp c metas signers ix progId cpi sbpfInitStackSp) = .ok () post)
-    (hFit : CommitSlotsInAccMem c metas signers post) :
-    ∃ (a : LoadedArtifact) (z : Output),
-      CheckedElfExec cert.toCheckedArtifact x a z ∧
-      a.elfBytes.size = expectedElfSize ∧ a.sha256Hex = expectedSha256Hex ∧
-      commitTx c metas signers (machineSvmState z) =
-        executeChainTxnWithCpiSp c progId EwmaOracle.dispatch metas signers ix cpi
-          sbpfInitStackSp := by
-  obtain ⟨a, z, hBytes, hSzE, hSha, hBind, hHalts, hRc, hCommit, hNoTrap, hDet⟩ :=
-    fullCursorReplay_chain_step cert c progId EwmaOracle.dispatch hSource hIn hSrc hOk hFit
-  exact ⟨a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩,
-    hSzE.trans hSz, hSha.trans hHex, hCommit⟩
+/-- Persistent `Chain` commit lift for any succeeding `EwmaOracle.dispatch` transaction. -/
+theorem certified_ewmaOracle_chain_txn_commit : CursorChainCommit art EwmaOracle.dispatch :=
+  lift_chain_txn_cursor_to_checked_elf art
+
+/-- Full replay-certificate `Chain` commit lift for `EwmaOracle.dispatch` (`CursorReplayChainCommit`). -/
+theorem certified_ewmaOracle_full_cursor_replay_chain_commit (cert : FullCursorReplayCertificate) :
+    CursorReplayChainCommit cert EwmaOracle.dispatch expectedElfSize expectedSha256Hex :=
+  fullCursorReplay_chain_commit cert _
 
 end Percolator.Verify.TypedCertifiedEwmaOracle
-open Lean Elab Command in
-#eval show CommandElabM Unit from liftTermElabM do
-  LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedEwmaOracle."
+#eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedCertifiedEwmaOracle."

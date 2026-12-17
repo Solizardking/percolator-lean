@@ -13,20 +13,20 @@ Companion programs provide quoting, pooled liquidity, oracles, incentives and vo
 
 ## What is proved, in one page
 
-The implementation is `13,098` lines of Lean. The proof stack is **`94` files and `39,623` lines** in
-[`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`10.5x` smaller). It
+The implementation is `13,098` lines of Lean. The proof stack is **`94` files and `38,712` lines** in
+[`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`10.8x` smaller). It
 is organised so that a person can audit it top-down:
 
 | Layer | Files | LOC | What it contains |
 |---|---:|---:|---|
-| **0. Compiled handler & kernel specs** | `32` | `17,857` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
-| **1. Certified ELF bridges** | `15` | `2,665` | For each of the 12 `--certify` ELF targets: what a certified artifact would imply. Conditional |
-| **2. Core user promises** | `25` | `12,334` | A readable ledger model of Core with the user promises proved on it, compiled Core summaries, compiled backward safety (`#200`), three write-frame files (`#139`, `#178` / `#182`), forward existence of seven single Core transactions (Ops 7, 10, 13, 14, 16, 17, 19) and of the mode-1 reduce-only `Trade` (`#199`), and the eight files that prove the per-handler interface `WaveHandlers` for all 21 opcodes (`#200` G1) |
-| **3. Companion & 6-program promises** | `20` | `6,475` | LP exit games, companion promise bundles, a six-program composition model, the compiled `#200` / `#176` files (backward safety, matcher footprints, the eight-program rely-guarantee assembly, exit queues), and the `#201` serialized-transaction insurance file |
+| **0. Compiled handler & kernel specs** | `32` | `18,022` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
+| **1. Certified ELF bridges** | `15` | `2,097` | For each of the 12 `--certify` ELF targets: what a certified artifact would imply. Conditional |
+| **2. Core user promises** | `25` | `11,746` | A readable ledger model of Core with the user promises proved on it, compiled Core summaries, compiled backward safety (`#200`), two write-frame files (`#139`, `#178` / `#182`), forward existence of seven single Core transactions (Ops 7, 10, 13, 14, 16, 17, 19) and of the mode-1 reduce-only `Trade` (`#199`), the eight files that prove `WaveHandlers` for all 21 opcodes (`#200` G1) and the 21-opcode market-field frames (`#139`, `#178` / `#182`), and `MktInsStepLaw` across all 21 opcodes (`#206` row E / G5) |
+| **3. Companion & 6-program promises** | `20` | `6,555` | LP exit games, companion promise bundles, a six-program composition model, the compiled `#200` / `#176` files (backward safety, matcher footprints, the eight-program rely-guarantee assembly, exit queues), and the `#201` serialized-transaction insurance file |
 
 The remaining two files are the hygiene driver (`292` lines). The build-time audit in
-[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `9,929`
-theorems (`9,479` under `Percolator.Verify.` and `450` under `Percolator.Core.Kernels.Specs.`) depending only
+[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `9,502`
+theorems (`9,026` under `Percolator.Verify.` and `476` under `Percolator.Core.Kernels.Specs.`) depending only
 on `[propext, Classical.choice, Quot.sound]` (measured on this tree by `lake build --wfail Percolator
 Percolator.Verify.TypedHygieneCheck`, 813/813 jobs). Start reading at
 [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
@@ -45,7 +45,7 @@ about compiled code than the stack it replaced:
   steps of the insurance, buffer and vault exit queues; see
   [Compiled `#200` / `#176` files](#compiled-200--176-files)), they do not say that a transaction succeeds.
 - **Whole-trace invariants of the compiled Core rest on a per-handler interface, `WaveHandlers`, which is now proved**
-  for all 21 opcodes ([`core_wave_handlers`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L844)). They are backward
+  for all 21 opcodes ([`core_wave_handlers`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L906)). They are backward
   statements about successful transactions and keep their per-step premises (transaction bounds, the CPI policy, the
   Token-2022 guard, the signer policy and the vault seed scope). `WaveHandlers` covers the SPL v1 Core trace invariants;
   the Token-2022 trace theorems rest on the separate, undischarged interface `Token2022HandlerPres` (G11).
@@ -83,7 +83,7 @@ Four economic and availability assumptions are factored out of the user stories.
 **Deployment verification and upgrade-authority freeze are a separate operational check.** Verify the deployed
 bytes and program identities, then remove the loader upgrade authority for every relied-on program. An absent
 Core admin opcode alone does not freeze a Solana deployment.
-[The loader preservation theorem](Percolator/Verify/PromiseCoreMultiDex.lean#L232) is a model of the
+[The loader preservation theorem](Percolator/Verify/PromiseCoreMultiDex.lean#L230) is a model of the
 loader's authority rule: it shows an already frozen ProgramData account stays frozen. It does not verify loader
 code and does not perform deployment verification.
 
@@ -93,7 +93,7 @@ rules. Transactions must reach a block; code does not control ordering or inclus
 
 [Account and signer model](Percolator/Verify/TypedChainComposition.lean#L309) ·
 [Vault seed scope](Percolator/Verify/TypedChainComposition.lean#L621) ·
-[Disjoint-account frame](Percolator/Verify/PromiseCoreMultiDex.lean#L84)
+[Disjoint-account frame](Percolator/Verify/PromiseCoreMultiDex.lean#L86)
 
 ## Blast Radius: What Each Program Can (and Cannot) Break
 
@@ -122,8 +122,8 @@ control of independent programs' accounts, mints or pools.
 **Proof boundary:** [Vault backing (Model)](Percolator/Verify/PromiseCoreConservation.lean#L128) ·
 [Outflow restriction (Model)](Percolator/Verify/PromiseCoreConservation.lean#L142) ·
 [Compiled-trace backing (Compiled, WaveHandlers proved)](Percolator/Verify/TypedChainComposition.lean#L683) ·
-[Accounts outside a transaction's writable set](Percolator/Verify/PromiseCoreMultiDex.lean#L84) ·
-[Vault token account has no delegate, under the global invariant](Percolator/Verify/PromiseCoreCompiledBridge.lean#L213).
+[Accounts outside a transaction's writable set](Percolator/Verify/PromiseCoreMultiDex.lean#L86) ·
+[Vault token account has no delegate, under the global invariant](Percolator/Verify/PromiseCoreCompiledBridge.lean#L216).
 
 ### 2. Reference AMM — `matcher.so`
 
@@ -228,7 +228,7 @@ shares. Fronting and bankruptcy can cause the specified pool losses without a mo
 **Proof boundary:**
 [Pool/market binding (Compiled)](Percolator/Verify/AbstractInsuranceSpecs.lean#L476) ·
 [Exact payout (Compiled)](Percolator/Verify/AbstractInsuranceSpecs.lean#L766) ·
-[Compiled share ledger (Conditional on MktInsStepLaw)](Percolator/Verify/PromiseInsuranceLp.lean#L100) ·
+[Compiled share ledger (21/21 Core opcodes)](Percolator/Verify/PromiseCoreMktInsLaw.lean#L218) ·
 [Core withdraw CPI marshalling (forward)](Percolator/Verify/TypedInsCpiForward.lean#L275) ·
 [Request (forward)](Percolator/Verify/PromiseInsBufDelayedExitFwd.lean#L322) ·
 [Cancel (forward)](Percolator/Verify/PromiseInsBufDelayedExitFwd.lean#L237).
@@ -384,8 +384,8 @@ successful `StartWindDown` required an active market with a stale oracle and no 
 shown to succeed ([Start (forward)](Percolator/Verify/PromiseCoreWindDownFwd.lean#L65) ·
 [Resolve (forward)](Percolator/Verify/PromiseCoreWindDownFwd.lean#L346)). `ClearDeadLeg` on a side with zero open
 interest and `ClaimResolved` with `posPnl < totalPosPnl` succeed as single transactions too
-([`op13_clearDeadLeg_constructive`](Percolator/Verify/PromiseCoreCranksFwd.lean#L410) ·
-[`op17_claimResolved_constructive`](Percolator/Verify/PromiseCoreCranksFwd.lean#L584)). **No constructive compiled
+([`op13_clearDeadLeg_constructive`](Percolator/Verify/PromiseCoreCranksFwd.lean#L397) ·
+[`op17_claimResolved_constructive`](Percolator/Verify/PromiseCoreCranksFwd.lean#L570)). **No constructive compiled
 wind-down sequence is proved.** [Permissionless progress](Percolator/Verify/PromiseCoreOutageWindDown.lean#L159) ·
 [Bounded exit game](Percolator/Verify/PromiseCoreOutageWindDown.lean#L173) ·
 [Resolved with open legs is excluded](Percolator/Verify/PromiseCoreOutageWindDown.lean#L184) ·
@@ -401,11 +401,14 @@ positions additionally needs fresh oracles on the markets of its open legs and e
 
 ### Liquidity providers and rewards
 
-**12. What happens to my insurance deposit?** *(Model; Compiled guards.)* Per-share value `(I + F) / S` never
-falls on live ledger traces. Deposits are rejected on a non-active market or one fronted past its cap. A
+**12. What happens to my insurance deposit?** *(Model; Compiled guards & 21/21 Core step law.)* Per-share value `(I + F) / S` never
+falls on live ledger traces (`core_dispatch_mktInsStepLaw` proves `MktInsStepLaw` across all 21 Core opcodes, and
+`ins_lp_share_conservation_unconditional_core` removes the law hypothesis under per-step `w.Inv c` and pool-binding
+premises). Deposits are rejected on a non-active market or one fronted past its cap. A
 delayed exit locks a cap at request time and never pays more. A resolve-sweep can write outstanding fronting
 off, and exiting while advances are outstanding can forfeit your portion of them.
 [Share conservation](Percolator/Verify/PromiseInsuranceLp.lean#L78) ·
+[Compiled share conservation (21/21 Core)](Percolator/Verify/PromiseCoreMktInsLaw.lean#L218) ·
 [Deposit block (Compiled)](Percolator/Verify/PromiseInsuranceLp.lean#L132) ·
 [Delayed cap (Compiled)](Percolator/Verify/PromiseInsuranceLp.lean#L179) ·
 [Delayed exit game](Percolator/Verify/PromiseInsuranceLp.lean#L227)
@@ -498,19 +501,19 @@ composed with it, and nothing proves that account is the owner's. There is no to
 Core, PercolatorVault, InsuranceModule, RewardModule, GovernanceModule, and OracleAdapter with the matchers.
 Any interleaving keeps bucket conservation, frozen rules, LP solvency, reward conservation, escrow reserves and
 oracle bounds. Every model step changes state, and a ten-step witness moves through all six.
-[Global safety](Percolator/Verify/PromiseCrossProgram6.lean#L219) ·
-[No identity steps](Percolator/Verify/PromiseCrossProgram6.lean#L237) ·
-[Witness](Percolator/Verify/PromiseCrossProgram6.lean#L259) ·
-[Compiled lift (Conditional)](Percolator/Verify/PromiseCrossProgram6.lean#L226)
+[Global safety](Percolator/Verify/PromiseCrossProgram6.lean#L231) ·
+[No identity steps](Percolator/Verify/PromiseCrossProgram6.lean#L250) ·
+[Witness](Percolator/Verify/PromiseCrossProgram6.lean#L272) ·
+[Compiled lift (Conditional)](Percolator/Verify/PromiseCrossProgram6.lean#L239)
 
-**The compiled lift needs six `RefinesStep` hypotheses, one per program. None is discharged** (`#176`).
+**The compiled lift needs six stuttering forward simulations `RefinesStutterStep`, one per program. None is discharged** (`#176`, `#218`).
 
 ### Compiled `#200` / `#176` files
 
 Twenty-nine `Promise*` files hold statements about compiled handlers that were added for `#200`, `#176`, `#139`,
-`#178` / `#182` and `#199`. Each is partial.
+`#178` / `#182`, `#199` and `#206`. Each is partial.
 [`PROOFS.md` §6.3](PROOFS.md#63-compiled-backward-safety-and-forward-cranks-two-files-200),
-[§6.4](PROOFS.md#64-core-write-footprints-oracle-field-frame-and-buffer-provenance-three-files-139-178--182),
+[§6.4](PROOFS.md#64-core-write-footprints-oracle-field-frame-and-buffer-provenance-two-files-plus-wavehandlers-139-178--182),
 [§6.5](PROOFS.md#65-core-kernel-forward-layer-and-the-reduce-only-trade-two-files-199),
 [§6.6](PROOFS.md#66-core-leg-cranks-and-the-flat-withdrawal-forward-two-files-200-g3),
 [§6.7](PROOFS.md#67-wavehandlers-all-21-handler-obligations-eight-files-200-g1),
@@ -519,20 +522,25 @@ Twenty-nine `Promise*` files hold statements about compiled handlers that were a
 [`PromiseInsuranceTxSpecs`](Percolator/Verify/PromiseInsuranceTxSpecs.lean), was added for `#201`
 ([`PROOFS.md` §7.1](PROOFS.md#71-lp-exit-games-vault-and-insurance)).
 
-- **`WaveHandlers` for all 21 Core opcodes** *(Compiled, backward; `#200` G1)*. For every `TypedWorld`, a successful run
-  of each of the 21 compiled Core handlers from a state satisfying the global invariant commits to a state that
-  satisfies it, keeps the frozen authorities and rules, and moves the vault token balance by at least the ledger
-  movement. `Trade` in all five modes, `TradeWithMatcher` and `Liquidate` in both modes, with or without a fee, on SPL
-  Token v1 and Token-2022, are included. With it the compiled-trace theorems hold without an open hypothesis. It is not
-  a liveness result and not a refinement of the model, and each step still carries transaction bounds, the CPI policy,
-  the Token-2022 guard, the signer policy and the vault seed scope.
-  [`core_wave_handlers`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L844) ·
-  [`trade_pres`](Percolator/Verify/PromiseCoreWaveHandlersTradeCore.lean#L735) ·
-  [`tradeWithMatcher_pres`](Percolator/Verify/PromiseCoreWaveHandlersTradeMatcher.lean#L687) ·
-  [`liquidate_pres`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L738) ·
-  [`core_compiled_trace_preserves_globalInv`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L847) ·
-  [`core_compiled_trace_no_unauthorized_outflow`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L852) ·
-  [`two_dex_solvency_compose_unconditional`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L859)
+- **`WaveHandlers` and `MktInsStepLaw` for all 21 Core opcodes** *(Compiled, backward; `#200` G1, `#206` G5)*. For
+  every `TypedWorld`, a successful run of each of the 21 compiled Core handlers from a state satisfying the global
+  invariant commits to a state that satisfies it, keeps the frozen authorities and rules, moves the vault token
+  balance by at least the ledger movement, and satisfies `MktInsStepLaw` on every market (`InsRel` on ops 0, 2, 4, 5,
+  10–14, 17, 19, 22, 23; `ResolveRel` on op 16; `PostGen` on the seven vault ops). `Trade` in all five modes,
+  `TradeWithMatcher` and `Liquidate` in both modes, with or without a fee, on SPL Token v1 and Token-2022, are
+  included. With them the compiled-trace theorems and `ins_lp_share_conservation_unconditional_core` hold without an
+  open `WaveHandlers` or `MktInsStepLaw` hypothesis. Neither is a liveness result or a refinement of the model, and
+  each step still carries transaction bounds, `w.Inv c`, the CPI policy, the Token-2022 guard, the signer policy and
+  the vault seed scope (plus live-market / pinned-pool / no-signer premises on the insurance trace).
+  [`core_wave_handlers`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L906) ·
+  [`trade_pres`](Percolator/Verify/PromiseCoreWaveHandlersTradeCore.lean#L884) ·
+  [`tradeWithMatcher_pres`](Percolator/Verify/PromiseCoreWaveHandlersTradeMatcher.lean#L822) ·
+  [`liquidate_pres`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L897) ·
+  [`core_compiled_trace_preserves_globalInv`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1014) ·
+  [`core_compiled_trace_no_unauthorized_outflow`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1019) ·
+  [`two_dex_solvency_compose`](Percolator/Verify/PromiseCoreMultiDex.lean#L168) ·
+  [`core_dispatch_mktInsStepLaw`](Percolator/Verify/PromiseCoreMktInsLaw.lean#L171) ·
+  [`ins_lp_share_conservation_unconditional_core`](Percolator/Verify/PromiseCoreMktInsLaw.lean#L218)
 - **Compiled eight-program rely-guarantee traces** *(Compiled; Conditional on `CoreRely`; `#176`)*. Along any
   interleaving of real compiled transactions of Core, `LimitMatcher`, `OracleAmmMatcher`, `InsuranceModule`,
   `PercolatorVault`, `IncentivesModule`, `GovernanceModule` and `RewardModule`, Core's invariant holds at the end and
@@ -541,11 +549,11 @@ Twenty-nine `Promise*` files hold statements about compiled handlers that were a
   accounts, the vault token account's authorities and balance floor kept), which is not derived from their code. A
   transaction whose CPI runs `Core.dispatch` and changes Core data is outside these traces, so a paying `WithdrawVault`
   or insurance `Withdraw` is not covered. `OracleAdapter` and `EwmaOracle` are not included.
-  [`compiled_6prog_trace_preserves_core_inv`](Percolator/Verify/Promise6ProgRg.lean#L376) ·
-  [`compiled_6prog_trace_vault_custody`](Percolator/Verify/Promise6ProgRg.lean#L383) ·
-  [`limitMatcher_external`](Percolator/Verify/Promise6ProgRg.lean#L188) ·
-  [`oracleAmm_external`](Percolator/Verify/Promise6ProgRg.lean#L194) ·
-  [`witness_trace`](Percolator/Verify/Promise6ProgRg.lean#L478)
+  [`compiled_6prog_trace_preserves_core_inv`](Percolator/Verify/Promise6ProgRg.lean#L374) ·
+  [`compiled_6prog_trace_vault_custody`](Percolator/Verify/Promise6ProgRg.lean#L381) ·
+  [`limitMatcher_external`](Percolator/Verify/Promise6ProgRg.lean#L186) ·
+  [`oracleAmm_external`](Percolator/Verify/Promise6ProgRg.lean#L192) ·
+  [`witness_trace`](Percolator/Verify/Promise6ProgRg.lean#L463)
 - **Core backward safety** *(Compiled)*. A netted trade (opcode 11, mode 4) that opens a residual passes initial margin
   on both portfolios, under an assumed portfolio layout and stack room. A second liquidation on a leg carrying the
   summary `SettledHealthy` fails, where the summary is a hypothesis and is not derived from a first liquidation.
@@ -567,35 +575,38 @@ Twenty-nine `Promise*` files hold statements about compiled handlers that were a
   leg whose side has zero open interest) and `ClaimResolved` (flat winner with `posPnl < totalPosPnl`), each with the
   committed records. The `totalPosPnl = 0` branch of `ResolveMarket`, the two-byte `RefreshLeg`, a `ClearDeadLeg` with
   open interest left, the last claim (`posPnl = totalPosPnl`) and the composed sequence are not proved.
-  [`op14_startWindDown_constructive`](Percolator/Verify/PromiseCoreWindDownFwd.lean#L65) ·
-  [`op16_resolveMarket_constructive`](Percolator/Verify/PromiseCoreWindDownFwd.lean#L346) ·
-  [`op19_closeAccount_constructive`](Percolator/Verify/PromiseCoreWindDownFwd.lean#L135) ·
-  [`op10_refreshLeg_constructive`](Percolator/Verify/PromiseCoreCranksFwd.lean#L512) ·
-  [`op13_clearDeadLeg_constructive`](Percolator/Verify/PromiseCoreCranksFwd.lean#L410) ·
-  [`op17_claimResolved_constructive`](Percolator/Verify/PromiseCoreCranksFwd.lean#L584)
+  [`op14_startWindDown_constructive`](Percolator/Verify/PromiseCoreWindDownFwd.lean#L58) ·
+  [`op16_resolveMarket_constructive`](Percolator/Verify/PromiseCoreWindDownFwd.lean#L338) ·
+  [`op19_closeAccount_constructive`](Percolator/Verify/PromiseCoreWindDownFwd.lean#L131) ·
+  [`op10_refreshLeg_constructive`](Percolator/Verify/PromiseCoreCranksFwd.lean#L498) ·
+  [`op13_clearDeadLeg_constructive`](Percolator/Verify/PromiseCoreCranksFwd.lean#L397) ·
+  [`op17_claimResolved_constructive`](Percolator/Verify/PromiseCoreCranksFwd.lean#L570)
 - **Core flat withdrawal** *(Compiled, forward; `#200` G3)*. `WithdrawCollateral` from a portfolio with no active leg,
   on classic SPL Token, succeeds on compiled `Core.dispatch` over any chain: `capital`, `totalCapital` and
   `vaultBalance` drop by the amount and the vault token account pays exactly that amount. A portfolio with an active leg
   and the Token-2022 arm are not proved, and nothing shows the destination token account belongs to the owner.
   [`op7_flat_withdraw_exists`](Percolator/Verify/PromiseCoreFlatWithdrawFwd.lean#L375) ·
   [`op7_flat_withdraw_witness`](Percolator/Verify/PromiseCoreFlatWithdrawFwd.lean#L439)
-- **Core oracle-field frame and bad-debt buffer provenance** *(Compiled; `#139`, `#178` / `#182`)*. A successful
-  `Core.dispatch` on a serialized transaction leaves `markPrice`, `lastOracleSlot`, `kLong` and `kShort` of every
-  existing `Market` unchanged unless the opcode is `UpdateOracle`, leaves `cumBadDebtPaid` unchanged unless it is
-  `ClearDeadLeg`, and leaves `buffer` unchanged unless it is `ClearDeadLeg`, `ResolveMarket`, `ClaimResolved`,
-  `DepositBuffer` or `WithdrawBuffer`. **20 of the 21 opcodes: `Liquidate` is not covered in any mode.** Assumes
-  transaction bounds, the CPI policy and a non-Token-2022 program id. `InitDex` also needs the Token-2022 guard of
-  `initDex_effect`, and `CloseAccount` excludes the closed account.
-  [`core_dispatch_oracle_field_frame_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L610) ·
-  [`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L622) ·
-  [`core_dispatch_nonbankrupt_preserves_buffer_20`](Percolator/Verify/PromiseCoreFullFrame.lean#L635)
+- **Core oracle-field frame and bad-debt buffer provenance** *(Compiled, 21 of 21 opcodes; `#139`, `#178` / `#182`)*.
+  Derived directly from `WaveHandlers` (`core_handler_kept`), a successful `Core.dispatch` on a serialized transaction
+  leaves every existing `Market` either retired (only `CloseAccount` retires) or still a `Market` keeping `markPrice`,
+  `lastOracleSlot`, `kLong` and `kShort` unchanged unless the opcode is `UpdateOracle` (`Liquidate` in both modes
+  included), keeping `cumBadDebtPaid` unchanged unless it is `ClearDeadLeg` or a mode-0 `Liquidate` (`ix[1] ≠ 1`), and
+  keeping `buffer` unchanged unless it is `ClearDeadLeg`, `ResolveMarket`, `ClaimResolved`, `DepositBuffer`,
+  `WithdrawBuffer` or a mode-0 `Liquidate`. Mode-1 `Liquidate` takeover is covered in all three. Assumes the
+  `HandlerPres` premises with `TxVaultScope` (`AgaveTxBounds`, `w.Inv c`, `CpiPolicyAgave`,
+  `Token2022NoOwnerEscalation`, `ExtendedSignerOk`, `w.TxVaultScope`).
+  [`core_handler_kept`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L912) ·
+  [`core_dispatch_oracle_field_frame_21`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L979) ·
+  [`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_21`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L992) ·
+  [`core_dispatch_nonbankrupt_preserves_buffer_21`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1003)
 - **Core reduce-only `Trade`** *(Compiled, forward; `#199`)*. A six-account mode-1 `Trade` that reduces both settled
   legs on unreduced sides, each partially or in full, succeeds on compiled `Core.dispatch` over any chain, at a price
   that may differ from the mark, and commits the market with `qty` less on each side. **Off the mark the spread payer
   must close its leg in full** (`PayerOk`): an off-mark reduce whose payer keeps an open leg is not proved. Nor are
   ADL-reduced sides, unsettled legs, opening trades, the other modes and `TradeWithMatcher`.
-  [`core_dispatch_bilateral_reduce_close_exists`](Percolator/Verify/PromiseCoreTradeFwd.lean#L422) ·
-  [`close_witness`](Percolator/Verify/PromiseCoreTradeFwd.lean#L566)
+  [`core_dispatch_bilateral_reduce_close_exists`](Percolator/Verify/PromiseCoreTradeFwd.lean#L423) ·
+  [`partial_witness`](Percolator/Verify/PromiseCoreTradeFwd.lean#L499)
 - **Companion backward safety** *(Compiled)*. Insurance and buffer withdrawals enforce `minPayout`. A vault withdrawal
   pays at most the pro-rata share of spot equity, given stack room at entry. Vault deposit, withdraw and cancel and
   LimitMatcher `CancelAll` need the owner's signature.
@@ -624,9 +635,16 @@ Twenty-nine `Promise*` files hold statements about compiled handlers that were a
   [`vault_cancel_and_rerequest_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L748)
 - **Forward certified-ELF headlines** *(Conditional)*. A handler success lifts to the checked ELF, given a
   `CheckedArtifact` and runtime obligations that nobody constructs (G6).
-  [`routes_dispatch_ok`](Percolator/Verify/PromiseCertifiedForward.lean#L102) ·
-  [`certified_handler_forward`](Percolator/Verify/PromiseCertifiedForward.lean#L140) ·
-  [`certified_handler_forward_commit`](Percolator/Verify/PromiseCertifiedForward.lean#L167)
+  [`routes_dispatch_ok`](Percolator/Verify/PromiseCertifiedForward.lean#L109) ·
+  [`certified_handler_forward`](Percolator/Verify/PromiseCertifiedForward.lean#L147) ·
+  [`certified_handler_forward_commit`](Percolator/Verify/PromiseCertifiedForward.lean#L174)
+- **Certified Core traces** *(Conditional on G6, no `WaveHandlers` premise)*. Any halting run of the checked Core ELF
+  commits the canonical Core transaction, and histories of such runs keep the global invariant and allow no unauthorized
+  outflow with no `WaveHandlers` premise (`core_wave_handlers` supplies it). Still given the `CheckedArtifact` and
+  per-transaction obligations (G6).
+  [`certified_core_exec_commit`](Percolator/Verify/PromiseCertifiedForward.lean#L317) ·
+  [`certified_core_trace_preserves_globalInv`](Percolator/Verify/PromiseCertifiedForward.lean#L372) ·
+  [`certified_core_trace_no_unauthorized_outflow`](Percolator/Verify/PromiseCertifiedForward.lean#L379)
 - **Token-2022 custody along traces** *(Conditional)*. Relative to the undischarged per-handler interface
   `Token2022HandlerPres` and the issuer model `IssuerRule`.
   [`token2022_trace_preserves_globalInv`](Percolator/Verify/PromiseToken2022Trace.lean#L215) ·
@@ -663,8 +681,8 @@ conditional on the undischarged per-handler interface `Token2022HandlerPres`.
   and [KYC configuration accepted](Percolator/Verify/AbstractSimpleSpecs.lean#L903) (Compiled).
 - [Transfer syscall guard](Percolator/Verify/TypedToken2022Guard.lean#L122) and
   [Vault initialization step](Percolator/Verify/TypedToken2022Guard.lean#L365).
-- [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1526) and
-  [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1545)
+- [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1516) and
+  [PDA-signed committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1535)
   connect token effects to account bytes.
 - [One concrete InitDex fixture (Witness)](Percolator/Verify/TypedToken2022InitFixture.lean#L85).
 - [boring_93_token2022_kyc_stable_collateral](svm-runner/src/boring_tests.rs#L20099) exercises the KYC
@@ -723,7 +741,7 @@ strong as the Layer 0 statement it carries:
 
 | Target | ELF | Bytes | Leaf | Operation-level theorems (conditional on the artifact) |
 |---|---|---:|---|---|
-| `Core` | `percolator.so` | `113,664` | [`TypedCertifiedCore`](Percolator/Verify/TypedCertifiedCore.lean) | dispatch refinement, dead-opcode and empty-ix rejection, commit; invariant preservation takes `WaveHandlers`, which `core_wave_handlers` proves |
+| `Core` | `percolator.so` | `113,664` | [`TypedCertifiedCore`](Percolator/Verify/TypedCertifiedCore.lean) | dispatch refinement, dead-opcode and empty-ix rejection, commit, and invariant preservation (`certified_core_chain_step_preserves_globalInv`, `certified_core_trace_*`) with no `WaveHandlers` premise (`core_wave_handlers` is supplied internally) |
 | `PercolatorVault` | `percolator_vault.so` | `69,120` | [`TypedCertifiedPercolatorVault`](Percolator/Verify/TypedCertifiedPercolatorVault.lean) | `deposit_sound`, `withdraw_sound` |
 | `InsuranceModule` | `insurance_module.so` | `28,056` | [`TypedCertifiedInsuranceModule`](Percolator/Verify/TypedCertifiedInsuranceModule.lean) | `withdraw_sound`, `requestWithdraw_sound` |
 | `RewardModule` | `reward_module.so` | `38,280` | [`TypedCertifiedRewardModule`](Percolator/Verify/TypedCertifiedRewardModule.lean) | `init_sound`, `submitBid_sound`, `claimQuote_sound` |
@@ -737,8 +755,8 @@ strong as the Layer 0 statement it carries:
 | `EvilMatcher` | `evil_matcher.so` (test fixture) | `1,776` | [`TypedCertifiedEvilMatcher`](Percolator/Verify/TypedCertifiedEvilMatcher.lean) | direct-ABI entry refinement, unknown `attackMode` rejection |
 
 Sizes and digests are pinned in [`TypedCertifiedIndex`](Percolator/Verify/TypedCertifiedIndex.lean) and proved equal to the leaf constants
-([`certifiedTarget_leaf_size_parity`](Percolator/Verify/TypedCertifiedIndex.lean#L159),
-[`certifiedTarget_leaf_digest_parity`](Percolator/Verify/TypedCertifiedIndex.lean#L175)).
+([`certifiedTarget_leaf_size_parity`](Percolator/Verify/TypedCertifiedIndex.lean#L148),
+[`certifiedTarget_leaf_digest_parity`](Percolator/Verify/TypedCertifiedIndex.lean#L164)).
 
 **Outside the model:** the Agave loader, interpreter and JIT; that deployed bytes are these ELFs; that upgrade
 authorities are removed; the quote mint's freeze and Token-2022 policy.
@@ -751,11 +769,11 @@ These are deferred to post-reduction gap work. Identifiers match
 | Id | Gap |
 |---|---|
 | **G1** | **Discharged.** `core_wave_handlers` proves `WaveHandlers` for every `TypedWorld`: each of the 21 Core handlers preserves the SPL v1 global invariant on a successful run. The whole-trace SPL v1 safety theorems about compiled Core therefore have no open handler hypothesis. They keep their per-step premises and the `TypedWorld` assumptions (Token-2022 trace invariants use **G11**; `Token2022Trace.toAgave` needs neither). |
-| **G2** | **`RefinesStep` is undischarged.** Compiled `Core.dispatch` is not shown to refine `CoreWorld`, and none of the six programs is shown to refine its `Percolator6World` step (`#176`). Model promises do not yet transfer to compiled code. The `#176` files, the Core write frames (`#139`, `#178` / `#182`) and `WaveHandlers` are run, frame, footprint and invariant-preservation facts, not refinements. The compiled eight-program traces assume `CoreRely` on the five CPI-bearing companions. |
+| **G2** | **`RefinesStep` / `RefinesStutterStep` are undischarged.** Compiled `Core.dispatch` is not shown to refine `CoreWorld`, and none of the six programs is shown to refine its `Percolator6World` step under stuttering simulation (`#176`, `#218`). Model promises do not yet transfer to compiled code. The `#176` files, the 21-opcode Core write frames (`#139`, `#178` / `#182`) and `WaveHandlers` are run, frame, footprint and invariant-preservation facts, not refinements. The compiled eight-program traces assume `CoreRely` on the five CPI-bearing companions. |
 | **G3** | **No general forward-existence (liveness) theorems on compiled code** for withdrawal with an open leg, opening trades, liquidation, the wind-down sequence or paying LP exits. Thirteen narrowly scoped single transactions have one: Core `StartWindDown`, `ResolveMarket` with `totalPosPnl ≠ 0`, `CloseAccount`, `RefreshLeg` (one-byte form), `ClearDeadLeg` (zero open interest), `ClaimResolved` (`posPnl < totalPosPnl`), a flat classic-SPL `WithdrawCollateral` and the mode-1 reduce-only `Trade` (off the mark the payer closes in full), Governance `UnlockVoteCoins` from an assumed staked pre-state, InsuranceModule `RequestWithdraw` and `CancelWithdraw`, and PercolatorVault `RequestWithdrawVault` and `CancelWithdrawVault`. The rest is local: helper kernels, CPI stages, concrete fixtures. The legacy stack had many; most were removed with it. |
 | **G4** | The compiled vault share ledger is not shown to refine the model ledger, the reducing fill in the LP exit game is assumed, and the payout floor additionally needs the no-dilution rely. |
-| **G5** | The compiled insurance trace takes the Core market-step law `MktInsStepLaw` as a hypothesis. |
-| **G6** | No concrete `CheckedArtifact` or replay certificate for any of the 12 ELFs (`#169`). |
+| **G5** | **Discharged on compiled Core dispatches.** `core_dispatch_mktInsStepLaw` proves `MktInsStepLaw` for all 21 Core opcodes, and `ins_lp_share_conservation_unconditional_core` proves insurance share conservation with no `MktInsStepLaw` hypothesis; per-step premises (`isLiveMktAcct`, `insuranceAuth = poolKey`, `poolKey ≠ 0`, `poolKey ∉ signers`, `w.Inv c`, `HandlerPres` bounds) remain. |
+| **G6** | No concrete `CheckedArtifact` or replay certificate for any of the 12 ELFs (`#169`). `certified_core_trace_*` lifts the `WaveHandlers`-free trace safety to the checked Core ELF under those assumed artifact and per-transaction obligations. |
 | **G7** | Compiled OCO partner decrement in `LimitMatcher`. |
 | **G8** | Compiled funding-cap bound for Core `UpdateOracle`. |
 | **G9** | Deployed-byte identity and upgrade-authority freeze are operational checks; the loader rule is a model. |

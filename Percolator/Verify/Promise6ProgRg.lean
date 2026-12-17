@@ -25,9 +25,8 @@
     `witness_step` / `witness_trace`: for EVERY schedule `ps : List Prog` the trace relation is inhabited from
     `witnessDb` by one transaction of each scheduled program, each the program's real compiled `dispatch` under
     `defaultCpiHandler` on the transaction with no accounts, no signers and empty instruction data. All four step
-    constructors and all eight programs are reachable. `witness_interleaved`: the nine-step schedule Core,
-    Insurance, LimitMatcher, Vault, OracleAmm, Incentives, Governance, Reward, Core. `witness_end`: every such run
-    ends in a state that satisfies the invariant and backs the ledger.
+    constructors and all eight programs are reachable. `witness_end`: both headline theorems instantiated on
+    every such run, which ends in a state that satisfies the invariant and backs the ledger.
   ASSUMED: `CoreRely` on every step of a CPI-bearing companion. It PERMITS lamport-only changes to Core-owned
   accounts while preserving their key, owner, executable flag and data (so length and magic), requires any
   Core-owned post-account with nonzero 4-byte magic to have been that Core account before (up to lamports), and
@@ -44,8 +43,7 @@
   (`nilTx_accts`). The two Core steps carry an empty instruction, which `Core.dispatch` rejects
   (`dispatch_empty_ix_err`). Whether the other seven dispatches reject it is not proved here. The witness shows
   that the hypotheses of the trace relation are jointly satisfiable. It does NOT exhibit a successful or
-  money-moving transaction, and `witness_end` follows from the unchanged account map alone, not from the headline
-  theorems.
+  money-moving transaction.
 -/
 import Percolator.Verify.PromiseCompanionFootprints
 import Percolator.InsuranceModule
@@ -398,30 +396,17 @@ open Percolator.Verify.PromiseToken2022Trace (witnessDex)
 def witnessVault : ChainAcct :=
   { Percolator.Verify.PromiseToken2022Trace.witnessVault with owner := splTokenProgId }
 /-- The two-account database: the typed DEX record of `PromiseToken2022Trace` and the v1 vault. -/
-def witnessDb : AccountDb where
-  accts := fun k => if k = concreteTypedWorld.dexKey then some witnessDex
-    else if k = concreteTypedWorld.vaultKey then some witnessVault else none
-  keysConsistent := fun _ _ h => by
-    split at h
-    · next hk => exact hk ▸ Option.some.inj h ▸ rfl
-    · split at h
-      · next hk => exact hk ▸ Option.some.inj h ▸ rfl
-      · cases h
+def witnessDb : AccountDb := WitnessAuto.mkChain 0 [witnessDex, witnessVault]
 /-- **Core's invariant holds on the concrete database.** -/
 theorem witness_inv : concreteTypedWorld.Inv witnessDb := by
-  have other {k a} (h : witnessDb.accts k = some a) (size : a.data.size ≠ 136) :
+  have other {k a} (h : [witnessDex, witnessVault].find? (·.key == k) = some a) (size : a.data.size ≠ 136) :
       a.owner ≠ concreteTypedWorld.progId := by
-    simp only [witnessDb] at h
-    split at h
-    · exact absurd (Option.some.inj h ▸ by decide +kernel) size
-    · split at h
-      · exact Option.some.inj h ▸ by decide +kernel
-      · cases h
-  exact ⟨witnessDex, witnessVault, by simp [witnessDb], ⟨rfl, by decide +kernel, by decide +kernel⟩,
-    by decide +kernel, show _ + _ + _ + _ + _ = _ by decide +kernel,
-    by simp [witnessDb, concreteTypedWorld_vault_ne_dex],
-    ⟨rfl, by decide +kernel, by decide +kernel⟩, by decide +kernel,
-    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    rcases List.mem_cons.mp (List.mem_of_find?_eq_some h) with rfl | m
+    · exact absurd (by decide +kernel) size
+    · exact List.mem_singleton.mp m ▸ by decide +kernel
+  exact ⟨witnessDex, witnessVault, rfl, ⟨rfl, by decide +kernel, by decide +kernel⟩, by decide +kernel,
+    show _ + _ + _ + _ + _ = _ by decide +kernel, rfl, ⟨rfl, by decide +kernel, by decide +kernel⟩,
+    by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     fun k a h m _ => absurd m.1 (other h (m.2.1 ▸ by decide)),
     fun k a h p _ => absurd p.1 (other h (p.2.1 ▸ by decide))⟩
 
@@ -480,35 +465,15 @@ theorem witness_trace (ps : List Prog) :
   induction ps with
   | nil => exact .refl _
   | cons p ps ih => exact ih.step (witness_step p _)
-theorem witnessLog_progs (ps : List Prog) : (witnessLog ps).map StepLog.prog = ps.reverse := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp only [witnessLog, List.map_append, ih, List.map_cons, List.map_nil, List.reverse_cons]
-theorem witnessChain_accts (ps : List Prog) : (witnessChain ps).accts = witnessDb.accts := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => exact (nilTx_accts p _).trans ih
-
-/-- The nine-step interleaving, most recent first: Core, Reward, Governance, Incentives, OracleAmm, Vault,
-    LimitMatcher, Insurance, Core. -/
-def schedule : List Prog :=
-  [.core, .reward, .governance, .incentives, .oracleAmm, .vault, .limitMatcher, .insurance, .core]
-/-- **Concrete multi-program interleaving**: from an invariant state, the nine-step trace exists, and its log
-    names Core, Insurance, LimitMatcher, Vault, OracleAmm, Incentives, Governance, Reward, Core in that order. -/
-theorem witness_interleaved :
-    concreteTypedWorld.Inv witnessDb ∧
-    CompiledPercolator6Trace concreteTypedWorld (witnessLog schedule) witnessDb (witnessChain schedule) ∧
-    (witnessLog schedule).map StepLog.prog =
-      [.core, .insurance, .limitMatcher, .vault, .oracleAmm, .incentives, .governance, .reward, .core] :=
-  ⟨witness_inv, witness_trace schedule, witnessLog_progs schedule⟩
-/-- The end state of every schedule satisfies Core's invariant, keeps the frozen authorities and backs the
-    ledger. This holds because no step changes the account map, with no handler obligation. -/
+/-- **The headline theorems apply**: the end state of every schedule (any interleaving of the eight programs)
+    satisfies Core's invariant, keeps the frozen authorities and backs the ledger. -/
 theorem witness_end (ps : List Prog) :
     concreteTypedWorld.Inv (witnessChain ps) ∧ concreteTypedWorld.Frozen witnessDb (witnessChain ps) ∧
     concreteTypedWorld.liabilities (witnessChain ps) = concreteTypedWorld.vaultBal (witnessChain ps) ∧
     concreteTypedWorld.vaultBal (witnessChain ps) ≤ concreteTypedWorld.splBal (witnessChain ps) :=
-  have f := stepFacts_of_accts_eq (w := concreteTypedWorld) (witnessChain_accts ps) witness_inv
-  ⟨f.1, f.2.1, (TypedWorld.inv_ledger f.1).1, (TypedWorld.inv_ledger f.1).2⟩
+  have h := compiled_6prog_trace_preserves_core_inv (witness_trace ps) witness_inv
+  have v := compiled_6prog_trace_vault_custody (witness_trace ps) witness_inv
+  ⟨h.1, h.2.2, v.1, v.2.1⟩
 
 end Percolator.Verify.Promise6ProgRg
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.Promise6ProgRg."

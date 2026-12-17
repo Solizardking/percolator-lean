@@ -9,12 +9,10 @@
     Token-2022 guards). Each one is CONDITIONAL on a successful run and on the hypotheses of its section:
     `AgaveTxBounds`, and for deposit and withdraw also `CpiPolicyAgave` and `pid ≠ splToken2022ProgId`.
   * §5 A concrete `AccountDb` whose abstract world really contains a typed DEX record.
-  ASSUMED: §3 takes `WaveHandlers tw`, the per-handler preservation interface of `TypedChainComposition`,
-  as a HYPOTHESIS. This file does not prove it: `core_wave_handlers` (`PromiseCoreWaveHandlersLiq`, not imported
-  here) discharges it for every world.
+  §3 has no handler hypothesis: `WaveHandlers tw` is `core_wave_handlers` of `PromiseCoreWaveHandlersLiq`.
 -/
 import Percolator.Verify.AbstractWorld
-import Percolator.Verify.AbstractSimpleSpecs
+import Percolator.Verify.PromiseCoreWaveHandlersLiq
 
 namespace Percolator.Verify.PromiseCoreCompiledBridge
 
@@ -24,6 +22,7 @@ open Percolator.Verify.TypedToken2022Guard LeanSVM.Verify.SymExec LeanSVM.Verify
 open Percolator.Core.SimpleOps Percolator.Core.VaultOps Percolator.Core.TradeAndLiqOps
 open Percolator.Verify.AbstractSimpleSpecs Percolator.Verify.AbstractVaultSpecs
 open Percolator.Verify.AbstractTradeAndLiqSpecs
+open Percolator.Verify.PromiseCoreWaveHandlersLiq (core_wave_handlers core_compiled_trace_preserves_globalInv)
 
 /-! ## 1. `AbsRel` totality and uniqueness -/
 /-- Every concrete `AccountDb` is related to exactly one `AbstractWorld`, namely `abstractOf`. -/
@@ -74,27 +73,25 @@ theorem absSolvent_of_inv {tw : TypedWorld} {c : AccountDb} {w : AbstractWorld}
     (hR.splRel _ _).mpr ⟨vA, hV, hInit, rfl⟩, hBack⟩
 
 /-- A labelled compiled trace from an invariant state is a trace of guarded `CoreStep`s. -/
-theorem coreTrace_of_typedChainTrace {tw : TypedWorld} (H : WaveHandlers tw) {log : List StepRec}
-    {c₀ cₙ : AccountDb} (tr : TypedChainTrace tw log c₀ cₙ) (h₀ : tw.Inv c₀) :
-    AbstractTrace (CoreStep tw) c₀ cₙ := by
+theorem coreTrace_of_typedChainTrace {tw : TypedWorld} {log : List StepRec} {c₀ cₙ : AccountDb}
+    (tr : TypedChainTrace tw log c₀ cₙ) (h₀ : tw.Inv c₀) : AbstractTrace (CoreStep tw) c₀ cₙ := by
   induction tr with
   | refl => exact .refl _
-  | step tr h ih => exact .step (ih h₀) ⟨(typedChainTrace_preserves_globalInv H tr h₀).1, _, h⟩
+  | step tr h ih => exact .step (ih h₀) ⟨(core_compiled_trace_preserves_globalInv tr h₀).1, _, h⟩
 
-/-- Every `CoreStep` image preserves `AbsSolvent` (given the handler interface `WaveHandlers`). -/
-theorem coreStep_image_preserves_solvency {tw : TypedWorld} (H : WaveHandlers tw)
-    {w w' : AbstractWorld} (hImg : ImageStep (AbsRel tw.progId) (CoreStep tw) w w') : AbsSolvent tw w' := by
+/-- Every `CoreStep` image preserves `AbsSolvent`. -/
+theorem coreStep_image_preserves_solvency {tw : TypedWorld} {w w' : AbstractWorld}
+    (hImg : ImageStep (AbsRel tw.progId) (CoreStep tw) w w') : AbsSolvent tw w' := by
   obtain ⟨c, c', _, hR', hInv, k, hStep⟩ := hImg
-  exact absSolvent_of_inv (hStep.facts H hInv).1 hR'
+  exact absSolvent_of_inv (hStep.facts (core_wave_handlers tw) hInv).1 hR'
 
 /-- **Compiled-to-abstract solvency.** Across any labelled trace of compiled Core transactions,
-    external programs and clock ticks, the abstract world of the final `AccountDb` stays solvent.
-    `WaveHandlers tw` is a hypothesis here, dischargeable by `PromiseCoreWaveHandlersLiq.core_wave_handlers`. -/
-theorem compiled_trace_abstract_solvency {tw : TypedWorld} (H : WaveHandlers tw) {log : List StepRec}
-    {c₀ cₙ : AccountDb} (tr : TypedChainTrace tw log c₀ cₙ) (h₀ : tw.Inv c₀) :
+    external programs and clock ticks, the abstract world of the final `AccountDb` stays solvent. -/
+theorem compiled_trace_abstract_solvency {tw : TypedWorld} {log : List StepRec} {c₀ cₙ : AccountDb}
+    (tr : TypedChainTrace tw log c₀ cₙ) (h₀ : tw.Inv c₀) :
     AbsRel tw.progId cₙ (abstractOf tw.progId cₙ) ∧ AbsSolvent tw (abstractOf tw.progId cₙ) :=
-  ⟨absRel_abstractOf _ _, compiled_trace_lifts_inv (fun _ _ _ h => coreStep_image_preserves_solvency H h)
-    (absSolvent_of_inv h₀ (absRel_abstractOf _ _)) (coreTrace_of_typedChainTrace H tr h₀)⟩
+  ⟨absRel_abstractOf _ _, compiled_trace_lifts_inv (fun _ _ _ h => coreStep_image_preserves_solvency h)
+    (absSolvent_of_inv h₀ (absRel_abstractOf _ _)) (coreTrace_of_typedChainTrace tr h₀)⟩
 
 /-! ## 4. User-level summaries of the compiled handler specs -/
 section Simple
@@ -215,29 +212,21 @@ theorem vault_owned_by_pda_no_delegate {tw : TypedWorld} {c : AccountDb} (hInv :
   obtain ⟨_, vA, _, _, _, _, hV, _, _, hOwn, hDel, _⟩ := hInv
   exact ⟨vA, hV, hOwn, hDel⟩
 
-/-- The delegate guard survives every compiled trace (given the handler interface). -/
-theorem compiled_trace_vault_no_delegate {tw : TypedWorld} (H : WaveHandlers tw) {log : List StepRec}
-    {c₀ cₙ : AccountDb} (tr : TypedChainTrace tw log c₀ cₙ) (h₀ : tw.Inv c₀) :
+/-- The delegate guard survives every compiled trace. -/
+theorem compiled_trace_vault_no_delegate {tw : TypedWorld} {log : List StepRec} {c₀ cₙ : AccountDb}
+    (tr : TypedChainTrace tw log c₀ cₙ) (h₀ : tw.Inv c₀) :
     ∃ vA, cₙ.accts tw.vaultKey = some vA ∧ vA.splOwner = tw.vaultKey ∧ vA.splDelegateOpt = 0 :=
-  vault_owned_by_pda_no_delegate (typedChainTrace_preserves_globalInv H tr h₀).1
+  vault_owned_by_pda_no_delegate (core_compiled_trace_preserves_globalInv tr h₀).1
 
 /-! ## 5. Non-vacuous witness: a concrete `AccountDb` with a typed DEX record -/
 /-- Concrete program id and DEX key of the witness. -/
 def witnessProg : Pubkey := ⟨1, 2, 3, 4⟩
 def witnessKey : Pubkey := ⟨5, 6, 7, 8⟩
 /-- A 136-byte program-owned account whose first four bytes spell the DEX magic `PDEX`. -/
-def witnessDexAcct : ChainAcct where
-  key := witnessKey
-  owner := witnessProg
-  lamports := 1
-  data := ⟨#[0x50, 0x44, 0x45, 0x58] ++ Array.replicate 132 0⟩
+def witnessDexAcct : ChainAcct :=
+  ⟨witnessKey, witnessProg, 1, ⟨#[0x50, 0x44, 0x45, 0x58] ++ Array.replicate 132 0⟩, false⟩
 /-- The one-account database holding `witnessDexAcct`. -/
-def witnessDb : AccountDb where
-  accts := fun k => if k = witnessKey then some witnessDexAcct else none
-  keysConsistent := fun k a h => by
-    split at h
-    · next hk => exact hk ▸ (Option.some.inj h) ▸ rfl
-    · cases h
+def witnessDb : AccountDb := WitnessAuto.mkChain 0 [witnessDexAcct]
 theorem witness_isDexAcct : IsDexAcct witnessProg witnessDexAcct :=
   ⟨rfl, by decide +kernel, by decide +kernel⟩
 /-- `AbsRel` is inhabited on a concrete database, and its abstract world is not empty: the DEX map
@@ -247,7 +236,7 @@ theorem absRel_witness :
     (abstractOf witnessProg witnessDb).dex witnessKey = some (dexOf witnessDexAcct) ∧
     (dexOf witnessDexAcct).magic = MAGIC_DEX :=
   ⟨absRel_abstractOf _ _, ((absRel_abstractOf _ _).dexRel _ _).mpr
-    ⟨witnessDexAcct, by simp [witnessDb], witness_isDexAcct, rfl⟩, witness_isDexAcct.2.2⟩
+    ⟨witnessDexAcct, rfl, witness_isDexAcct, rfl⟩, witness_isDexAcct.2.2⟩
 
 end Percolator.Verify.PromiseCoreCompiledBridge
 

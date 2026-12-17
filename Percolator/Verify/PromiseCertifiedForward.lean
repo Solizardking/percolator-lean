@@ -13,6 +13,12 @@
   under (`CertifiedTarget.abiMode`): cursor-scratch for the 11 production targets, direct for `EvilMatcher`.
   Every headline starts from a handler SUCCESS: no forward existence (`*_exists`) theorem is restored here.
   "Same post-state" always means `AccMemEq` and the `commitTx` image, never equality of `SvmState`.
+  Section 3 (#206 G6 lift) lifts the unconditional Core trace theorems (`core_wave_handlers`, #200 G1) to chain
+  histories driven by the checked Core ELF: `certified_core_exec_commit` holds for ANY halting run `(a, z)` with
+  `CheckedElfExec art x a z` (machine determinism), `certified_core_trace_preserves_globalInv` /
+  `certified_core_trace_no_unauthorized_outflow` take no `WaveHandlers` premise, and
+  `certified_core_exec_6prog_step` feeds the same runs to the `Promise6ProgRg` rely-guarantee. The artifact and
+  the per-transaction obligations inside `CertifiedCoreExec` stay ASSUMED (gap G6).
 
   ASSUMED (hypotheses of each statement, NOT constructed anywhere in this repository): the `CheckedArtifact`
   of the pinned size and digest (or a replay certificate with `SourceCorrespondenceOn`), the
@@ -21,6 +27,7 @@
   `serializeTxWithCpi` (unsatisfiable for helper-calling witnesses: `helperCall_serializeTxWithCpi_unsatisfiable`).
 -/
 import Percolator.Verify.TypedCertifiedIndex
+import Percolator.Verify.Promise6ProgRg
 
 set_option autoImplicit false
 namespace Percolator.Verify.PromiseCertifiedForward
@@ -275,6 +282,111 @@ theorem certified_handler_forward_direct_replay_commit (cert : FullReplayCertifi
   simp only [executeChainTxnWithCpiSp, CertifiedProgramAuto.executeChainTxnWithCpiSp, hOk]
 
 end Commit
+
+/-! ## 3. Certified Core traces: protocol safety of the checked Core ELF with no `WaveHandlers` premise -/
+
+section CoreTrace
+open Percolator.Verify.TypedChainComposition Percolator.Verify.TypedToken2022Guard
+open Percolator.Verify.PromiseCoreWaveHandlersLiq (core_compiled_trace_preserves_globalInv
+  core_compiled_trace_no_unauthorized_outflow)
+variable (art : CheckedArtifact CertifiedTarget.core.expectedSize CertifiedTarget.core.expectedDigest)
+  (w : TypedWorld)
+
+/-- `c'` is the chain committed from `c` by a halting, fault-free run `(a, z)` of the checked Core ELF `art` on
+    a Core transaction that succeeds on the canonical `serializeTxWithCpi` state. The conjuncts after
+    `CheckedElfExec` are the ASSUMED per-transaction obligations: the cursor-scratch runtime obligations on the
+    `initSp` serialization, `StackSpAccAgreement`, `CommitSlotsInAccMem`, and the transaction-level premises of
+    `typed_of_exec` (bounds, CPI policy, Token-2022 guard, signers, vault scope). -/
+def CertifiedCoreExec (c c' : AccountDb) : Prop :=
+  ∃ (lowerPriv : Input → Ptr → Prop) (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray)
+    (hCpi : VerifyCpiHandler) (initSp : UInt64) (x : Input) (sPost : SvmState) (a : LoadedArtifact) (z : Output),
+    CheckedElfExec art x a z ∧ x.ptr = ACC_MEM_LO ∧
+    CheckedCursorRuntimeObligations art Percolator.Core.dispatch lowerPriv x
+      (serializeTxWithCpiSp c metas signers ix w.progId hCpi initSp) ∧
+    StackSpAccAgreement Percolator.Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi)
+      (serializeTxWithCpiSp c metas signers ix w.progId hCpi initSp) ∧
+    Percolator.Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost ∧
+    CommitSlotsInAccMem c metas signers sPost ∧ AgaveTxBounds c metas signers ix ∧
+    CpiPolicyAgave w.progId hCpi ∧ Token2022NoOwnerEscalation w.progId hCpi ∧
+    ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers ∧
+    w.TxVaultScope c metas signers ix hCpi ∧ c' = commitTx c metas signers (machineSvmState z)
+
+/-- **Any halting run of the checked Core ELF commits the canonical Core transaction.** The witness `(a, z)`
+    inside `CertifiedCoreExec` is arbitrary: machine determinism identifies its output with the one the
+    refinement produces, so the committed chain is `executeChainTxnWithCpi` of the transaction. -/
+theorem certified_core_exec_commit {c c' : AccountDb} (h : CertifiedCoreExec art w c c') :
+    ∃ (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray) (hCpi : VerifyCpiHandler),
+      c' = executeChainTxnWithCpi c w.progId Percolator.Core.dispatch metas signers ix hCpi ∧
+      AgaveTxBounds c metas signers ix ∧ CpiPolicyAgave w.progId hCpi ∧
+      Token2022NoOwnerEscalation w.progId hCpi ∧
+      ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers ∧
+      w.TxVaultScope c metas signers ix hCpi := by
+  obtain ⟨_, metas, signers, ix, hCpi, _, _, _, _, z, hExec, hPtr, obs, hSp, hOk, hFit, hB, hPol, h22, hSign,
+    hScope, rfl⟩ := h
+  obtain ⟨_, _, _, _, _, _, _, _, hCommit, _, hDet⟩ :=
+    lift_chain_txn_canon_cursor_to_checked_elf art hPtr obs hOk hSp hFit
+  obtain rfl := hDet z hExec.2.2.2.2.1
+  exact ⟨metas, signers, ix, hCpi, hCommit, hB, hPol, h22, hSign, hScope⟩
+
+/-- A certified Core ELF transaction is a typed Core step (`TypedChainComposition`). -/
+theorem certified_core_exec_typed_step {c c' : AccountDb} (h : CertifiedCoreExec art w c c') :
+    ∃ k, TypedChainStep w k c c' := by
+  obtain ⟨_, _, _, _, rfl, hB, hPol, h22, hSign, hScope⟩ := certified_core_exec_commit art w h
+  exact typed_of_exec w hB hPol h22 hSign hScope
+
+/-- A certified Core ELF transaction is a `.core` step of the compiled rely-guarantee (`Promise6ProgRg`), so
+    `compiled_6prog_trace_preserves_core_inv` and `compiled_6prog_trace_vault_custody` cover interleavings with
+    the companion programs whose Core transactions ran on the checked ELF. -/
+theorem certified_core_exec_6prog_step {c c' : AccountDb} (h : CertifiedCoreExec art w c c') :
+    Promise6ProgRg.CompiledPercolator6Step w .core c c' := by
+  obtain ⟨_, _, _, _, rfl, hB, hPol, h22, hSign, hScope⟩ := certified_core_exec_commit art w h
+  exact .core c _ _ _ _ hB hPol h22 hSign hScope
+
+/-- A chain history `c0 → cN` in which every successful Core transaction is a run of the checked Core ELF
+    (`exec`) and every other step is an idle typed step: a clock tick, another program, or a failed Core
+    transaction (`idle`). `steps` records the `(pre, post)` chain of each step in order. -/
+inductive CertifiedCoreTrace : List (AccountDb × AccountDb) → AccountDb → AccountDb → Prop where
+  | refl (c : AccountDb) : CertifiedCoreTrace [] c c
+  | idle {steps : List (AccountDb × AccountDb)} {c0 c1 c2 : AccountDb} (tr : CertifiedCoreTrace steps c0 c1)
+      (h : TypedChainStep w .idle c1 c2) : CertifiedCoreTrace (steps ++ [(c1, c2)]) c0 c2
+  | exec {steps : List (AccountDb × AccountDb)} {c0 c1 c2 : AccountDb} (tr : CertifiedCoreTrace steps c0 c1)
+      (h : CertifiedCoreExec art w c1 c2) : CertifiedCoreTrace (steps ++ [(c1, c2)]) c0 c2
+
+variable {art w} {steps : List (AccountDb × AccountDb)} {c0 cN : AccountDb}
+
+/-- Every certified Core trace is a `TypedChainTrace` with the same `(pre, post)` steps. -/
+theorem certified_core_trace_typed (tr : CertifiedCoreTrace art w steps c0 cN) :
+    ∃ log, TypedChainTrace w log c0 cN ∧ log.map (fun r => (r.pre, r.post)) = steps := by
+  induction tr with
+  | refl c => exact ⟨[], .refl c, rfl⟩
+  | idle _ h ih =>
+    obtain ⟨log, htr, hmap⟩ := ih
+    exact ⟨_, htr.step h, by simp [hmap]⟩
+  | exec _ h ih =>
+    obtain ⟨log, htr, hmap⟩ := ih
+    obtain ⟨k, hk⟩ := certified_core_exec_typed_step art w h
+    exact ⟨_, htr.step hk, by simp [hmap]⟩
+
+/-- **Certified Core traces preserve the global invariant, with no `WaveHandlers` premise**
+    (`core_compiled_trace_preserves_globalInv` on the checked Core ELF). -/
+theorem certified_core_trace_preserves_globalInv (tr : CertifiedCoreTrace art w steps c0 cN) (h0 : w.Inv c0) :
+    w.Inv cN ∧ TypedChainGlobalInv cN w.dexKey ∧ w.Frozen c0 cN :=
+  (certified_core_trace_typed tr).elim fun _ h => core_compiled_trace_preserves_globalInv h.1 h0
+
+/-- **No unauthorized outflow on certified Core traces, with no `WaveHandlers` premise**
+    (`core_compiled_trace_no_unauthorized_outflow` on the checked Core ELF): a step that lowers the vault's SPL
+    balance is a live Core step of one of the five outflow opcodes. -/
+theorem certified_core_trace_no_unauthorized_outflow (tr : CertifiedCoreTrace art w steps c0 cN)
+    (h0 : w.Inv c0) : ∀ p ∈ steps, w.splBal p.2 < w.splBal p.1 →
+      ∃ o : LiveOp, TypedChainStep w (.live o) p.1 p.2 ∧
+        (o.code = 7 ∨ o.code = 9 ∨ o.code = 12 ∨ o.code = 21 ∨ o.code = 25) := by
+  obtain ⟨log, htr, rfl⟩ := certified_core_trace_typed tr
+  intro p hp hlt
+  obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨o, hk, hCode⟩ := core_compiled_trace_no_unauthorized_outflow htr h0 r hr hlt
+  exact ⟨o, hk ▸ typedChainTrace_steps htr r hr, hCode⟩
+
+end CoreTrace
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCertifiedForward."
 

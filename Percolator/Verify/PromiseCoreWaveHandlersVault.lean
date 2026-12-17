@@ -2,10 +2,12 @@
   Percolator.Verify.PromiseCoreWaveHandlersVault
   The `vault` field of the #200 G1 premise `WaveHandlers`: 7 of its 21 `HandlerPres` obligations.
   PROVED here:
-  * `vaultOpsPres : VaultOpsPres w` for every `TypedWorld`. Each of the compiled handlers of opcodes 6
-    (`DepositCollateral`), 7 (`WithdrawCollateral`), 8 (`DepositInsurance`), 9 (`WithdrawInsurance`),
-    21 (`ClaimReward`), 24 (`DepositBuffer`) and 25 (`WithdrawBuffer`) satisfies `HandlerPres`: from `w.Inv c`
-    a successful run commits to a state with `w.Inv`, `w.Frozen` and the vault ledger inequalities of `StepFacts`.
+  * `vaultOpsKept`, and from it `vaultOpsPres : VaultOpsPres w`, for every `TypedWorld`. Each of the compiled
+    handlers of opcodes 6 (`DepositCollateral`), 7 (`WithdrawCollateral`), 8 (`DepositInsurance`),
+    9 (`WithdrawInsurance`), 21 (`ClaimReward`), 24 (`DepositBuffer`) and 25 (`WithdrawBuffer`) satisfies
+    `HandlerKept`: from `w.Inv c` a successful run commits to a state with `w.Inv`, `w.Frozen` and the vault ledger
+    inequalities of `StepFacts`, and every `Market` keeps its oracle fields and `cumBadDebtPaid`, and also `buffer`
+    except on opcodes 24 and 25 (`opKept`).
   ASSUMED: nothing beyond the premises of `HandlerPres` itself.
   NOT PROVED here: the other two fields. `SimpleOpsPres w` is in `PromiseCoreWaveHandlersSimple`, `TradeOpsPres w`
   and `WaveHandlers w` (`core_wave_handlers`) are in `PromiseCoreWaveHandlersLiq`.
@@ -20,11 +22,11 @@ open Percolator.Verify.AbstractVaultSpecs LeanSVM.Verify.AgaveAuto Percolator.Ve
 
 section Commit
 variable {w : TypedWorld} {o : LiveOp} {c : AccountDb}
-  {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {sPost : SvmState}
+  {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {sPost : SvmState} {φ : Type} {F : Market → φ}
 theorem dirtyOK_token {c' : AccountDb} {k : Pubkey} {pre post : ChainAcct}
     (hPre : c.accts k = some pre) (hPost : c'.accts k = some post) (hsz : pre.data.size = 165)
     (hsz' : post.data.size = 165) (hO : post.owner = pre.owner)
-    (hM : byteArrayReadU32 post.data 0 = byteArrayReadU32 pre.data 0) : DirtyOK w c c' k :=
+    (hM : byteArrayReadU32 post.data 0 = byteArrayReadU32 pre.data 0) : DirtyOK w F c c' k :=
   DirtyOK.sized hPre hPost (hsz ▸ by decide) (hsz' ▸ by decide) (hsz' ▸ by decide)
     fun hr => ⟨hO.trans hr.1, hsz' ▸ by decide, hM.trans hr.2.2⟩
 section Transfer
@@ -70,14 +72,14 @@ private theorem transferStep {hCpi : VerifyCpiHandler} (hInv : w.Inv c)
     (sign : ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers)
     (pre : PreGen codec b stSz stMagic) (post : PostGen codec b src dst mint amount du au hCpi sPost)
     (move : VaultMove (o := o) b amount du src dst mint)
-    (state : DirtyOK w c (commitTx c metas signers sPost) (b.key 1))
+    (state : DirtyOK w F c (commitTx c metas signers sPost) (b.key 1))
     (fields : ∀ d, (du d).magic = d.magic ∧ (du d).vaultPda = d.vaultPda ∧ (du d).quoteMint = d.quoteMint := by
       exact fun _ => ⟨rfl, rfl, rfl⟩) (size : stSz.toNat ≠ Dex.size.toNat ∧ stSz.toNat ≠ 165 := by decide) :
-    StepFacts w (.live o) c (commitTx c metas signers sPost) := by
+    StepKept w F o c (commitTx c metas signers sPost) := by
   refine stepFacts_core hInv (fun k => k = b.key 0 ∨ k = b.key 1 ∨ k = b.key src ∨ k = b.key dst)
     (fun k a nk ha => post.others k a (by simp_all) (by simp_all) (by simp_all) (by simp_all) ha)
     (fun k nk hn => post.othersNone k (by simp_all) (by simp_all) (by simp_all) (by simp_all) hn) ?_ ?_
-  · have slot_ok (i : Fin 7) (hi : i = src ∨ i = dst) : DirtyOK w c (commitTx c metas signers sPost) (b.key i) := by
+  · have slot_ok (i : Fin 7) (hi : i = src ∨ i = dst) : DirtyOK w F c (commitTx c metas signers sPost) (b.key i) := by
       rcases post.tokProg with hTok1 | hTok22
       · let spl := post.spl hTok1
         rcases hi with rfl | rfl
@@ -91,7 +93,8 @@ private theorem transferStep {hCpi : VerifyCpiHandler} (hInv : w.Inv c)
           exact ⟨fun _ ha hm _ => absurd hm.1 (post.tok22NoEsc hTok22 h22 i hi hOwn _ ha),
             fun _ ha hp _ => absurd hp.1 (post.tok22NoEsc hTok22 h22 i hi hOwn _ ha),
             fun _ ha hm _ => absurd (hm.1.symm.trans (ownA _ ha)) w.hProgNe2022,
-            fun _ ha hr => absurd (hr.1.symm.trans (ownA _ ha)) w.hProgNe2022⟩
+            fun _ ha hr => absurd (hr.1.symm.trans (ownA _ ha)) w.hProgNe2022,
+            fun _ ha hm => absurd (hm.1.symm.trans (ownA _ ha)) w.hProgNe2022⟩
         · exact DirtyOK.unchanged hInv (post.tok22Keep hTok22 i hi hOwn).1 (post.tok22Keep hTok22 i hi hOwn).2
     rintro k (rfl | rfl | rfl | rfl)
     · obtain ⟨_, hdc, -, hdsz, -⟩ := post.dexCommit
@@ -185,10 +188,13 @@ private theorem transferStep {hCpi : VerifyCpiHandler} (hInv : w.Inv c)
         fun _ => Nat.le_of_eq (congrArg UInt64.toNat balance.symm)⟩
 end Transfer
 end Commit
-/-- All 7 compiled vault handlers preserve the invariant, frozen fields and ledger inequality. -/
-theorem vaultOpsPres (w : TypedWorld) : VaultOpsPres w := by
-  constructor
-  all_goals intro c metas signers ix hCpi sPost hB hInv hPol h22 hSig hRun hScope
+/-- All 7 compiled vault handlers preserve the invariant, frozen fields and ledger inequality, and keep the
+    `Market` fields `opKept ix o`: only opcodes 24 and 25 change `buffer`, and none touches the other fields. -/
+theorem vaultOpsKept (w : TypedWorld) (o : LiveOp) (ho : o.code ∈ tokenOpCodes) : HandlerKept w o := by
+  cases o
+  all_goals first
+    | exact absurd ho (by decide : ¬ _ ∈ tokenOpCodes)
+    | intro c metas signers ix hCpi sPost hB hInv hPol h22 hSig hRun hScope
   case' depositCollateral =>
     obtain ⟨_, Auth, -, -, source, Pre, ⟨Post, _⟩, ⟨_, lookup, legs⟩⟩ :=
       handleDepositCollateral_complete hB hPol w.hProgNe2022 hRun
@@ -224,7 +230,12 @@ theorem vaultOpsPres (w : TypedWorld) : VaultOpsPres w := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, markets, _⟩ := id hInv
     refine dirtyOK_market Pre.stPresent lookup owner size old ?_ (markets _ _ Pre.stPresent old)
     rw [show mktOf a = _ from read]
-    exact ⟨rfl, rfl, rfl, id⟩
+    exact ⟨rfl, rfl, rfl, id, rfl⟩
+/-- The `vault` field of `WaveHandlers`. -/
+theorem vaultOpsPres (w : TypedWorld) : VaultOpsPres w :=
+  ⟨(vaultOpsKept w _ (by decide)).pres, (vaultOpsKept w _ (by decide)).pres, (vaultOpsKept w _ (by decide)).pres,
+    (vaultOpsKept w _ (by decide)).pres, (vaultOpsKept w _ (by decide)).pres, (vaultOpsKept w _ (by decide)).pres,
+    (vaultOpsKept w _ (by decide)).pres⟩
 
 end Percolator.Verify.PromiseCoreWaveHandlersVault
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCoreWaveHandlersVault."

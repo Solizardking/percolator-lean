@@ -30,7 +30,6 @@ import Percolator.Verify.PromiseCompanionFootprints
 import Percolator.Verify.PromiseInsuranceTxSpecs
 import Percolator.Verify.PromiseCoreKernelFootprints
 import Percolator.Verify.PromiseCoreMatcherFootprints
-import Percolator.Verify.PromiseCoreFullFrame
 import Percolator.Verify.PromiseCoreKernelFwd
 import Percolator.Verify.PromiseCoreTradeFwd
 import Percolator.Verify.PromiseDelayedExitFwdKit
@@ -47,6 +46,7 @@ import Percolator.Verify.PromiseCoreWaveHandlersTradeCore
 import Percolator.Verify.PromiseCoreWaveHandlersTradeMatcher
 import Percolator.Verify.PromiseCoreWaveHandlersLiqFee
 import Percolator.Verify.PromiseCoreWaveHandlersLiq
+import Percolator.Verify.PromiseCoreMktInsLaw
 
 /-!
 # Executive Audit Index — High-Level User Promises (`percolator-lean`)
@@ -79,13 +79,14 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
    backward safety read from one successful run (`PromiseCoreBackwardSafety`, `PromiseCompBackwardSafety`
    with its stack kit `PromiseVaultWithdrawStack`), forward existence of Core Ops 14, 16 (only with
    `totalPosPnl ≠ 0`) and 19 and of the Governance `UnlockVoteCoins` exit (`PromiseCoreWindDownFwd`,
-   `PromiseGovIncRewardFwd` with `PromiseGovIncRewardFwdKit`), handler-success lifts to a certified ELF
-   (`PromiseCertifiedForward`), Token-2022 custody traces relative to `Token2022HandlerPres`
-   (`PromiseToken2022Trace`), and the linked Core CPI run (`PromiseLinkedCoreCpi`).
+   `PromiseGovIncRewardFwd` with `PromiseGovIncRewardFwdKit`), handler-success lifts and `WaveHandlers`-free
+   Core traces on a certified ELF (`PromiseCertifiedForward`), Token-2022 custody traces relative to
+   `Token2022HandlerPres` (`PromiseToken2022Trace`), and the linked Core CPI run (`PromiseLinkedCoreCpi`).
 8. **Serialized-transaction Insurance specs, `#201`** (`PromiseInsuranceTxSpecs`): no `accCallerWritable` premise.
-9. **Core write frames, `#139` and `#178` / `#182`** (20 of 21 opcodes, `Liquidate` open): kernel, trade and
-   matcher-loop walls with the commit lift (`PromiseCoreKernelFootprints`), op 23 (`PromiseCoreMatcherFootprints`),
-   and the opcode-indexed wall and frame statements with the 20-opcode headlines (`PromiseCoreFullFrame`).
+9. **Core market-field frame, `#139` and `#178` / `#182`** (21 of 21 opcodes, `Liquidate` in both modes): the
+   three `core_dispatch_*_21` headlines over `core_dispatch_market_fields_kept` (`PromiseCoreWaveHandlersLiq`),
+   derived from the `WaveHandlers` step proofs of item 16. The kernel and prep-loop write walls and the matcher
+   CPI stack frame those proofs use are in `PromiseCoreKernelFootprints` and `PromiseCoreMatcherFootprints`.
 10. **Core kernel forward layer and `#199`**: success of the leg, reduce, spread and IM-gate kernels
     (`PromiseCoreKernelFwd`), and the `handleTrade` wire with the compiled mode-1 bilateral reduce-only close,
     partial or full on each side, off-mark included (`PromiseCoreTradeFwd`). An off-mark reduce whose payer keeps
@@ -111,8 +112,10 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
     (`PromiseCoreWaveHandlers`), `VaultOpsPres` for ops 6, 7, 8, 9, 21, 24, 25 (`PromiseCoreWaveHandlersVault`),
     `SimpleOpsPres` for ops 0, 2, 4, 5, 14, 16, 19, 22 (`PromiseCoreWaveHandlersSimple`), the leg cranks 10, 13, 17
     (`PromiseCoreWaveHandlersTrade`), op 11 on the trade relation (`PromiseCoreWaveHandlersTradeCore`), op 23
-    (`PromiseCoreWaveHandlersTradeMatcher`), and op 12 with `core_wave_handlers : WaveHandlers w` and the
-    unconditional Core trace corollaries (`PromiseCoreWaveHandlersLiqFee`, `PromiseCoreWaveHandlersLiq`).
+    (`PromiseCoreWaveHandlersTradeMatcher`), and op 12 with `core_wave_handlers : WaveHandlers w`,
+    `core_handler_kept`, and the unconditional Core trace corollaries (`PromiseCoreWaveHandlersLiqFee`,
+    `PromiseCoreWaveHandlersLiq`), plus `MktInsStepLaw` for all 21 opcodes (`core_op_mktInsStepLaw`,
+    `core_dispatch_mktInsStepLaw`) and unconditional insurance LP share conservation (`PromiseCoreMktInsLaw`).
 -/
 
 set_option autoImplicit false
