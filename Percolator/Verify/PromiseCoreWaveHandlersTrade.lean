@@ -8,7 +8,7 @@
   stable `MktRel` (no shortfall written off against the buffer).
   PROVED here:
   * `DM` carries `InsRel` (`AbstractKernelSpecs`) and `keptOf true bad buf`, so every lift below concludes
-    StepBoth InsRel w (keptOf true bad buf)`: `StepFacts`, `MktKept` and `InsRel` on every market.
+    `StepBoth InsRel w (keptOf true bad buf)`: `StepFacts`, `MktKept` and `InsRel` on every market.
     The three handler theorems are `refreshLeg_both`, `claimResolved_both` and `clearDeadLeg_both` (projecting
     via `.rel` to `HandlerRel` and via `.kept` to `HandlerKept`).
   * `commit_quad_tail`: `stepFacts_core` with its vault-ledger clause discharged from the dex clause of `DM`,

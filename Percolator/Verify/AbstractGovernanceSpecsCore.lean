@@ -323,21 +323,11 @@ theorem field_fits {p size off : UInt64} {n : Nat} (valid : SpanValid p size) (f
   grind [SpanValid]
 theorem wspan_of_inSpan {a n y : UInt64} (w : inSpan a n y) : SymExec.WSpan a n.toNat y := by
   grind [SymExec.WSpan, inSpan]
-/-- A byte below the stack top is outside every 32-byte key of a valid record. -/
-theorem below_misses_key {p size off x : UInt64} (valid : SpanValid p size) (keyFit : off.toNat + 32 ≤ size.toNat)
-    (low : x.toNat < STACK_MEM_HI.toNat) : ¬ inSpan (p + off) 32 x := by
-  grind [inSpan, SpanValid]
 /-- `VoteEscrow.get_owner` returns the `owner` field of the typed read and leaves the state unchanged. -/
 theorem get_owner_reads (e : Ptr) (t : SvmState) :
     VoteEscrow.get_owner e t = .ok (VoteEscrow.read t e).owner t := by
   simp only [VoteEscrow.get_owner, VoteEscrow.read, readPubkey, UInt64.add_assoc]
   rfl
-/-- A later field write of `n` bytes at `off'` stays inside its record and misses the 32-byte key at `off`. -/
-theorem field_misses_key {p size off off' x : UInt64} {n : Nat} (valid : SpanValid p size)
-    (keyFit : off.toNat + 32 ≤ size.toNat) (fit : off'.toNat + n ≤ size.toNat)
-    (apart : off'.toNat + n ≤ off.toNat ∨ off.toNat + 32 ≤ off'.toNat) (w : SymExec.WSpan (p + off') n x) :
-    (x.toNat < STACK_MEM_HI.toNat ∨ inSpan p size x) ∧ ¬ inSpan (p + off) 32 x := by
-  grind [SymExec.WSpan, inSpan, SpanValid]
 /-- A key copied into a record field reads back in `s'` as the key at entry, when the key lies in the input
     region outside the record, the handler wrote only inside the record, and the writes after the copy (`W₂`)
     stayed below the stack top or inside the record and missed the field. -/

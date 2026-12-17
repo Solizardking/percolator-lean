@@ -71,6 +71,23 @@ theorem allocated {payer acc sysProg : AccountView} {progId k1 k2 buf : Ptr} {ta
   have quiet : mid.cpiTrace = s.cpiTrace := hpost ▸ derivePda_trace ⟨by omega, hHi⟩ derive
   exact ⟨hsysProg, atCanonicalPda (len := len) hF₁ hHi hderivePda hreq, fun x high _ =>
     input_mem_kept hF₁ hHi x (by omega), quiet, quiet ▸ allocTail_system_only (Nat.le_trans (by omega) hstack.1) tail⟩
+theorem drainClosedAccount_effect {acc dest : AccountView} {s s' : SvmState}
+    (h : drainClosedAccount acc dest s = .ok () s')
+    (hAccLam : (acc + ABI.accLamportsOffset).toNat + 8 ≤ 2 ^ 64)
+    (hDestLam : (dest + ABI.accLamportsOffset).toNat + 8 ≤ 2 ^ 64)
+    (hMagic : (dataPtr acc).toNat + 4 ≤ 2 ^ 64)
+    (hAccMagicDisj : spansDisjoint (acc + ABI.accLamportsOffset) 8 (dataPtr acc) 4)
+    (hLamDisj : spansDisjoint (acc + ABI.accLamportsOffset) 8 (dest + ABI.accLamportsOffset) 8)
+    (hDestMagicDisj : spansDisjoint (dest + ABI.accLamportsOffset) 8 (dataPtr acc) 4) :
+    s'.readU32 (dataPtr acc) = DEAD_MAGIC ∧
+    s'.readU64 (acc + ABI.accLamportsOffset) = 0 ∧
+    s'.readU64 (dest + ABI.accLamportsOffset) =
+      s.readU64 (dest + ABI.accLamportsOffset) + s.readU64 (acc + ABI.accLamportsOffset) := by
+  unfold drainClosedAccount at h
+  svm_symexec h
+  have _redundant := hAccMagicDisj
+  rw [← UInt64.add_zero (dataPtr acc)] at hDestMagicDisj ⊢
+  exact ⟨by svm_frame_close, by svm_frame_close, by svm_frame_close⟩
 abbrev DrainTargetChoice (_s : SvmState) (owner dest target : AccountView) (_ownerIdx : UInt8) : Prop :=
   target = dest ∨ target = owner
 /-- What a successful `FinalizeProposal` checked in `s` and wrote in `s'`. -/

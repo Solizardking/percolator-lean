@@ -11,7 +11,7 @@
     (the vault post-state includes `splCloseAuthOpt = 0`). `StepKept w F` is `StepFacts` together with the
     market-field frame `MktKept w.progId F (o == .closeAccount)`: every `w.progId`-owned `Market` of the pre-state,
     of any DEX, is still such a `Market` with the fields `F` unchanged, or (only when `o = .closeAccount`) retired.
-    afterwards retired or still such a `Market` with the same `F`. `F` is any function of the market record.
+    `F` is any function of the market record.
   DEFINED here for the 21 handler proofs: `keptOf orc bad buf` (the oracle fields `markPrice`, `lastOracleSlot`,
   `kLong`, `kShort`, then `cumBadDebtPaid`, then `buffer`, each only when its flag is set), `opKept ix o` (the
   flags of opcode `o`, #139 and #178 / #182), `HandlerKept w o` (`HandlerPres w o` with `StepKept` for

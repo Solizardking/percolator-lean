@@ -14,12 +14,12 @@ gap list are in [`PROOFS.md`](PROOFS.md). The user-facing summary is [`README.md
 - **Arithmetic**: a closed fact about `Nat`/`UInt64` formulas.
 - **Witness**: one concrete inhabited case.
 
-The implementation is `13,098` lines in `18` files. The proof stack is `93` files and `38,044` lines in
-`Percolator/Verify/`: four layers of `17,370`, `2,097`, `11,734` and `6,552` lines plus a `291`-line hygiene
-driver. The build-time `TypedHygieneCheck` audit reported `9,454`
-theorems (`8,978` under `Percolator.Verify.`, `476` under `Percolator.Core.Kernels.Specs.`) using only
-`[propext, Classical.choice, Quot.sound]` (verified on this tree, 811/811 jobs). Lean `v4.36.0` checks the proofs
-against the program on the pinned `lean-svm` revision `7dc0f9353f372804b4a6a4f731a4833519a32b19`.
+The implementation is `13,098` lines in `18` files. The proof stack is `93` files and `38,051` lines in
+`Percolator/Verify/`: four layers of `17,377`, `2,097`, `11,734` and `6,552` lines plus a `291`-line hygiene
+driver. The build-time `TypedHygieneCheck` audit reported `9,461`
+theorems (`8,985` under `Percolator.Verify.`, `476` under `Percolator.Core.Kernels.Specs.`) using only
+`[propext, Classical.choice, Quot.sound]` (verified on this tree, 813/813 jobs). Lean `v4.36.0` checks the proofs
+against the program on the pinned `lean-svm` revision `3a065765105f62de10a5e573ae94706f78873771`.
 
 **This stack replaced a much larger one and proves less on compiled code.** Whole-trace invariants of the compiled Core
 rest on the per-handler interface `WaveHandlers`, which is proved for all 21 opcodes
@@ -50,7 +50,7 @@ narrowly scoped single transactions (G3). Section 4 says exactly what is missing
 | Item | Status | Boundary |
 |---|---|---|
 | Lean 4 kernel, build hygiene | `[propext, Classical.choice, Quot.sound]` only | [`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) audits the two prefixes `Percolator.Verify.` and `Percolator.Core.Kernels.Specs.`, private declarations included. Its vacuity check is a syntactic heuristic. |
-| `lean-svm` pin | `7dc0f9353f372804b4a6a4f731a4833519a32b19` | Runtime model: `SvmState`, serialization, `commitTx`, CPI, SPL Token v1 and Token-2022 rules, PDA derivation, `ProgramMachine`. |
+| `lean-svm` pin | `3a065765105f62de10a5e573ae94706f78873771` | Runtime model: `SvmState`, serialization, `commitTx`, CPI, SPL Token v1 and Token-2022 rules, PDA derivation, `ProgramMachine`. |
 | `--certify` | 13 ELFs in `scripts/build-and-test.sh` (12 indexed targets + `noop.so`) | Compiler validators run at build time. In Lean the 12 bridges stay conditional (§1.4). |
 | `TypedWorld` assumptions | Structure fields of [`TypedWorld`](Percolator/Verify/TypedChainComposition.lean#L309) | Off-curve vault PDA, scoped seed uniqueness, signer policy. |
 | Named hypotheses | `RefinesStep`, `RefinesStutterStep`, `Token2022HandlerPres`, `CoreRely` (on steps of the five CPI-bearing companions in the compiled eight-program traces), CPI contracts, the exit-game relies `ProgressEnv` and `Env` (`ValueEnv`) | Undischarged. See §4. `WaveHandlers` (G1) and Core `MktInsStepLaw` (G5) are proved (under per-step premises). |
@@ -194,7 +194,7 @@ literal conjunctions.
 | `PercolatorVault` | Authority pins; fresh receipt needs a signer; NAV-bounded deposit and withdraw (stated over untied intermediate states); rows 20 to 23. `CancelWithdraw` needs the receipt owner's signature ([`pvCancel_requires_owner_signer`](Percolator/Verify/PromiseCompBackwardSafety.lean#L242)). `RequestWithdrawVault` (on an open portfolio whose leg scan passes) and `CancelWithdrawVault` succeed ([`vault_request_withdraw_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L488), [`vault_cancel_withdraw_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L669), forward); no `WithdrawVault` has a forward theorem. Four queue and admin handlers have no theorem. | [`percolatorVault_init_pins_authorities`](Percolator/Verify/AbstractCompanionSuite.lean#L513), [`percolatorVault_fresh_receipt_requires_signer`](Percolator/Verify/TypedCompanionFixes.lean#L136), [`percolatorVault_deposit_withdraw_nav_bounds`](Percolator/Verify/AbstractCompanionSuite.lean#L740) |
 | `InsuranceModule` | Rows 18 and 19; exact payout; timer gate; market-id binding. `RequestWithdraw` and `CancelWithdraw` succeed for insurance and buffer pools ([`ins_buf_request_withdraw_exists`](Percolator/Verify/PromiseInsBufDelayedExitFwd.lean#L322), [`ins_buf_cancel_exists`](Percolator/Verify/PromiseInsBufDelayedExitFwd.lean#L237), forward); the delayed `Withdraw` has no forward theorem. | [`compiled_withdraw_exact_payout`](Percolator/Verify/AbstractInsuranceSpecs.lean#L766), [`compiled_withdraw_timer_gate`](Percolator/Verify/AbstractInsuranceSpecs.lean#L761), [`compiled_deposit_binds_marketId`](Percolator/Verify/AbstractInsuranceSpecs.lean#L476) |
 | `RewardModule` | Init pins; virtual-bid cap; bid and claim signer/epoch/receipt checks stated for account witnesses that are not bound to the instruction's parsed accounts; payouts fit the pool as pure arithmetic over the payout formulas; unsafe Token-2022 mint extensions rejected. | [`rewardModule_init_pins_authorities`](Percolator/Verify/TypedRewardModuleSpecs.lean#L131), [`rewardModule_virtBids_rejects_overcap`](Percolator/Verify/TypedCompanionFixes.lean#L149), [`rewardModule_deposit_claim_conserved`](Percolator/Verify/TypedRewardModuleSpecs.lean#L39), [`rewardModule_token2022_rejects_unsafe_extensions`](Percolator/Verify/TypedCompanionFixes.lean#L289) |
-| `GovernanceModule` | Lock credits the exact amount; a vote keeps principal and sets lock to `max(oldUnlock, votingEnd)`; unlock is owner-only; the only token CPIs are the escrow transfers (`AllocVoteRecord` also invokes the System program). | [`gov_lock_credits_exact_amount`](Percolator/Verify/AbstractGovernanceSpecs.lean#L296), [`gov_castVote_no_double_vote_and_locks_past_end`](Percolator/Verify/AbstractGovernanceSpecs.lean#L161), [`gov_unlock_owner_only_and_disjoint_from_voting`](Percolator/Verify/AbstractGovernanceSpecs.lean#L202), [`gov_no_mint_authority_or_treasury`](Percolator/Verify/AbstractGovernanceSpecs.lean#L541) |
+| `GovernanceModule` | Lock credits the exact amount; a vote keeps principal and sets lock to `max(oldUnlock, votingEnd)`; unlock is owner-only; the only token CPIs are the escrow transfers (`AllocVoteRecord` also invokes the System program). | [`gov_lock_credits_exact_amount`](Percolator/Verify/AbstractGovernanceSpecs.lean#L313), [`gov_castVote_no_double_vote_and_locks_past_end`](Percolator/Verify/AbstractGovernanceSpecs.lean#L178), [`gov_unlock_owner_only_and_disjoint_from_voting`](Percolator/Verify/AbstractGovernanceSpecs.lean#L219), [`gov_no_mint_authority_or_treasury`](Percolator/Verify/AbstractGovernanceSpecs.lean#L558) |
 | `IncentivesModule` | Per-pool claim cap; global issuance within the schedule; the only token CPI is the capped mint; governance changes are timelocked and vetoable. | [`incentives_claimEpoch_strictly_bounded`](Percolator/Verify/AbstractIncentivesSpecs.lean#L179), [`incentives_target_indexed_global_issuance`](Percolator/Verify/AbstractIncentivesSpecs.lean#L1618), [`incentives_only_cpi_is_capped_mint`](Percolator/Verify/AbstractIncentivesSpecs.lean#L896), [`incentives_applyGov_rejects_vetoed`](Percolator/Verify/AbstractIncentivesSpecs.lean#L1245) |
 
 Scope notes:

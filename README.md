@@ -13,22 +13,22 @@ Companion programs provide quoting, pooled liquidity, oracles, incentives and vo
 
 ## What is proved, in one page
 
-The implementation is `13,098` lines of Lean. The proof stack is **`93` files and `38,044` lines** in
+The implementation is `13,098` lines of Lean. The proof stack is **`93` files and `38,051` lines** in
 [`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`11.0x` smaller). It
 is organised so that a person can audit it top-down:
 
 | Layer | Files | LOC | What it contains |
 |---|---:|---:|---|
-| **0. Compiled handler & kernel specs** | `31` | `17,370` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
+| **0. Compiled handler & kernel specs** | `31` | `17,377` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
 | **1. Certified ELF bridges** | `15` | `2,097` | For each of the 12 `--certify` ELF targets: what a certified artifact would imply. Conditional |
 | **2. Core user promises** | `25` | `11,734` | A readable ledger model of Core with the user promises proved on it, compiled Core summaries, compiled backward safety (`#200`), two write-frame files (`#139`, `#178` / `#182`), forward existence of seven single Core transactions (Ops 7, 10, 13, 14, 16, 17, 19) and of the mode-1 reduce-only `Trade` (`#199`), the eight files that prove `WaveHandlers` for all 21 opcodes (`#200` G1) and the 21-opcode market-field frames (`#139`, `#178` / `#182`), and `MktInsStepLaw` across all 21 opcodes (`#206` row E / G5) |
 | **3. Companion & 6-program promises** | `20` | `6,552` | LP exit games, companion promise bundles, a six-program composition model, the compiled `#200` / `#176` files (backward safety, matcher footprints, the eight-program rely-guarantee assembly, exit queues), and the `#201` serialized-transaction insurance file |
 
 The remaining two files are the hygiene driver (`291` lines). The build-time audit in
-[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `9,454`
-theorems (`8,978` under `Percolator.Verify.` and `476` under `Percolator.Core.Kernels.Specs.`) depending only
+[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `9,461`
+theorems (`8,985` under `Percolator.Verify.` and `476` under `Percolator.Core.Kernels.Specs.`) depending only
 on `[propext, Classical.choice, Quot.sound]` (measured on this tree by `lake build --wfail Percolator
-Percolator.Verify.TypedHygieneCheck`, 811/811 jobs). Start reading at
+Percolator.Verify.TypedHygieneCheck`, 813/813 jobs). Start reading at
 [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
 
 **Read this before relying on any promise below.** The smaller stack is easier to audit, and it proves *less*
@@ -271,8 +271,8 @@ redirect future incentives within the implemented schedule. Governance cannot wi
 capital or insurance, and holds no incentive mint authority.
 
 **Proof boundary (Compiled):**
-[No mint/treasury authority; only token CPIs are the escrow transfers](Percolator/Verify/AbstractGovernanceSpecs.lean#L541)
-· [Owner-signed unlock](Percolator/Verify/AbstractGovernanceSpecs.lean#L202) ·
+[No mint/treasury authority; only token CPIs are the escrow transfers](Percolator/Verify/AbstractGovernanceSpecs.lean#L558)
+· [Owner-signed unlock](Percolator/Verify/AbstractGovernanceSpecs.lean#L219) ·
 [Open epochs protected](Percolator/Verify/AbstractIncentivesSpecs.lean#L546). `AllocVoteRecord` also invokes the
 System program, a non-token CPI. Unlock liveness is proved on an escrow model (vote while open, then wait out the lock).
 On compiled code one transaction has a forward theorem: an owner-signed `UnlockVoteCoins` of the full staked amount
@@ -479,7 +479,7 @@ A one-epoch delay can leave little notice; it does not guarantee time to unwind.
 [Timelock](Percolator/Verify/AbstractIncentivesSpecs.lean#L499) ·
 [Open epochs](Percolator/Verify/AbstractIncentivesSpecs.lean#L546) ·
 [Veto](Percolator/Verify/AbstractIncentivesSpecs.lean#L1245) ·
-[Veto threshold](Percolator/Verify/AbstractGovernanceSpecs.lean#L120)
+[Veto threshold](Percolator/Verify/AbstractGovernanceSpecs.lean#L137)
 
 **20. What happens to my voting tokens?** *(Compiled; Model for liveness.)* A vote keeps recorded principal and
 sets its lock to exactly `max(oldUnlock, votingEnd)` (extending up to `votingEnd` while preserving any existing
@@ -490,8 +490,8 @@ zero-fee exit of the full principal. On compiled code, an owner-signed `UnlockVo
 slot is reached and pays the full stake to the designated token account, from a staked pre-state that is a premise
 ([Compiled unlock](Percolator/Verify/PromiseGovIncRewardFwd.lean#L264)). Stake and vote are not
 composed with it, and nothing proves that account is the owner's. There is no token-valuation guarantee.
-[Voting](Percolator/Verify/AbstractGovernanceSpecs.lean#L161) ·
-[Unlock checks](Percolator/Verify/AbstractGovernanceSpecs.lean#L202) ·
+[Voting](Percolator/Verify/AbstractGovernanceSpecs.lean#L178) ·
+[Unlock checks](Percolator/Verify/AbstractGovernanceSpecs.lean#L219) ·
 [Escrow exit game (Model)](Percolator/Verify/PromiseGovernanceAndIncentives.lean#L96) ·
 [Bundle](Percolator/Verify/PromiseGovernanceAndIncentives.lean#L165)
 
@@ -790,7 +790,7 @@ vacuity check is a syntactic heuristic, not a semantic proof of non-vacuity.
 ## Quickstart: build, test and verify
 
 Use the Lean toolchain in [lean-toolchain](lean-toolchain) and Rust/Cargo for [svm-runner](svm-runner). Lake
-pins **`lean-svm` revision `7dc0f9353f372804b4a6a4f731a4833519a32b19`** in [lakefile.toml](lakefile.toml) and
+pins **`lean-svm` revision `3a065765105f62de10a5e573ae94706f78873771`** in [lakefile.toml](lakefile.toml) and
 [lake-manifest.json](lake-manifest.json). Run commands from the repository root.
 
 ```bash
