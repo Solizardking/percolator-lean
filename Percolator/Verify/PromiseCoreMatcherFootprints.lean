@@ -13,7 +13,7 @@
   ASSUMED: 256 bytes of stack room, and for each passed account that its cursor lies in account memory and its
   header, data and growth room do not wrap.
   NOT proved here: anything about account memory updates, the values the trade writes or the matcher's quotes.
-  The handler-level statement is `tradeWithMatcher_pres` in `PromiseCoreWaveHandlersTradeMatcher`.
+  The handler-level statement is `tradeWithMatcher_both` in `PromiseCoreWaveHandlersTradeMatcher`.
 -/
 import Percolator.Verify.PromiseCoreKernelFootprints
 import Percolator.Verify.TypedChainComposition

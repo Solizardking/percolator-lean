@@ -34,13 +34,13 @@
     pre-state, the committed chain satisfies `StepBoth InsRel` for `keptOf true true true`. Its pieces: `mkt_ok`,
     `mkt_ins`, `pfl_ok` (`DirtyOK` for a committed market or portfolio slot) and the ledger tail `commit_quad_tail`
     of `PromiseCoreWaveHandlersTrade`.
-  * `trade_both : HandlerBoth InsRel w .trade` (`trade_rel`, `trade_pres`) for every `TypedWorld`, in every mode
+  * `trade_both : HandlerBoth InsRel w .trade` (`.rel` and `.kept`) for every `TypedWorld`, in every mode
     (0, 1, 2, 3 through `tradeCore`, 4 through `tradeNettedCore`).
   ASSUMED: the layout `QF Q` (the four records are valid spans, pairwise disjoint) by every lift, rule and
   kernel theorem. By `sync_rule`, `settle_rule`, `debit_rule`, `credit_rule`, `bilat_rule`: the legs they touch
   are active in the pre-state (the callers get this from `findLegLoop` / `findOrAllocLegSlot`). By the two
   kernel theorems: stack room (2048 bytes for `tradeCore`, 6400 for `tradeNettedCore`) and a stack pointer at or
-  below `STACK_MEM_HI`. By the commit lemmas: the premises in their statements. By `trade_pres`:
+  below `STACK_MEM_HI`. By the commit lemmas: the premises in their statements. By `trade_both`:
   nothing beyond the premises of `HandlerPres` itself.
   NOT PROVED: `settleAndRefreshLeg` with `allowBankrupt = true` (liquidation), which `tradeCore` never calls.
   The other five fields of `TradeOpsPres`: opcode 23 is in `PromiseCoreWaveHandlersTradeMatcher`, and
@@ -635,12 +635,12 @@ theorem mkt_ok (hInv : w.Inv c) {n : Nat} {b : TxSlotBundle c metas signers ix w
     (nd : b.nonDup i = true) {m : ChainAcct} {sPost : SvmState}
     (hm : c.accts (b.key i) = some m) (isM : IsMktAcct w.progId m) (rb : TxCommitFrame.SlotReadback b sPost i)
     (inv : MktGlobalInv (Market.read b.sPre (b.dataPtr i.val)) → MktGlobalInv (Market.read sPost (b.dataPtr i.val)))
-    {φ : Type} {F : Market → φ}
+    {φ : Type} {F : Market → φ} {canRetire : Bool}
     (keep : ((Market.read sPost (b.dataPtr i.val)).magic, (Market.read sPost (b.dataPtr i.val)).dex,
         mktFrozenFields (Market.read sPost (b.dataPtr i.val)), F (Market.read sPost (b.dataPtr i.val))) =
       ((Market.read b.sPre (b.dataPtr i.val)).magic, (Market.read b.sPre (b.dataPtr i.val)).dex,
         mktFrozenFields (Market.read b.sPre (b.dataPtr i.val)), F (Market.read b.sPre (b.dataPtr i.val)))) :
-    DirtyOK w F c (commitTx c metas signers sPost) (b.key i) := by
+    DirtyOK w F canRetire c (commitTx c metas signers sPost) (b.key i) := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hMk, _⟩ := id hInv
   have fm := acctFit b hm isM.2.1
   have mR : mktOf m = Market.read b.sPre (b.dataPtr i.val) := accountEq b hm ▸ Market.readBytes_eq_read_pre b nd fm
@@ -680,8 +680,8 @@ theorem not_sized {k : Pubkey} {x a : ChainAcct} {sz : UInt64} (hx : c.accts k =
 theorem pfl_ok (hInv : w.Inv c) {n : Nat} {b : TxSlotBundle c metas signers ix w.progId n} {i : Fin n}
     (nd : b.nonDup i = true) {a : ChainAcct} {sPost : SvmState}
     (ha : c.accts (b.key i) = some a) (isA : IsPflAcct w.progId a) (rb : TxCommitFrame.SlotReadback b sPost i)
-    (pp : PP b.sPre sPost (b.dataPtr i.val)) {φ : Type} {F : Market → φ} :
-    DirtyOK w F c (commitTx c metas signers sPost) (b.key i) := by
+    (pp : PP b.sPre sPost (b.dataPtr i.val)) {φ : Type} {F : Market → φ} {canRetire : Bool} :
+    DirtyOK w F canRetire c (commitTx c metas signers sPost) (b.key i) := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hPf⟩ := id hInv
   have fp := acctFit b ha isA.2.1
   obtain ⟨hR, lR, -⟩ := portfolioLayout.readBytes_pre b nd fp
@@ -880,7 +880,5 @@ theorem trade_both (w : TypedWorld) : HandlerBoth InsRel w .trade := by
     revert x
     foot_sub [UInt64.toNat_sub _ mktArr, UInt64.toNat_sub _ freshCtx, UInt64.toNat_sub _ args]
 
-theorem trade_rel (w : TypedWorld) : HandlerRel InsRel w .trade := (trade_both w).rel
-theorem trade_pres (w : TypedWorld) : HandlerKept w .trade := (trade_both w).kept
 end Percolator.Verify.PromiseCoreWaveHandlersTradeCore
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCoreWaveHandlersTradeCore."

@@ -362,7 +362,7 @@ structure CoreOut (w : TypedWorld) (bad buf : Bool) (b : TxSlotBundle c metas si
     (c.accts k = none → ∀ a, (commitTx c metas signers post).accts k = some a →
       a.owner = Pubkey.zero ∧ a.data.size = 0)
   dirty : ∀ i : Fin n, i.val ≤ 2 ∨ i = q →
-    DirtyOK w (keptOf true bad buf) c (commitTx c metas signers post) (b.key i)
+    DirtyOK w (keptOf true bad buf) false c (commitTx c metas signers post) (b.key i)
   ins : ∀ a a', c.accts (b.key (Fin.castLE h7 1)) = some a →
     (commitTx c metas signers post).accts (b.key (Fin.castLE h7 1)) = some a' → InsRel (mktOf a) (mktOf a')
   dex : ∃ d', (commitTx c metas signers post).accts (b.key (Fin.castLE h7 0)) = some d' ∧ IsDexAcct w.progId d' ∧
@@ -496,7 +496,7 @@ theorem liq_fee_commit {hCpi : VerifyCpiHandler} {sF sC sPost : SvmState} {fee :
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     omega
   have viaCore (tok : ∀ i : Fin 7, i = 5 ∨ i = 3 →
-      DirtyOK w (keptOf true bad buf) c (commitTx c metas signers sPost) (b7.key i)) :=
+      DirtyOK w (keptOf true bad buf) false c (commitTx c metas signers sPost) (b7.key i)) :=
     stepFacts_core (o := .liquidate) hInv (fun k => ∃ i : Fin n, i.val ∈ [0, 1, 2, q.val, 5, 3] ∧ k = b.key i)
       (fun k a nk ha => ⟨a, (core.others k fun i hi e => nk ⟨i, hi, e⟩).1 a ha, rfl, rfl⟩)
       (fun k nk hn => (core.others k fun i hi e => nk ⟨i, hi, e⟩).2 hn) (by

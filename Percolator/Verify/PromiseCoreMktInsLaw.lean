@@ -18,8 +18,9 @@
     - 9 (`WithdrawInsurance`): the signer branch of the law, `insuranceAuth` is nonzero and signs.
   * `core_dispatch_mktInsStepLaw`: the same for a successful `Core.dispatch`, 21 of 21 opcodes, no opcode excluded.
   * `CompiledInsStep`, `ins_lp_share_conservation_unconditional_core`: on any interleaving of serialized
-    InsuranceModule `Deposit` / `Withdraw` transactions and committed `Core.dispatch` transactions, a live final
-    ledger has `S > 0` and `(I₀ + F₀) * S ≤ (I + F) * S₀`. No step assumes `MktInsStepLaw`.
+    InsuranceModule `Deposit` / `Withdraw` transactions and committed `Core.dispatch` transactions started with
+    `0 < S₀` and `resolved₀ = true → F₀ = 0`, any live final ledger (`b.resolved = false`) has `0 < S` and
+    `(I₀ + F₀) * S ≤ (I + F) * S₀`. No step assumes `MktInsStepLaw`.
   ASSUMED by `core_op_mktInsStepLaw` and `core_dispatch_mktInsStepLaw`: the premises of `HandlerPres`, which are
   `AgaveTxBounds`, `w.Inv c`, `CpiPolicyAgave w.progId hCpi`, `Token2022NoOwnerEscalation w.progId hCpi`,
   `ExtendedSignerOk` and the vault seed scope (`VaultSeedScope`, for dispatch `TxVaultScope`).
@@ -40,7 +41,6 @@ open Percolator.Verify.PromiseCoreWaveHandlers Percolator.Verify.PromiseCoreWave
 open Percolator.Verify.PromiseCoreWaveHandlersTrade Percolator.Verify.PromiseCoreWaveHandlersTradeCore
 open Percolator.Verify.PromiseCoreWaveHandlersTradeMatcher Percolator.Verify.PromiseCoreWaveHandlersLiq
 open Percolator.Verify.AbstractVaultSpecs Percolator.Verify.AbstractInsuranceSpecs
-open Percolator.Verify.PromiseCoreWaveHandlers (postGen_markets)
 open Percolator.Core.Kernels.Specs (InsRel)
 
 /-! ### Record-level shapes of the law -/
@@ -126,20 +126,20 @@ theorem core_op_mktInsStepLaw (w : TypedWorld) (o : LiveOp) (hB : AgaveTxBounds 
       (m : IsMktAcct w.progId (b.acct 1)) : MktInsStepLaw w.progId signers (b.acct 1) a' :=
     absurd (pre.stSize.symm.trans m.2.1) (by decide)
   cases o
-  case initDex => exact rel law_of_insRel (initDex_rel w)
-  case createMarket => exact rel law_of_insRel (createMarket_rel w)
-  case updateOracle => exact rel law_of_insRel (updateOracle_rel w)
-  case initPortfolio => exact rel law_of_insRel (initPortfolio_rel w)
-  case startWindDown => exact rel law_of_insRel (startWindDown_rel w)
-  case resolveMarket => exact rel law_of_resolveRel (resolveMarket_rel w)
-  case closeAccount => exact rel law_of_insRel (closeAccount_rel w)
-  case setPortfolioMatcher => exact rel law_of_insRel (setPortfolioMatcher_rel w)
-  case refreshLeg => exact rel law_of_insRel (refreshLeg_rel w)
-  case trade => exact rel law_of_insRel (trade_rel w)
-  case liquidate => exact rel law_of_insRel (liquidate_rel w)
-  case clearDeadLeg => exact rel law_of_insRel (clearDeadLeg_rel w)
-  case claimResolved => exact rel law_of_insRel (claimResolved_rel w)
-  case tradeWithMatcher => exact rel law_of_insRel (tradeWithMatcher_rel w)
+  case initDex => exact rel law_of_insRel (initDex_both w).rel
+  case createMarket => exact rel law_of_insRel (createMarket_both w).rel
+  case updateOracle => exact rel law_of_insRel (updateOracle_both w).rel
+  case initPortfolio => exact rel law_of_insRel (initPortfolio_both w).rel
+  case startWindDown => exact rel law_of_insRel (startWindDown_both w).rel
+  case resolveMarket => exact rel law_of_resolveRel (resolveMarket_both w).rel
+  case closeAccount => exact rel law_of_insRel (closeAccount_both w).rel
+  case setPortfolioMatcher => exact rel law_of_insRel (setPortfolioMatcher_both w).rel
+  case refreshLeg => exact rel law_of_insRel (refreshLeg_both w).rel
+  case trade => exact rel law_of_insRel (trade_both w).rel
+  case liquidate => exact rel law_of_insRel (liquidate_both w).rel
+  case clearDeadLeg => exact rel law_of_insRel (clearDeadLeg_both w).rel
+  case claimResolved => exact rel law_of_insRel (claimResolved_both w).rel
+  case tradeWithMatcher => exact rel law_of_insRel (tradeWithMatcher_both w).rel
   case depositCollateral =>
     obtain ⟨b, -, -, -, -, pre, pg, -⟩ := handleDepositCollateral_complete hB hPol ne run
     exact postGen_law pre pg.1 (fun _ m _ => pfl pre m) ha ha'

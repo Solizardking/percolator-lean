@@ -9,7 +9,8 @@
   * `stepFacts_core`: a committed run satisfies `StepKept w F` when every account outside a dirty key set keeps
     owner and bytes, each dirty key has a `DirtyOK w F` certificate, and the DEX and vault post-states are given
     (the vault post-state includes `splCloseAuthOpt = 0`). `StepKept w F` is `StepFacts` together with the
-    market-field frame `MktKept w.progId F`: every `w.progId`-owned `Market` of the pre-state, of any DEX, is
+    market-field frame `MktKept w.progId F (o == .closeAccount)`: every `w.progId`-owned `Market` of the pre-state,
+    of any DEX, is still such a `Market` with the fields `F` unchanged, or (only when `o = .closeAccount`) retired.
     afterwards retired or still such a `Market` with the same `F`. `F` is any function of the market record.
   DEFINED here for the 21 handler proofs: `keptOf orc bad buf` (the oracle fields `markPrice`, `lastOracleSlot`,
   `kLong`, `kShort`, then `cumBadDebtPaid`, then `buffer`, each only when its flag is set), `opKept ix o` (the
@@ -64,13 +65,14 @@ def keptOf (orc bad buf : Bool) (m : Market) : Kept :=
   (if orc then some (oracleF m) else none, if bad then some m.cumBadDebtPaid else none,
     if buf then some m.buffer else none)
 /-- Every account that is an initialised `pid`-owned `Market` in `c` is in `c'` either still such a `Market` with
-    the same `F`, or a retired account. No DEX link is required of the market. -/
-def MktKept {α : Type} (pid : Pubkey) (F : Market → α) (c c' : AccountDb) : Prop :=
+    the same `F`, or (only when `canRetire` is true) a retired account. No DEX link is required of the market. -/
+def MktKept {α : Type} (pid : Pubkey) (F : Market → α) (canRetire : Bool) (c c' : AccountDb) : Prop :=
   ∀ k a, c.accts k = some a → IsMktAcct pid a →
-    ∃ a', c'.accts k = some a' ∧ ((IsMktAcct pid a' ∧ F (mktOf a') = F (mktOf a)) ∨ IsRetiredAcct pid a')
-/-- `StepFacts` of a live step together with the market-field frame `MktKept` for the fields `F`. -/
+    ∃ a', c'.accts k = some a' ∧
+      ((IsMktAcct pid a' ∧ F (mktOf a') = F (mktOf a)) ∨ (canRetire = true ∧ IsRetiredAcct pid a'))
+/-- `StepFacts` of a live step together with `MktKept` for `F` and `canRetire = (o == .closeAccount)`. -/
 def StepKept {α : Type} (w : TypedWorld) (F : Market → α) (o : LiveOp) (c c' : AccountDb) : Prop :=
-  StepFacts w (.live o) c c' ∧ MktKept w.progId F c c'
+  StepFacts w (.live o) c c' ∧ MktKept w.progId F (o == .closeAccount) c c'
 /-- The `Market` fields opcode `o` keeps. Opcode 4 (`UpdateOracle`) alone drops the oracle fields, opcode 13
     (`ClearDeadLeg`) drops `cumBadDebtPaid` and `buffer`, opcodes 16, 17, 24 and 25 drop `buffer`, and opcode 12
     (`Liquidate`) keeps `cumBadDebtPaid` and `buffer` exactly when its mode byte `ix[1]` is 1 (takeover). -/
@@ -107,9 +109,6 @@ def HandlerRel (R : Market → Market → Prop) (w : TypedWorld) (o : LiveOp) : 
     ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers →
     o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost →
     w.VaultSeedScope o metas → StepRel R w o c (commitTx c metas signers sPost)
-theorem HandlerRel.pres {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp} (h : HandlerRel R w o) :
-    HandlerPres w o := fun c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope =>
-  (h c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope).1
 /-- `MktsRel R` for a reflexive `R` from a step that keeps the bytes of every key outside `D` and relates the
     market records at the keys of `D`. -/
 theorem MktsRel.of_dirty {R : Market → Market → Prop} (hR : ∀ M, R M M) {pid : Pubkey} {c c' : AccountDb}
@@ -149,7 +148,8 @@ theorem HandlerBoth.rel {R : Market → Market → Prop} {w : TypedWorld} {o : L
 theorem HandlerBoth.pres {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp}
     (h : HandlerBoth R w o) : HandlerPres w o := h.kept.pres
 /-- Everything `StepKept` needs about one rewritten key (market / portfolio / frozen / retired / kept clauses). -/
-structure DirtyOK {α : Type} (w : TypedWorld) (F : Market → α) (c c' : AccountDb) (k : Pubkey) : Prop where
+structure DirtyOK {α : Type} (w : TypedWorld) (F : Market → α) (canRetire : Bool) (c c' : AccountDb)
+    (k : Pubkey) : Prop where
   mkt : ∀ a', c'.accts k = some a' → IsMktAcct w.progId a' → (mktOf a').dex = w.dexKey → MktGlobalInv (mktOf a')
   pfl : ∀ a', c'.accts k = some a' → IsPflAcct w.progId a' → (pflOf a').dex = w.dexKey → PflMmExact a'
   fmkt : ∀ a, c.accts k = some a → IsMktAcct w.progId a → (mktOf a).dex = w.dexKey → ∃ a', c'.accts k = some a' ∧
@@ -157,36 +157,38 @@ structure DirtyOK {α : Type} (w : TypedWorld) (F : Market → α) (c c' : Accou
         ∨ IsRetiredAcct w.progId a')
   fret : ∀ a, c.accts k = some a → IsRetiredAcct w.progId a → ∃ a', c'.accts k = some a' ∧ IsRetiredAcct w.progId a'
   keep : ∀ a, c.accts k = some a → IsMktAcct w.progId a → ∃ a', c'.accts k = some a' ∧
-    ((IsMktAcct w.progId a' ∧ F (mktOf a') = F (mktOf a)) ∨ IsRetiredAcct w.progId a')
+    ((IsMktAcct w.progId a' ∧ F (mktOf a') = F (mktOf a)) ∨ (canRetire = true ∧ IsRetiredAcct w.progId a'))
 /-- Specialize the invariant obligations to the accounts identified by their database lookups. -/
-theorem DirtyOK.of_lookups {α : Type} {w : TypedWorld} {F : Market → α} {c postDb : AccountDb} {k : Pubkey}
-    {pre post : ChainAcct} (old : c.accts k = some pre) (new : postDb.accts k = some post)
+theorem DirtyOK.of_lookups {α : Type} {w : TypedWorld} {F : Market → α} {canRetire : Bool}
+    {c postDb : AccountDb} {k : Pubkey} {pre post : ChainAcct}
+    (old : c.accts k = some pre) (new : postDb.accts k = some post)
     (market : IsMktAcct w.progId post → (mktOf post).dex = w.dexKey → MktGlobalInv (mktOf post))
     (portfolio : IsPflAcct w.progId post → (pflOf post).dex = w.dexKey → PflMmExact post)
     (frozen : IsMktAcct w.progId pre → (IsMktAcct w.progId post ∧ F (mktOf post) = F (mktOf pre) ∧
       ((mktOf pre).dex = w.dexKey →
         (mktOf post).dex = w.dexKey ∧ mktFrozenFields (mktOf post) = mktFrozenFields (mktOf pre))) ∨
-      IsRetiredAcct w.progId post)
-    (retired : IsRetiredAcct w.progId pre → IsRetiredAcct w.progId post) : DirtyOK w F c postDb k := by
+      (canRetire = true ∧ IsRetiredAcct w.progId post))
+    (retired : IsRetiredAcct w.progId pre → IsRetiredAcct w.progId post) : DirtyOK w F canRetire c postDb k := by
   refine ⟨fun _ h => Option.some.inj (new.symm.trans h) ▸ market,
     fun _ h => Option.some.inj (new.symm.trans h) ▸ portfolio, fun a h hm key => ?_,
     fun _ h hr => ⟨post, new, retired (Option.some.inj (old.symm.trans h) ▸ hr)⟩, fun a h hm => ?_⟩
   all_goals cases Option.some.inj (old.symm.trans h)
-  · exact ⟨post, new, (frozen hm).imp_left fun x => ⟨x.1, x.2.2 key⟩⟩
+  · exact ⟨post, new, (frozen hm).imp (fun x => ⟨x.1, x.2.2 key⟩) And.right⟩
   · exact ⟨post, new, (frozen hm).imp_left fun x => ⟨x.1, x.2.1⟩⟩
 /-- A dirty key whose pre/post accounts are not market-sized and whose post account is not portfolio-sized. -/
-theorem DirtyOK.sized {α : Type} {w : TypedWorld} {F : Market → α} {c c' : AccountDb} {k : Pubkey}
+theorem DirtyOK.sized {α : Type} {w : TypedWorld} {F : Market → α} {canRetire : Bool} {c c' : AccountDb} {k : Pubkey}
     {pre post : ChainAcct} (hPre : c.accts k = some pre) (hPost : c'.accts k = some post)
     (hMktPre : pre.data.size ≠ Market.size.toNat)
     (hMktPost : post.data.size ≠ Market.size.toNat) (hPflPost : post.data.size ≠ portfolioLayout.totalSize.toNat)
-    (hRet : IsRetiredAcct w.progId pre → IsRetiredAcct w.progId post) : DirtyOK w F c c' k :=
+    (hRet : IsRetiredAcct w.progId pre → IsRetiredAcct w.progId post) : DirtyOK w F canRetire c c' k :=
   .of_lookups hPre hPost (fun hm => (hMktPost hm.2.1).elim) (fun hp => (hPflPost hp.2.1).elim)
     (fun hm => (hMktPre hm.2.1).elim) hRet
 /-- Dirty-key certificate for an untouched key whose database entry (if present) kept owner and bytes. -/
-theorem DirtyOK.unchanged {α : Type} {w : TypedWorld} {F : Market → α} {c c' : AccountDb} {k : Pubkey} (hInv : w.Inv c)
+theorem DirtyOK.unchanged {α : Type} {w : TypedWorld} {F : Market → α} {canRetire : Bool}
+    {c c' : AccountDb} {k : Pubkey} (hInv : w.Inv c)
     (hKeep : ∀ a, c.accts k = some a → ∃ a', c'.accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data)
     (hKeepN : c.accts k = none → ∀ a', c'.accts k = some a' → a'.owner = Pubkey.zero ∧ a'.data.size = 0) :
-    DirtyOK w F c c' k := by
+    DirtyOK w F canRetire c c' k := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hMk, hPf⟩ := id hInv
   cases hk : c.accts k with
   | none =>
@@ -201,13 +203,13 @@ theorem DirtyOK.unchanged {α : Type} {w : TypedWorld} {F : Market → α} {c c'
         fun hd => ⟨by simpa only [mktOf, data] using hd, by simp only [mktOf, data]⟩⟩)
       fun hr => by simpa only [IsRetiredAcct, owner, data] using hr
 /-- **Core**: a handler rewriting only `DirtyKeys` (with `DirtyOK`) whose DEX + vault post-state matches `hDV`
-    satisfies `StepKept`: `StepFacts`, and every `Market` is retired or keeps the fields `F` of its certificate. -/
+    satisfies `StepKept`: `StepFacts`, and every `Market` keeps `F` or (only on `.closeAccount`) is retired. -/
 theorem stepFacts_core {α : Type} {F : Market → α} (hInv : w.Inv c) (DirtyKeys : Pubkey → Prop)
     (hOth : ∀ k a, ¬ DirtyKeys k → c.accts k = some a →
       ∃ a', (commitTx c metas signers sPost).accts k = some a' ∧ a'.owner = a.owner ∧ a'.data = a.data)
     (hOthN : ∀ k, ¬ DirtyKeys k → c.accts k = none →
       ∀ a', (commitTx c metas signers sPost).accts k = some a' → a'.owner = Pubkey.zero ∧ a'.data.size = 0)
-    (hDirty : ∀ k, DirtyKeys k → DirtyOK w F c (commitTx c metas signers sPost) k)
+    (hDirty : ∀ k, DirtyKeys k → DirtyOK w F (o == .closeAccount) c (commitTx c metas signers sPost) k)
     (hDV : ∀ dA vA, c.accts w.dexKey = some dA → c.accts w.vaultKey = some vA → IsDexAcct w.progId dA →
       (dexOf dA).vaultPda = w.vaultKey → DexBucketsConserved (dexOf dA) → vA.isInitSplTokenV1 →
       vA.splMint = (dexOf dA).quoteMint → vA.splOwner = w.vaultKey → vA.splDelegateOpt = 0 →
@@ -224,7 +226,7 @@ theorem stepFacts_core {α : Type} {F : Market → α} (hInv : w.Inv c) (DirtyKe
   obtain ⟨dA, vA, hD, hDl, hVk, hBk, hV, hVi, hMint, hOwn, hDel, hCls, hBack, -, -⟩ := id hInv
   obtain ⟨dA', vA', hD', hDxl, hVk', hBk', hQm', hV', hVi', hMint', hOwn', hDel', hCls', hBack', hLed, hMono⟩ :=
     hDV dA vA hD hV hDl hVk hBk hVi hMint hOwn hDel hCls hBack
-  have checked (k : Pubkey) : DirtyOK w F c (commitTx c metas signers sPost) k := by
+  have checked (k : Pubkey) : DirtyOK w F (o == .closeAccount) c (commitTx c metas signers sPost) k := by
     by_cases hd : DirtyKeys k
     · exact hDirty k hd
     · exact DirtyOK.unchanged hInv (hOth k · hd) (hOthN k hd)
@@ -240,26 +242,26 @@ theorem stepFacts_core {α : Type} {F : Market → α} (hInv : w.Inv c) (DirtyKe
 def MktKeep {α : Type} (F : Market → α) (m' m : Market) : Prop :=
   m'.dex = m.dex ∧ mktFrozenFields m' = mktFrozenFields m ∧ m'.magic = m.magic ∧
     (MktGlobalInv m → MktGlobalInv m') ∧ F m' = F m
-theorem dirtyOK_market {α : Type} {w : TypedWorld} {F : Market → α} {c c' : AccountDb} {k : Pubkey}
+theorem dirtyOK_market {α : Type} {w : TypedWorld} {F : Market → α} {canRetire : Bool} {c c' : AccountDb} {k : Pubkey}
     {pre post : ChainAcct} (hPre : c.accts k = some pre) (hPost : c'.accts k = some post)
     (hO : post.owner = pre.owner) (hsz : post.data.size = pre.data.size) (hIs : IsMktAcct w.progId pre)
     (hKeep : MktKeep F (mktOf post) (mktOf pre))
-    (hGI : (mktOf pre).dex = w.dexKey → MktGlobalInv (mktOf pre)) : DirtyOK w F c c' k :=
+    (hGI : (mktOf pre).dex = w.dexKey → MktGlobalInv (mktOf pre)) : DirtyOK w F canRetire c c' k :=
   .of_lookups hPre hPost (fun _ key => hKeep.2.2.2.1 (hGI (hKeep.1 ▸ key)))
     (absurd · (not_pfl (hsz.trans hIs.2.1)))
     (fun _ => Or.inl ⟨⟨hO.trans hIs.1, hsz.trans hIs.2.1, hKeep.2.2.1.trans hIs.2.2⟩, hKeep.2.2.2.2,
       fun key => ⟨hKeep.1.trans key, hKeep.2.1⟩⟩)
     (absurd · (not_retired hIs.2.2))
 /-- Portfolio state slot rewritten by a typed header update `au` keeping DEX link, `totalLockedMm`, and all legs. -/
-theorem dirtyOK_portfolio_upd {α : Type} {w : TypedWorld} {F : Market → α} {c c' : AccountDb} {k : Pubkey}
-    {pre post : ChainAcct} (hInv : w.Inv c) (hPre : c.accts k = some pre)
+theorem dirtyOK_portfolio_upd {α : Type} {w : TypedWorld} {F : Market → α} {canRetire : Bool} {c c' : AccountDb}
+    {k : Pubkey} {pre post : ChainAcct} (hInv : w.Inv c) (hPre : c.accts k = some pre)
     (hPost : c'.accts k = some post) (hsz : post.data.size = pre.data.size)
     (hOwn : pre.owner = w.progId) (hSize : pre.data.size = portfolioLayout.totalSize.toNat)
     (hMag : byteArrayReadU32 pre.data 0 = MAGIC_PORTFOLIO) {au : PortfolioHeader → PortfolioHeader}
     (hAu : ∀ p, (au p).dex = p.dex ∧ (au p).totalLockedMm = p.totalLockedMm)
     (har : PortfolioHeader.readBytes post.data = au (PortfolioHeader.readBytes pre.data))
     (hLeg : ∀ j : Nat, j < 8 → portfolioLayout.readSlotBytes post.data j = portfolioLayout.readSlotBytes pre.data j) :
-    DirtyOK w F c c' k := by
+    DirtyOK w F canRetire c c' k := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hPf⟩ := id hInv
   have hpf : pflOf post = au (pflOf pre) := har
   obtain ⟨hDx, hLk⟩ := hAu (pflOf pre)

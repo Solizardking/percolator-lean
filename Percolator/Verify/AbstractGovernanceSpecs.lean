@@ -37,16 +37,15 @@ theorem allocTail_system_only {payer acc sysProg : AccountView} {progId buf : Pt
     ∃ invs, t.cpiTrace = s.cpiTrace ++ invs ∧ ∀ inv ∈ invs, inv.progKeyPtr = keyPtr sysProg := by
   unfold allocTail at run
   split at run
-  · obtain ⟨_, u, paid, run⟩ := (bind_ok_iff ..).mp run
-    obtain ⟨_, w, sized, owned⟩ := (bind_ok_iff ..).mp run
+  case' isTrue =>
+    obtain ⟨_, u, paid, run⟩ := (bind_ok_iff ..).mp run
     obtain ⟨sp, inv, grown, prog⟩ := transfer_trace (by omega) paid
+  all_goals
+    obtain ⟨_, w, sized, owned⟩ := (bind_ok_iff ..).mp run
     obtain ⟨sp₂, inv₂, grown₂, prog₂⟩ := allocate_trace (by omega) sized
     obtain ⟨-, inv₃, grown₃, prog₃⟩ := assign_trace (by omega) owned
-    exact ⟨[inv, inv₂, inv₃], by simp [*], by simp [*]⟩
-  · obtain ⟨_, w, sized, owned⟩ := (bind_ok_iff ..).mp run
-    obtain ⟨sp₂, inv₂, grown₂, prog₂⟩ := allocate_trace (by omega) sized
-    obtain ⟨-, inv₃, grown₃, prog₃⟩ := assign_trace (by omega) owned
-    exact ⟨[inv₂, inv₃], by simp [*], by simp [*]⟩
+  · exact ⟨[inv, inv₂, inv₃], by simp [*], by simp [*]⟩
+  · exact ⟨[inv₂, inv₃], by simp [*], by simp [*]⟩
 /-- What a successful record allocation checked in `s`, left untouched up to `mid` (the state handed to the
     System program) and invoked up to `s'`. The System program is pinned by its all-zero key, the record sits at
     the canonical program address of `[tag, k1, k2]`, the prefix writes no byte of the account input region (no
@@ -70,26 +69,8 @@ theorem allocated {payer acc sysProg : AccountView} {progId k1 k2 buf : Ptr} {ta
   obtain ⟨b, u, derive, rest⟩ := (bind_ok_iff ..).mp run
   svm_symexec rest
   have quiet : mid.cpiTrace = s.cpiTrace := hpost ▸ derivePda_trace ⟨by omega, hHi⟩ derive
-  obtain ⟨invs, grown, prog⟩ := allocTail_system_only (Nat.le_trans (by omega) hstack.1) tail
-  exact ⟨hsysProg, atCanonicalPda (len := len) hF₁ hHi hderivePda hreq,
-    fun x high _ => input_mem_kept hF₁ hHi x (by omega), quiet, invs, quiet ▸ grown, prog⟩
-theorem drainClosedAccount_effect {acc dest : AccountView} {s s' : SvmState}
-    (h : drainClosedAccount acc dest s = .ok () s')
-    (hAccLam : (acc + ABI.accLamportsOffset).toNat + 8 ≤ 2 ^ 64)
-    (hDestLam : (dest + ABI.accLamportsOffset).toNat + 8 ≤ 2 ^ 64)
-    (hMagic : (dataPtr acc).toNat + 4 ≤ 2 ^ 64)
-    (hAccMagicDisj : spansDisjoint (acc + ABI.accLamportsOffset) 8 (dataPtr acc) 4)
-    (hLamDisj : spansDisjoint (acc + ABI.accLamportsOffset) 8 (dest + ABI.accLamportsOffset) 8)
-    (hDestMagicDisj : spansDisjoint (dest + ABI.accLamportsOffset) 8 (dataPtr acc) 4) :
-    s'.readU32 (dataPtr acc) = DEAD_MAGIC ∧
-    s'.readU64 (acc + ABI.accLamportsOffset) = 0 ∧
-    s'.readU64 (dest + ABI.accLamportsOffset) =
-      s.readU64 (dest + ABI.accLamportsOffset) + s.readU64 (acc + ABI.accLamportsOffset) := by
-  unfold drainClosedAccount at h
-  svm_symexec h
-  have _redundant := hAccMagicDisj
-  rw [← UInt64.add_zero (dataPtr acc)] at hDestMagicDisj ⊢
-  exact ⟨by svm_frame_close, by svm_frame_close, by svm_frame_close⟩
+  exact ⟨hsysProg, atCanonicalPda (len := len) hF₁ hHi hderivePda hreq, fun x high _ =>
+    input_mem_kept hF₁ hHi x (by omega), quiet, quiet ▸ allocTail_system_only (Nat.le_trans (by omega) hstack.1) tail⟩
 abbrev DrainTargetChoice (_s : SvmState) (owner dest target : AccountView) (_ownerIdx : UInt8) : Prop :=
   target = dest ∨ target = owner
 /-- What a successful `FinalizeProposal` checked in `s` and wrote in `s'`. -/
@@ -311,6 +292,7 @@ abbrev Locked (s mid : SvmState) (realm escrow voter vault : AccountView) (amoun
     (e.magic = 0 → spansDisjoint (dataPtr escrow) VoteEscrow.size (keyPtr realm) 32 →
       AboveStack (keyPtr realm) 32 → e'.realm = readPubkey s (keyPtr realm)) ∧
     WritesOnly s mid [(dataPtr escrow, VoteEscrow.size)])
+local macro "spans" : tactic => `(tactic| grind [SymExec.WSpan, inSpan, SpanValid])
 theorem gov_lock_credits_exact_amount (input : Ptr) (s s' : SvmState) (hLo : 145 ≤ s.stackSp.toNat)
     (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat) (h : handleLockVoteCoins input s = .ok () s') :
     ∃ n realm ix progId escrow voter voterTok mint vault args mid,
@@ -336,24 +318,15 @@ theorem gov_lock_credits_exact_amount (input : Ptr) (s s' : SvmState) (hLo : 145
       simp [hs₆, hs₅, SymExec.mem_writeU64_of_not_wspan, not_or.mp out]
     refine ⟨by grind [VoteEscrow.read], fun live => (live hc).elim, fun _ => ⟨by svm_struct_update,
       by svm_struct_update⟩, fun apart above => ?_, fun _ apart above => ?_, by close_writes_only hframe⟩
-    · have owner := copied_key_then_kept valid (by decide) apart above hHi hframe (fun x w => by
-        rcases w with (((w | w) | w) | w) | w
-        all_goals exact inSpan_of_field valid (by decide) w) hcopy_1 tail fun y w => by
-        rcases w with w | w
-        all_goals exact field_misses_key valid (by decide) (by decide) (by decide) w
+    · have owner := copied_key_then_kept valid (by decide) apart above hHi hframe (fun x w => by spans) hcopy_1
+        tail fun y w => by spans
       exact ⟨(get_owner_reads ..).trans (congrArg (SvmStep.ok · mid) owner), owner⟩
     have sp : s₃.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hF₃.spLe (hs₂ ▸ Nat.le_trans hF₁.spLe hHi)
-    refine copied_key_then_kept (W₂ := fun y => y.toNat < STACK_MEM_HI.toNat ∨
+    exact copied_key_then_kept (W₂ := fun y => y.toNat < STACK_MEM_HI.toNat ∨
         SymExec.WSpan (dataPtr escrow + VoteEscrow.ownerOff) 32 y ∨
         SymExec.WSpan (dataPtr escrow + VoteEscrow.unlockSlotOff) 8 y ∨
         SymExec.WSpan (dataPtr escrow + VoteEscrow.amountOff) 8 y) valid (by decide) apart above hHi hframe
-      (fun x w => ?_) hcopy (fun y out => (tail y fun w => out (.inr (.inr w))).trans (hF₄.mem y fun bad =>
-        out (bad.elim (fun low => .inl (Nat.lt_of_lt_of_le low sp)) fun w => .inr (.inl w)))) fun y w => ?_
-    · rcases w with (((w | w) | w) | w) | w
-      all_goals exact inSpan_of_field valid (by decide) w
-    · rcases w with low | w | w | w
-      · exact ⟨.inl low, below_misses_key valid (by decide) low⟩
-      all_goals exact field_misses_key valid (by decide) (by decide) (by decide) w
+      (fun x w => by spans) hcopy (fun y out => (tail y (by grind)).trans (hF₄.mem y (by grind))) fun y w => by spans
   · rw [ite_eq_right (mt beq_iff_eq.mp hc)] at hs₂
     have total : (VoteEscrow.read mid (dataPtr escrow)).amount =
         (VoteEscrow.read s (dataPtr escrow)).amount + s.readU64 (ix.ptr + 1) := by svm_struct_update
@@ -504,11 +477,9 @@ theorem gov_closeProposal_later_slots_cannot_finalize
         (GovRealm.read sClose (dataPtr realmClose)).votingPeriodSlots =
           (GovRealm.read sFin (dataPtr realmFin)).votingPeriodSlots →
         False) := by
-  obtain ⟨_, _, _, _, _, _, _, hpClose, hc1, hc2, -, -, -, hCloseLate, -⟩ :=
-    gov_closeProposal_drains_after_finalize_window inputClose sClose sClose' hLoClose hHiClose close
-  obtain ⟨-, _, _, _, _, _, _, hpFin, hf1, hf2, hFinInfo⟩ :=
-    gov_finalize_requires_strict_majority_and_window inputFin sFin sFin' hLoFin hHiFin fin
-  exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, hpClose, hc1, hc2, hpFin, hf1, hf2, by grind⟩
+  have closed := gov_closeProposal_drains_after_finalize_window inputClose sClose sClose' hLoClose hHiClose close
+  have final := gov_finalize_requires_strict_majority_and_window inputFin sFin sFin' hLoFin hHiFin fin
+  grind
 /-- Participation is risk-free. Compiled-handler facts, one conjunct per instruction:
     1. `InitGovRealm` needs a mint without freeze authority and a vault without delegate or close authority, and
        pins the vault key in the realm.

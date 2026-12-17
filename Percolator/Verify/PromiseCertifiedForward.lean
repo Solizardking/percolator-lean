@@ -187,7 +187,7 @@ theorem certified_handler_forward_commit {initSp : UInt64} (art : CheckedArtifac
     lift_chain_txn_cursor_to_checked_elf art hPtr obs hOk hFit
   have hExec : executeChainTxnWithCpiSp c progId (dispatchOf t) metas signers ix cpi initSp =
       commitTx c metas signers post := by
-    simp only [executeChainTxnWithCpiSp, CertifiedProgramAuto.executeChainTxnWithCpiSp, hOk]
+    simp only [executeChainTxnWithCpiSp, hOk]
   exact ⟨a, z, ⟨hBytes, hSz, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩, hCommit.trans hExec, hExec⟩
 
 /-- **Canonical-chain forward headline** (cursor-scratch, 11 production targets). A handler success on
@@ -236,7 +236,7 @@ theorem certified_handler_forward_replay_commit (cert : FullCursorReplayCertific
     fullCursorReplay_chain_step cert c progId (dispatchOf t) hSource hIn hSrc hOk hFit
   refine ⟨a, z, ⟨hBytes, hSzE, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩, hSzE.trans hSz, hSha.trans hHex, ?_⟩
   rw [hCommit]
-  simp only [executeChainTxnWithCpiSp, CertifiedProgramAuto.executeChainTxnWithCpiSp, hOk]
+  simp only [executeChainTxnWithCpiSp, hOk]
 
 /-- **Direct-ABI committed-state forward headline** (obligations of `EvilMatcher`): a handler success makes
     the checked ELF halt and commit exactly the handler post-state. -/
@@ -254,7 +254,7 @@ theorem certified_handler_forward_direct_commit {initSp : UInt64}
     lift_chain_txn_to_checked_elf art hPtr obs hOk hFit
   refine ⟨a, z, ⟨hBytes, hSz, hSha, hBind, hHalts, hRc, hNoTrap, hDet⟩, ?_⟩
   rw [hCommit]
-  simp only [CertifiedProgramAuto.executeChainTxnWithCpiSp, hOk]
+  simp only [executeChainTxnWithCpiSp, hOk]
 
 /-- **Direct-ABI replay-certificate forward headline** (obligations of `EvilMatcher`), directly from a
     `FullReplayCertificate` of the pinned size and digest and `SourceCorrespondenceOn`. -/
@@ -279,7 +279,7 @@ theorem certified_handler_forward_direct_replay_commit (cert : FullReplayCertifi
     hSp hPriv hRodata hCpiPriv hLower hOk hFit
   refine ⟨a, z, hExec, hExec.2.1.trans hSz, hExec.2.2.1.trans hHex, hHost, ?_⟩
   rw [hCommit]
-  simp only [executeChainTxnWithCpiSp, CertifiedProgramAuto.executeChainTxnWithCpiSp, hOk]
+  simp only [executeChainTxnWithCpiSp, hOk]
 
 end Commit
 

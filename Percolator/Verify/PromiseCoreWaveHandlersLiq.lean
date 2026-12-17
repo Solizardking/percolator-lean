@@ -3,8 +3,8 @@
   Opcode 12 (`Liquidate`) of the `trade` field of `WaveHandlers` (#200 G1), `MktInsStepLaw`, `WaveHandlers w`
   itself, and the market-field frame of all 21 opcodes (#139 oracle fields, #178 / #182 bad-debt buffer provenance).
   PROVED here:
-  * `liquidate_both : HandlerBoth InsRel w .liquidate` for every `TypedWorld`, exporting both `liquidate_rel`
-    (`HandlerRel InsRel`) and `liquidate_pres` (`HandlerKept`): a successful compiled `handleLiquidate` commits to
+  * `liquidate_both : HandlerBoth InsRel w .liquidate` for every `TypedWorld` (projecting via `.rel` to
+    `HandlerRel InsRel` and via `.kept` to `HandlerKept`): a successful compiled `handleLiquidate` commits to
     `StepFacts` (`w.Inv`, `w.Frozen`, the vault ledger inequality) and to `InsRel` on every market, in mode 0
     (bankruptcy close) and in mode 1 (takeover by a liquidator portfolio), with a zero or a positive liquidation fee,
     and on the fee path for SPL Token v1 and for Token-2022. In both modes every `Market` keeps its four oracle
@@ -28,21 +28,21 @@
     `typedChainTrace_preserves_globalInv` and `typedChainTrace_no_unauthorized_outflow` with `WaveHandlers` discharged.
   * `core_handler_kept : ∀ o, HandlerKept w o`, the 21 handler theorems in one statement, and
     `core_dispatch_market_fields_kept`: a successful `Core.dispatch` runs some opcode `o = ix[0]` and every
-    `w.progId`-owned `Market` of the pre-state, of any DEX, is afterwards retired or still such a `Market` with
-    the fields `opKept ix o` unchanged.
-  * `core_dispatch_oracle_field_frame_21` (#139): on every opcode but 4 (`UpdateOracle`) a `Market` is retired or
-    keeps `markPrice`, `lastOracleSlot`, `kLong` and `kShort`. `core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_21`
-    and `core_dispatch_nonbankrupt_preserves_buffer_21` (#178 / #182): the same for `cumBadDebtPaid` on every
-    opcode but 13, and for `buffer` on every opcode but 13, 16, 17, 24, 25, in both cases with a `Liquidate`
-    covered exactly when its mode byte is 1. No opcode is left out for lack of a proof.
+    `w.progId`-owned `Market` of the pre-state, of any DEX, is afterwards still such a `Market` with the fields
+    `opKept ix o` unchanged, or (only when `o = .closeAccount`) retired.
+  * `core_dispatch_oracle_field_frame_21` (#139): on every opcode but 4 (`UpdateOracle`) a `Market` keeps
+    `IsMktAcct` and `markPrice`, `lastOracleSlot`, `kLong`, `kShort` (or, only on opcode 19 `CloseAccount`, may be
+    retired). `core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_21` and
+    `core_dispatch_nonbankrupt_preserves_buffer_21` (#178 / #182): the same for `cumBadDebtPaid` on every opcode
+    but 13, and for `buffer` on every opcode but 13, 16, 17, 24, 25, in both cases with a `Liquidate` covered
+    exactly when its mode byte is 1. No opcode is left out for lack of a proof.
   ASSUMED: by the handler theorems nothing beyond the premises of `HandlerPres` (`AgaveTxBounds`, `w.Inv c`,
   `CpiPolicyAgave`, `Token2022NoOwnerEscalation`, the signer and `VaultSeedScope` premises). The four dispatch
   theorems take the same premises with `TxVaultScope` for `VaultSeedScope`, so they need a `TypedWorld` whose
   invariant `w.Inv c` holds, which the wall-based 20-opcode theorems they replace did not. The trace corollaries
   keep the hypotheses of the theorems they instantiate (a `TypedChainTrace` from an invariant state).
   NOT PROVED: no fact about slot 8 (the liquidator's owner) is derived: its signer and owner checks are stepped
-  over, `StepFacts` does not depend on them. In the dispatch theorems "retired" is a disjunct on every opcode,
-  although only opcode 19 (`CloseAccount`) retires an account. Nothing is proved about a mode-0 `Liquidate` or
+  over, `StepFacts` does not depend on them. Nothing is proved about a mode-0 `Liquidate` or
   opcode 13 keeping `cumBadDebtPaid` or `buffer` when no shortfall arises, and nothing about written values.
 -/
 import Percolator.Verify.PromiseCoreWaveHandlersLiqFee
@@ -893,29 +893,27 @@ theorem liquidate_both (w : TypedWorld) : HandlerBoth InsRel w .liquidate := by
       isD isM isP T.isPfl (wr9 T.writable) En.tokProg En.vault En.vaultOwner (pre.weaken fun _ => up.2) signer
       R.xfer T.frame post1 pp1 ⟨T.tr.dm, T.tr.pp true, T.tr.pp false⟩
 
-theorem liquidate_rel (w : TypedWorld) : HandlerRel InsRel w .liquidate := (liquidate_both w).rel
-theorem liquidate_pres (w : TypedWorld) : HandlerKept w .liquidate := (liquidate_both w).kept
-
 /-! ### `WaveHandlers` for every world (#200 G1) -/
 /-- The six trade-family handler obligations (opcodes 10, 11, 12, 13, 17, 23). -/
 theorem tradeOpsPres (w : TypedWorld) : TradeOpsPres w :=
-  ⟨(refreshLeg_pres w).pres, (trade_pres w).pres, (liquidate_pres w).pres,
-    (clearDeadLeg_pres w).pres, (claimResolved_pres w).pres,
-    (PromiseCoreWaveHandlersTradeMatcher.tradeWithMatcher_pres w).pres⟩
+  ⟨(refreshLeg_both w).pres, (trade_both w).pres, (liquidate_both w).pres,
+    (clearDeadLeg_both w).pres, (claimResolved_both w).pres,
+    (PromiseCoreWaveHandlersTradeMatcher.tradeWithMatcher_both w).pres⟩
 /-- **All 21 handler obligations of `TypedChainComposition`, with no hypothesis.** -/
 theorem core_wave_handlers (w : TypedWorld) : WaveHandlers w :=
   ⟨PromiseCoreWaveHandlersSimple.simpleOpsPres w, PromiseCoreWaveHandlersVault.vaultOpsPres w, tradeOpsPres w⟩
 /-! ### Market-field frame of all 21 opcodes (#139, #178 / #182) -/
 open PromiseCoreWaveHandlersSimple PromiseCoreWaveHandlersVault PromiseCoreWaveHandlersTradeMatcher in
-/-- **Every compiled Core handler satisfies `HandlerKept`**: `StepFacts`, and each `Market` is retired or keeps
-    the fields `opKept ix o`. All 21 opcodes, opcode 12 (`Liquidate`) in both modes. -/
+/-- **Every compiled Core handler satisfies `HandlerKept`**: `StepFacts`, and each `Market` keeps the fields
+    `opKept ix o` or (only on `.closeAccount`) is retired. All 21 opcodes, opcode 12 (`Liquidate`) in both modes. -/
 theorem core_handler_kept (w : TypedWorld) : ∀ o : LiveOp, HandlerKept w o
-  | .initDex => initDex_pres w | .createMarket => createMarket_pres w | .updateOracle => updateOracle_pres w
-  | .initPortfolio => initPortfolio_pres w | .startWindDown => startWindDown_pres w
-  | .resolveMarket => resolveMarket_pres w | .closeAccount => closeAccount_pres w
-  | .setPortfolioMatcher => setPortfolioMatcher_pres w | .refreshLeg => refreshLeg_pres w
-  | .trade => trade_pres w | .liquidate => liquidate_pres w | .clearDeadLeg => clearDeadLeg_pres w
-  | .claimResolved => claimResolved_pres w | .tradeWithMatcher => tradeWithMatcher_pres w
+  | .initDex => (initDex_both w).kept | .createMarket => (createMarket_both w).kept
+  | .updateOracle => (updateOracle_both w).kept | .initPortfolio => (initPortfolio_both w).kept
+  | .startWindDown => (startWindDown_both w).kept | .resolveMarket => (resolveMarket_both w).kept
+  | .closeAccount => (closeAccount_both w).kept | .setPortfolioMatcher => (setPortfolioMatcher_both w).kept
+  | .refreshLeg => (refreshLeg_both w).kept | .trade => (trade_both w).kept
+  | .liquidate => (liquidate_both w).kept | .clearDeadLeg => (clearDeadLeg_both w).kept
+  | .claimResolved => (claimResolved_both w).kept | .tradeWithMatcher => (tradeWithMatcher_both w).kept
   | .depositCollateral => vaultOpsKept w _ (by decide) | .withdrawCollateral => vaultOpsKept w _ (by decide)
   | .depositInsurance => vaultOpsKept w _ (by decide) | .withdrawInsurance => vaultOpsKept w _ (by decide)
   | .claimReward => vaultOpsKept w _ (by decide) | .depositBuffer => vaultOpsKept w _ (by decide)
@@ -963,9 +961,10 @@ include hB hInv hPol h22 hSig hScope run
 
 /-- **Core dispatch market-field frame, all 21 opcodes.** A successful `Core.dispatch` from a state with `w.Inv`
     runs some opcode `o = ix[0]`, and every `w.progId`-owned `Market` of the pre-state (of any DEX) is afterwards
-    either retired (only `CloseAccount` retires) or still such a `Market` with the fields `opKept ix o` unchanged. -/
+    still such a `Market` with the fields `opKept ix o` unchanged, or (only when `o = .closeAccount`) retired. -/
 theorem core_dispatch_market_fields_kept :
-    ∃ o : LiveOp, byteArrayRead ix 0 = o.code ∧ MktKept w.progId (opKept ix o) c (commitTx c metas signers post) :=
+    ∃ o : LiveOp, byteArrayRead ix 0 = o.code ∧
+      MktKept w.progId (opKept ix o) (o == .closeAccount) c (commitTx c metas signers post) :=
   have ⟨o, code, handler⟩ := routeOK hB run
   ⟨o, code, (core_handler_kept w o c metas signers ix hCpi post hB hInv hPol h22 hSig handler
     (hScope o post code run)).2⟩
@@ -973,41 +972,52 @@ theorem core_dispatch_market_fields_kept :
 variable {k : Pubkey} {a : ChainAcct} (hOld : c.accts k = some a) (hMkt : IsMktAcct w.progId a)
 include hOld hMkt
 
+private theorem frame_of_kept {P : Market → Market → Prop}
+    (hP : ∀ {o : LiveOp} {m' m : Market}, byteArrayRead ix 0 = o.code → opKept ix o m' = opKept ix o m → P m' m) :
+    ∃ a', (commitTx c metas signers post).accts k = some a' ∧ ((IsMktAcct w.progId a' ∧
+      P (mktOf a') (mktOf a)) ∨ (byteArrayRead ix 0 = 19 ∧ IsRetiredAcct w.progId a')) := by
+  obtain ⟨o, code, kept⟩ := core_dispatch_market_fields_kept hB hInv hPol h22 hSig hScope run
+  obtain ⟨a', lookup, out⟩ := kept k a hOld hMkt
+  refine ⟨a', lookup, out.imp (fun ⟨isM, e⟩ => ⟨isM, hP code e⟩) fun ⟨cr, ret⟩ => ⟨?_, ret⟩⟩
+  rw [code, beq_iff_eq.mp cr]
+  rfl
+
 /-- **#139 oracle-field frame, 21 of 21 opcodes.** If `Core.dispatch` succeeds on any opcode other than 4
-    (`UpdateOracle`), opcode 12 (`Liquidate`) in both modes included, the `Market` at `k` is afterwards retired or
-    still a `Market` with `markPrice`, `lastOracleSlot`, `kLong` and `kShort` unchanged. -/
+    (`UpdateOracle`), opcode 12 (`Liquidate`) in both modes included, the `Market` at `k` remains an
+    initialised `Market` with `markPrice`, `lastOracleSlot`, `kLong` and `kShort` unchanged (or is retired,
+    only possible when `ix[0] = 19`, `CloseAccount`). -/
 theorem core_dispatch_oracle_field_frame_21 (hop : byteArrayRead ix 0 ≠ 4) :
     ∃ a', (commitTx c metas signers post).accts k = some a' ∧ ((IsMktAcct w.progId a' ∧
       (mktOf a').markPrice = (mktOf a).markPrice ∧ (mktOf a').lastOracleSlot = (mktOf a).lastOracleSlot ∧
-      (mktOf a').kLong = (mktOf a).kLong ∧ (mktOf a').kShort = (mktOf a).kShort) ∨ IsRetiredAcct w.progId a') := by
-  obtain ⟨o, code, kept⟩ := core_dispatch_market_fields_kept hB hInv hPol h22 hSig hScope run
-  obtain ⟨a', lookup, out⟩ := kept k a hOld hMkt
-  refine ⟨a', lookup, out.imp_left fun ⟨isM, e⟩ => ⟨isM, ?_⟩⟩
-  simpa only [oracleF, Prod.mk.injEq] using opKept_oracle e (code ▸ hop)
+      (mktOf a').kLong = (mktOf a).kLong ∧ (mktOf a').kShort = (mktOf a).kShort) ∨
+      (byteArrayRead ix 0 = 19 ∧ IsRetiredAcct w.progId a')) :=
+  frame_of_kept (P := fun m' m => m'.markPrice = m.markPrice ∧ m'.lastOracleSlot = m.lastOracleSlot ∧
+    m'.kLong = m.kLong ∧ m'.kShort = m.kShort) hB hInv hPol h22 hSig hScope run hOld hMkt fun code e => by
+    simpa only [oracleF, Prod.mk.injEq] using opKept_oracle e (code ▸ hop)
 
 /-- **#178 / #182, part 1, 21 of 21 opcodes.** If `Core.dispatch` succeeds on any opcode other than 13
     (`ClearDeadLeg`) and other than a `Liquidate` whose mode byte `ix[1]` is not 1 (the mode-0 bankruptcy close),
-    the `Market` at `k` is afterwards retired or still a `Market` with `cumBadDebtPaid` unchanged. A mode-1
-    `Liquidate` (takeover) is covered. -/
+    the `Market` at `k` remains an initialised `Market` with `cumBadDebtPaid` unchanged (or is retired, only
+    possible when `ix[0] = 19`, `CloseAccount`). A mode-1 `Liquidate` (takeover) is covered. -/
 theorem core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_21 (hop : byteArrayRead ix 0 ≠ 13)
     (hMode : byteArrayRead ix 0 = 12 → byteArrayRead ix 1 = 1) :
     ∃ a', (commitTx c metas signers post).accts k = some a' ∧ ((IsMktAcct w.progId a' ∧
-      (mktOf a').cumBadDebtPaid = (mktOf a).cumBadDebtPaid) ∨ IsRetiredAcct w.progId a') := by
-  obtain ⟨o, code, kept⟩ := core_dispatch_market_fields_kept hB hInv hPol h22 hSig hScope run
-  obtain ⟨a', lookup, out⟩ := kept k a hOld hMkt
-  exact ⟨a', lookup, out.imp_left fun ⟨isM, e⟩ => ⟨isM, opKept_bad e (code ▸ hop) (code ▸ hMode)⟩⟩
+      (mktOf a').cumBadDebtPaid = (mktOf a).cumBadDebtPaid) ∨
+      (byteArrayRead ix 0 = 19 ∧ IsRetiredAcct w.progId a')) :=
+  frame_of_kept hB hInv hPol h22 hSig hScope run hOld hMkt fun code e =>
+    opKept_bad e (code ▸ hop) (code ▸ hMode)
 
 /-- **#178 / #182, part 2, 21 of 21 opcodes.** If `Core.dispatch` succeeds on any opcode other than 13, 16, 17, 24,
-    25 and other than a `Liquidate` whose mode byte `ix[1]` is not 1, the `Market` at `k` is afterwards retired or
-    still a `Market` with `buffer` unchanged. A mode-1 `Liquidate` (takeover) is covered. -/
+    25 and other than a `Liquidate` whose mode byte `ix[1]` is not 1, the `Market` at `k` remains an initialised
+    `Market` with `buffer` unchanged (or is retired, only possible when `ix[0] = 19`, `CloseAccount`). A mode-1
+    `Liquidate` (takeover) is covered. -/
 theorem core_dispatch_nonbankrupt_preserves_buffer_21
     (hop : byteArrayRead ix 0 ∉ ([13, 16, 17, 24, 25] : List UInt8))
     (hMode : byteArrayRead ix 0 = 12 → byteArrayRead ix 1 = 1) :
     ∃ a', (commitTx c metas signers post).accts k = some a' ∧ ((IsMktAcct w.progId a' ∧
-      (mktOf a').buffer = (mktOf a).buffer) ∨ IsRetiredAcct w.progId a') := by
-  obtain ⟨o, code, kept⟩ := core_dispatch_market_fields_kept hB hInv hPol h22 hSig hScope run
-  obtain ⟨a', lookup, out⟩ := kept k a hOld hMkt
-  exact ⟨a', lookup, out.imp_left fun ⟨isM, e⟩ => ⟨isM, opKept_buf e (code ▸ hop) (code ▸ hMode)⟩⟩
+      (mktOf a').buffer = (mktOf a).buffer) ∨ (byteArrayRead ix 0 = 19 ∧ IsRetiredAcct w.progId a')) :=
+  frame_of_kept hB hInv hPol h22 hSig hScope run hOld hMkt fun code e =>
+    opKept_buf e (code ▸ hop) (code ▸ hMode)
 end Headlines
 
 /-- `typedChainTrace_preserves_globalInv` with its `WaveHandlers` premise discharged. -/

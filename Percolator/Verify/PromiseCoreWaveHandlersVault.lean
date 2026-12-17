@@ -23,10 +23,10 @@ open Percolator.Verify.AbstractVaultSpecs LeanSVM.Verify.AgaveAuto Percolator.Ve
 section Commit
 variable {w : TypedWorld} {o : LiveOp} {c : AccountDb}
   {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray} {sPost : SvmState} {φ : Type} {F : Market → φ}
-theorem dirtyOK_token {c' : AccountDb} {k : Pubkey} {pre post : ChainAcct}
+theorem dirtyOK_token {canRetire : Bool} {c' : AccountDb} {k : Pubkey} {pre post : ChainAcct}
     (hPre : c.accts k = some pre) (hPost : c'.accts k = some post) (hsz : pre.data.size = 165)
     (hsz' : post.data.size = 165) (hO : post.owner = pre.owner)
-    (hM : byteArrayReadU32 post.data 0 = byteArrayReadU32 pre.data 0) : DirtyOK w F c c' k :=
+    (hM : byteArrayReadU32 post.data 0 = byteArrayReadU32 pre.data 0) : DirtyOK w F canRetire c c' k :=
   DirtyOK.sized hPre hPost (hsz ▸ by decide) (hsz' ▸ by decide) (hsz' ▸ by decide)
     fun hr => ⟨hO.trans hr.1, hsz' ▸ by decide, hM.trans hr.2.2⟩
 section Transfer
@@ -72,14 +72,15 @@ private theorem transferStep {hCpi : VerifyCpiHandler} (hInv : w.Inv c)
     (sign : ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers)
     (pre : PreGen codec b stSz stMagic) (post : PostGen codec b src dst mint amount du au hCpi sPost)
     (move : VaultMove (o := o) b amount du src dst mint)
-    (state : DirtyOK w F c (commitTx c metas signers sPost) (b.key 1))
+    (state : DirtyOK w F (o == .closeAccount) c (commitTx c metas signers sPost) (b.key 1))
     (fields : ∀ d, (du d).magic = d.magic ∧ (du d).vaultPda = d.vaultPda ∧ (du d).quoteMint = d.quoteMint := by
       exact fun _ => ⟨rfl, rfl, rfl⟩) (size : stSz.toNat ≠ Dex.size.toNat ∧ stSz.toNat ≠ 165 := by decide) :
     StepKept w F o c (commitTx c metas signers sPost) := by
   refine stepFacts_core hInv (fun k => k = b.key 0 ∨ k = b.key 1 ∨ k = b.key src ∨ k = b.key dst)
     (fun k a nk ha => post.others k a (by simp_all) (by simp_all) (by simp_all) (by simp_all) ha)
     (fun k nk hn => post.othersNone k (by simp_all) (by simp_all) (by simp_all) (by simp_all) hn) ?_ ?_
-  · have slot_ok (i : Fin 7) (hi : i = src ∨ i = dst) : DirtyOK w F c (commitTx c metas signers sPost) (b.key i) := by
+  · have slot_ok (i : Fin 7) (hi : i = src ∨ i = dst) :
+        DirtyOK w F (o == .closeAccount) c (commitTx c metas signers sPost) (b.key i) := by
       rcases post.tokProg with hTok1 | hTok22
       · let spl := post.spl hTok1
         rcases hi with rfl | rfl

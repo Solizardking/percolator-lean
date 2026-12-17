@@ -25,15 +25,15 @@
     non-duplicate, writable records, the CPI wrote only stack memory and the matcher-context slot 5, the
     context account is not program-owned and is not the vault token account, and the rest of the run is
     `twmTail`.
-  * `tradeWithMatcher_both : HandlerBoth InsRel w .tradeWithMatcher` (`tradeWithMatcher_rel`,
-    `tradeWithMatcher_pres`) for every `TypedWorld`, every offer count `1 ≤ k ≤ 8`, every settlement mode and
-    every matcher program allowed by `CpiPolicyAgave`, composing `twm_mid`, `tail_rel` and `matcherStep`.
+  * `tradeWithMatcher_both : HandlerBoth InsRel w .tradeWithMatcher` (projecting via `.rel` to `HandlerRel InsRel`
+    and via `.kept` to `HandlerKept`) for every `TypedWorld`, every offer count `1 ≤ k ≤ 8`, every settlement mode
+    and every matcher program allowed by `CpiPolicyAgave`, composing `twm_mid`, `tail_rel` and `matcherStep`.
   ASSUMED: by `call_rel` / `settle_rel` the layout `SG` (every offered market record forms a valid, pairwise
   disjoint quad with the dex and the two portfolios, distinct offered market records are disjoint, the stack
   buffers are ordered), the `ctx` cells and market-array entries in the statement, and 6400 bytes of stack per
   remaining leg. By `matcherStep`, `tail_rel`, `cpi_not_spl`: the premises in their statements. By
   `twm_mid`: `AgaveTxBounds`, `w.Inv c` and `CpiPolicyAgave w.progId hCpi`, all premises of `HandlerPres`. By
-  `tradeWithMatcher_pres`: nothing beyond the premises of `HandlerPres` itself.
+  `tradeWithMatcher_both`: nothing beyond the premises of `HandlerPres` itself.
   The prep loop (`prep_mkt`, `EntM`) is in `PromiseCoreKernelFootprints`.
   NOT PROVED here: the other five fields of `TradeOpsPres`. `TradeOpsPres w` and `WaveHandlers w` are assembled in
   `PromiseCoreWaveHandlersLiq`.
@@ -818,7 +818,5 @@ theorem tradeWithMatcher_both (w : TypedWorld) : HandlerBoth InsRel w .tradeWith
       rw [ei]
       exact o) (i0 := ⟨6, by omega⟩) ⟨0, M.k1, rfl⟩ rel mem hData M.ctxKey hMc notPid ctxPost
 
-theorem tradeWithMatcher_rel (w : TypedWorld) : HandlerRel InsRel w .tradeWithMatcher := (tradeWithMatcher_both w).rel
-theorem tradeWithMatcher_pres (w : TypedWorld) : HandlerKept w .tradeWithMatcher := (tradeWithMatcher_both w).kept
 end Percolator.Verify.PromiseCoreWaveHandlersTradeMatcher
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCoreWaveHandlersTradeMatcher."

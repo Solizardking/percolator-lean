@@ -17,7 +17,6 @@ import Percolator.Verify.AbstractExitGame
 import Percolator.Verify.AbstractGovernanceSpecsCore
 import Percolator.Verify.AbstractGovernanceSpecs
 import Percolator.Verify.AbstractIncentivesSpecs
-import Percolator.Verify.AbstractIncentivesSpecsCore
 import Percolator.Verify.AbstractInsuranceSpecs
 import Percolator.Verify.AbstractInsuranceSpecsModel
 import Percolator.Verify.AbstractInsuranceSpecsTrace

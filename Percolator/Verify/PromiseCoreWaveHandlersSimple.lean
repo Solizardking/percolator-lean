@@ -6,10 +6,11 @@
     2 (`CreateMarket`), 4 (`UpdateOracle`), 5 (`InitPortfolio`), 14 (`StartWindDown`), 16 (`ResolveMarket`),
     19 (`CloseAccount`) and 22 (`SetPortfolioMatcher`) satisfy `HandlerPres`.
   * Each handler theorem `*_both` is a `HandlerBoth R`: `StepFacts`, `MktKept` for `opKept ix o`, and `R`
-    between the typed records of every account that is a market before and after, projecting to `*_rel : HandlerRel`
-    and `*_pres : HandlerKept`. `R` is `InsRel` (`AbstractKernelSpecs`) for seven opcodes and `ResolveRel` for
-    opcode 16. Opcode 4 keeps `cumBadDebtPaid` and `buffer` (not oracle fields), opcode 16 keeps oracle fields
-    and `cumBadDebtPaid` (not `buffer`), and the other six keep all of them (op 19 retires the closed market).
+    between the typed records of every account that is a market before and after, projecting via `.rel` to
+    `HandlerRel` and via `.kept` to `HandlerKept`. `R` is `InsRel` (`AbstractKernelSpecs`) for seven opcodes and
+    `ResolveRel` for opcode 16. Opcode 4 keeps `cumBadDebtPaid` and `buffer` (not oracle fields), opcode 16 keeps
+    oracle fields and `cumBadDebtPaid` (not `buffer`), and the other six keep all of them (op 19 retires the
+    closed market).
 
   ## 1. CPI-free lift and ops 14, 5, 22
   * `pres_of_cpiFree`: a handler that never invokes a CPI satisfies `HandlerBoth R` once its `StepBoth R` holds on
@@ -133,7 +134,7 @@ theorem stepFacts_of_avoid {W : UInt64 → Prop} (D : Pubkey → Prop) (hB : Aga
     (hInv : w.Inv c) (hMem : MemStackOr (serializeTx c metas signers ix w.progId) sPost W)
     (hDisj : SlotsAvoid c metas signers D W) (hVault : ¬ D w.vaultKey)
     (hDex : D w.dexKey → DexAccountPres w c (commitTx c metas signers sPost))
-    (hDirty : ∀ k, D k → DirtyOK w F c (commitTx c metas signers sPost) k)
+    (hDirty : ∀ k, D k → DirtyOK w F (o == .closeAccount) c (commitTx c metas signers sPost) k)
     {R : Market → Market → Prop} (hR : ∀ M, R M M)
     (hRel : ∀ k, D k → ∀ a a', c.accts k = some a → (commitTx c metas signers sPost).accts k = some a' →
       IsMktAcct w.progId a → IsMktAcct w.progId a' → R (mktOf a) (mktOf a')) :
@@ -165,7 +166,8 @@ theorem ne_vault {w : TypedWorld} {c : AccountDb} {k : Pubkey} (hInv : w.Inv c)
 theorem stepFacts_slot {b : TxSlotBundle c metas signers ix w.progId n} {i : Fin n} {old : ChainAcct}
     {sz : UInt64} (hInv : w.Inv c) (hold : c.accts (b.key i) = some old) (hSz : old.data.size = sz.toNat)
     (hFrame : MemStackOr b.sPre sPost (b.inDirtyDataSlots [i.val]))
-    (hDirty : DirtyOK w F c (commitTx c metas signers sPost) (b.key i)) {R : Market → Market → Prop}
+    (hDirty : DirtyOK w F (o == .closeAccount) c (commitTx c metas signers sPost) (b.key i))
+    {R : Market → Market → Prop}
     (hR : ∀ M, R M M)
     (hRel : ∀ a', (commitTx c metas signers sPost).accts (b.key i) = some a' → IsMktAcct w.progId old →
       R (mktOf old) (mktOf a')) (hD : sz.toNat ≠ Dex.size.toNat := by decide)
@@ -187,7 +189,8 @@ theorem stepFacts_dexMkt {b : TxSlotBundle c metas
     (b.dataPtr j.val) Market.size x))
     (hF : b.key i = w.dexKey → DexPresFields (Dex.read sPost (b.dataPtr i.val)) (dexOf d)) (hMkt : ∀ m',
     (commitTx c metas signers sPost).accts (b.key j) = some m' → m'.owner = m.owner → m'.data.size = m.data.size →
-    mktOf m' = Market.read sPost (b.dataPtr j.val) → DirtyOK w F c (commitTx c metas signers sPost) (b.key j))
+    mktOf m' = Market.read sPost (b.dataPtr j.val) →
+    DirtyOK w F (o == .closeAccount) c (commitTx c metas signers sPost) (b.key j))
     {R : Market → Market → Prop} (hRefl : ∀ M, R M M)
     (hRel : IsMktAcct w.progId m → R (mktOf m) (Market.read sPost (b.dataPtr j.val))) :
     StepBoth R w F o c (commitTx c metas signers sPost) := by
@@ -224,13 +227,13 @@ theorem slot_dirty {b : TxSlotBundle c metas signers ix p n} {i : Fin n} {a :
   hW.weaken fun _ => slotDirty b nd (List.mem_singleton_self _) (acctFit b h hs)
 /-! ### Ops 14, 5, 22 (`startWindDown`, `initPortfolio`, `setPortfolioMatcher`) -/
 /-- Market state slot rewritten by a typed record update `au` that keeps DEX link, frozen fields, magic and inv. -/
-theorem dirtyOK_market_upd {w : TypedWorld} {c c' : AccountDb} {k : Pubkey} {pre post : ChainAcct} (hInv : w.Inv c)
-    {φ : Type} {F : Market → φ}
+theorem dirtyOK_market_upd {w : TypedWorld} {canRetire : Bool} {c c' : AccountDb} {k : Pubkey} {pre post : ChainAcct}
+    (hInv : w.Inv c) {φ : Type} {F : Market → φ}
     (hPre : c.accts k = some pre) (hPost : c'.accts k = some post) (hO : post.owner = pre.owner)
     (hsz : post.data.size = pre.data.size) (hOwn : pre.owner = w.progId) (hSize : pre.data.size = Market.size.toNat)
     (hMag : byteArrayReadU32 pre.data 0 = MAGIC_MARKET) {au : Market → Market}
     (hAu : ∀ m, MktKeep F (au m) m)
-    (har : Market.readBytes post.data = au (Market.readBytes pre.data)) : DirtyOK w F c c' k := by
+    (har : Market.readBytes post.data = au (Market.readBytes pre.data)) : DirtyOK w F canRetire c c' k := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hMk, _⟩ := id hInv
   have hIs : IsMktAcct w.progId pre := ⟨hOwn, hSize, hMag⟩
   have hm : mktOf post = au (mktOf pre) := har
@@ -367,7 +370,7 @@ theorem closeAndCommit (b : Percolator.Core.SimpleOps.CloseAccountAccs.Bundle c 
     (absurd · (ne_dex hInv (hCase.elim (· ▸ by decide) (· ▸ by decide))))
     (fun _ h => h ▸
       DirtyOK.of_lookups hold haPost (fun h => absurd (h.2.2.symm.trans hRet.2.2) (by decide))
-        (fun h => absurd (h.2.2.symm.trans hRet.2.2) (by decide)) (fun _ => Or.inr hRet) fun _ => hRet)
+        (fun h => absurd (h.2.2.symm.trans hRet.2.2) (by decide)) (fun _ => Or.inr ⟨rfl, hRet⟩) fun _ => hRet)
     (fun _ => .refl) fun _ h _ a' _ ha' _ isA' => by
       subst h
       cases Option.some.inj (haPost.symm.trans ha')
@@ -384,9 +387,9 @@ theorem withinSlot_full {b : TxSlotBundle c metas signers ix p n} {i : Fin n} {b
   omega
 theorem cpiFree_unpack_initDex (i : Ptr) : CpiHandlerFree (Lifecycle.InitDexAccs.unpack i) := by
   cpi_free_loops
-theorem fresh_vault_dirty {w : TypedWorld} {c post : AccountDb} {key : Pubkey} {token : ChainAcct}
+theorem fresh_vault_dirty {w : TypedWorld} {canRetire : Bool} {c post : AccountDb} {key : Pubkey} {token : ChainAcct}
     (oldEmpty : ∀ a, c.accts key = some a → a.data.size = 0)
-    (lookup : post.accts key = some token) (size : token.data.size ≤ 165) : DirtyOK w F c post key where
+    (lookup : post.accts key = some token) (size : token.data.size ≤ 165) : DirtyOK w F canRetire c post key where
   mkt _ h hm _ := absurd (Option.some.inj (lookup.symm.trans h) ▸ hm.2.1)
     (Nat.ne_of_lt (Nat.lt_of_le_of_lt size (by decide)))
   pfl _ h hp _ := absurd (Option.some.inj (lookup.symm.trans h) ▸ hp.2.1)
@@ -446,10 +449,10 @@ theorem initDex_finish (b : Lifecycle.InitDexAccs.Bundle c metas signers ix w.pr
       fun _ hx => slotDirty b.tx (nd 0) (List.mem_singleton_self 0) (acctFit b.tx hd sd) hx
   have avoidVaultDirty : SlotsAvoid c metas signers dirty (b.tx.inDirtySlots [3]) :=
     SlotsAvoid.of_dirtySlots (b := b.tx) fun i hi => Or.inr (congrArg b.tx.key (Fin.ext (List.mem_singleton.mp hi)))
-  have dex : DirtyOK w F c (commitTx c metas signers sPost) b.dexKey :=
+  have dex : DirtyOK w F false c (commitTx c metas signers sPost) b.dexKey :=
     DirtyOK.sized hd read.lookup (sd ▸ by decide) (hdPostSz.trans sd ▸ by decide) (hdPostSz.trans sd ▸ by decide)
       (absurd · (not_retired oldMagic))
-  have vault : DirtyOK w F c (commitTx c metas signers sPost) b.vaultPdaKey :=
+  have vault : DirtyOK w F false c (commitTx c metas signers sPost) b.vaultPdaKey :=
     fresh_vault_dirty (fun _ h => hv0 h) hvPost hvPostSz
   have hvD := ne_vault hInv (show (b.tx.acct 0).data.size ≠ 165 from (accountEq b.tx hd ▸ sd) ▸ by decide)
   have hvV := ne_vault hInv (show (b.tx.acct v).data.size ≠ 165 from vaultSize ▸ by decide)
@@ -673,24 +676,6 @@ theorem createMarket_both (w : TypedWorld) : HandlerBoth InsRel w .createMarket 
           fun r => absurd (born.2.1.symm.trans r) (by decide)⟩)
         (absurd · (not_pfl (hS.trans size))) (fun h => absurd (h.2.2.symm.trans magic) (by decide))
         (absurd · (not_retired magic))) (fun _ => .refl) fun isM => absurd (isM.2.2.symm.trans magic) (by decide)
-theorem initDex_rel (w : TypedWorld) : HandlerRel InsRel w .initDex := (initDex_both w).rel
-theorem initDex_pres (w : TypedWorld) : HandlerKept w .initDex := (initDex_both w).kept
-theorem createMarket_rel (w : TypedWorld) : HandlerRel InsRel w .createMarket := (createMarket_both w).rel
-theorem createMarket_pres (w : TypedWorld) : HandlerKept w .createMarket := (createMarket_both w).kept
-theorem updateOracle_rel (w : TypedWorld) : HandlerRel InsRel w .updateOracle := (updateOracle_both w).rel
-theorem updateOracle_pres (w : TypedWorld) : HandlerKept w .updateOracle := (updateOracle_both w).kept
-theorem initPortfolio_rel (w : TypedWorld) : HandlerRel InsRel w .initPortfolio := (initPortfolio_both w).rel
-theorem initPortfolio_pres (w : TypedWorld) : HandlerKept w .initPortfolio := (initPortfolio_both w).kept
-theorem startWindDown_rel (w : TypedWorld) : HandlerRel InsRel w .startWindDown := (startWindDown_both w).rel
-theorem startWindDown_pres (w : TypedWorld) : HandlerKept w .startWindDown := (startWindDown_both w).kept
-theorem resolveMarket_rel (w : TypedWorld) : HandlerRel ResolveRel w .resolveMarket := (resolveMarket_both w).rel
-theorem resolveMarket_pres (w : TypedWorld) : HandlerKept w .resolveMarket := (resolveMarket_both w).kept
-theorem closeAccount_rel (w : TypedWorld) : HandlerRel InsRel w .closeAccount := (closeAccount_both w).rel
-theorem closeAccount_pres (w : TypedWorld) : HandlerKept w .closeAccount := (closeAccount_both w).kept
-theorem setPortfolioMatcher_rel (w : TypedWorld) : HandlerRel InsRel w .setPortfolioMatcher :=
-  (setPortfolioMatcher_both w).rel
-theorem setPortfolioMatcher_pres (w : TypedWorld) : HandlerKept w .setPortfolioMatcher :=
-  (setPortfolioMatcher_both w).kept
 /-- All 8 compiled simple handlers preserve the invariant, frozen fields and ledger inequality. -/
 theorem simpleOpsPres (w : TypedWorld) : SimpleOpsPres w :=
   ⟨(initDex_both w).pres, (createMarket_both w).pres, (updateOracle_both w).pres, (initPortfolio_both w).pres,

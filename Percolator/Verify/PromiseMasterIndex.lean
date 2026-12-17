@@ -83,10 +83,12 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
    Core traces on a certified ELF (`PromiseCertifiedForward`), Token-2022 custody traces relative to
    `Token2022HandlerPres` (`PromiseToken2022Trace`), and the linked Core CPI run (`PromiseLinkedCoreCpi`).
 8. **Serialized-transaction Insurance specs, `#201`** (`PromiseInsuranceTxSpecs`): no `accCallerWritable` premise.
-9. **Core market-field frame, `#139` and `#178` / `#182`** (21 of 21 opcodes, `Liquidate` in both modes): the
-   three `core_dispatch_*_21` headlines over `core_dispatch_market_fields_kept` (`PromiseCoreWaveHandlersLiq`),
-   derived from the `WaveHandlers` step proofs of item 16. The kernel and prep-loop write walls and the matcher
-   CPI stack frame those proofs use are in `PromiseCoreKernelFootprints` and `PromiseCoreMatcherFootprints`.
+9. **Core market-field frame, `#139` and `#178` / `#182`** (21 of 21 opcodes: Op 12 `Liquidate` in both modes for
+   oracle fields, Mode 1 takeover `ix[1] = 1` for `cumBadDebtPaid` and `buffer`, retirement only when `ix[0] = 19`
+   `CloseAccount`): the three `core_dispatch_*_21` headlines over `core_dispatch_market_fields_kept`
+   (`PromiseCoreWaveHandlersLiq`), derived from the `WaveHandlers` step proofs of item 16. The kernel and prep-loop
+   write walls and the matcher CPI stack frame those proofs use are in `PromiseCoreKernelFootprints` and
+   `PromiseCoreMatcherFootprints`.
 10. **Core kernel forward layer and `#199`**: success of the leg, reduce, spread and IM-gate kernels
     (`PromiseCoreKernelFwd`), and the `handleTrade` wire with the compiled mode-1 bilateral reduce-only close,
     partial or full on each side, off-mark included (`PromiseCoreTradeFwd`). An off-mark reduce whose payer keeps

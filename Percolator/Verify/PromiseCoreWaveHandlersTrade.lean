@@ -8,9 +8,9 @@
   stable `MktRel` (no shortfall written off against the buffer).
   PROVED here:
   * `DM` carries `InsRel` (`AbstractKernelSpecs`) and `keptOf true bad buf`, so every lift below concludes
-    `StepBoth InsRel w (keptOf true bad buf)`: `StepFacts`, `MktKept` and `InsRel` on every market.
-    The three handler theorems are `refreshLeg_both`, `claimResolved_both` and `clearDeadLeg_both` (with `*_rel`
-    and `*_pres` projections).
+    StepBoth InsRel w (keptOf true bad buf)`: `StepFacts`, `MktKept` and `InsRel` on every market.
+    The three handler theorems are `refreshLeg_both`, `claimResolved_both` and `clearDeadLeg_both` (projecting
+    via `.rel` to `HandlerRel` and via `.kept` to `HandlerKept`).
   * `commit_quad_tail`: `stepFacts_core` with its vault-ledger clause discharged from the dex clause of `DM`,
     together with `MktsRel InsRel`. Used by `dmpStep`, `quadStep_of_slots` (`PromiseCoreWaveHandlersTradeCore`),
     and `matcherStep` (`PromiseCoreWaveHandlersTradeMatcher`).
@@ -25,21 +25,21 @@
   * `DmpEntry.finish`: the shared exit through `freeLegIfEmpty` (and an optional dex/market-only suffix).
   * `settle_dm`: `settleAndRefreshLeg` on an active leg is a `DM` step that moves the leg's lock with the header's.
     It keeps `cumBadDebtPaid` and `buffer` when called with `allowBankrupt = false`.
-  * `refreshLeg_pres : HandlerKept w .refreshLeg` (`refreshLeg_rel : HandlerRel InsRel w .refreshLeg`) for every
-    `TypedWorld`, on both paths of the handler: the bankruptcy probe (`optFlag = 2`, two leg stamps) and the
-    settle path (`settleAndRefreshLeg` followed by `freeLegIfEmpty`).
+  * `refreshLeg_both`: `HandlerBoth InsRel w .refreshLeg` (with `.kept : HandlerKept` and `.rel : HandlerRel`) for
+    every `TypedWorld`, on both paths of the handler: the bankruptcy probe (`optFlag = 2`, two leg stamps) and
+    the settle path (`settleAndRefreshLeg` followed by `freeLegIfEmpty`).
   * `sweep_keeps`: `sweepResolvedDust` satisfies the carried relation `Keep` on every branch, including that
     `insurance` does not fall while the market has an insurance authority. `Keep.dm` turns it into `DM` on a
     `RESOLVED` market.
-  * `claimResolved_pres : HandlerKept w .claimResolved` (`claimResolved_rel`) for every `TypedWorld` (`buffer` is
-    not kept: the dust sweep may write it).
+  * `claimResolved_both`: `HandlerBoth InsRel w .claimResolved` (with `.kept` and `.rel`) for every `TypedWorld`
+    (`buffer` is not kept: the dust sweep may write it).
   * `closeLong_rel`, `closeShort_rel`, `close_rel`: `closeSingleLegSide` on either side writes three market fields
     of that side, stores an ADL index of at most `ADL_ONE` and satisfies `MktRel`, in both the active and the
     wind-down mode.
-  * `clearDeadLeg_pres : HandlerKept w .clearDeadLeg` (`clearDeadLeg_rel`) for every `TypedWorld`, on all six paths
-    (bad-debt freshness check taken or not, with or without trailing accounts, long or short leg). Only the oracle
-    fields are kept: its settlement may write a shortfall off against `buffer`.
-  ASSUMED: by the three `*_pres` theorems nothing beyond the premises of `HandlerPres` itself, by the kit lemmas
+  * `clearDeadLeg_both`: `HandlerBoth InsRel w .clearDeadLeg` (with `.kept` and `.rel`) for every `TypedWorld`, on
+    all six paths (bad-debt freshness check taken or not, with or without trailing accounts, long or short leg).
+    Only the oracle fields are kept: its settlement may write a shortfall off against `buffer`.
+  ASSUMED: by the three `*_both` theorems nothing beyond the premises of `HandlerPres` itself, by the kit lemmas
   the hypotheses in each statement.
   NOT PROVED here: opcodes 11 (`PromiseCoreWaveHandlersTradeCore`), 23 (`PromiseCoreWaveHandlersTradeMatcher`)
   and 12 (`PromiseCoreWaveHandlersLiq`, which also assembles `TradeOpsPres w`).
@@ -143,7 +143,7 @@ theorem commit_quad_tail (hInv : w.Inv c) {dirty : Pubkey → Prop}
     (isD' : IsDexAcct w.progId d') (dm : DM bad buf (dexOf d) (dexOf d') M M')
     (nV : ∀ vA, c.accts w.vaultKey = some vA → vA.isInitSplTokenV1 → ¬ dirty w.vaultKey)
     (nD : ∀ dA, c.accts w.dexKey = some dA → IsDexAcct w.progId dA → kD ≠ w.dexKey → ¬ dirty w.dexKey)
-    (hDirty : ∀ k, dirty k → DirtyOK w F c (commitTx c metas signers sPost) k)
+    (hDirty : ∀ k, dirty k → DirtyOK w F (o == .closeAccount) c (commitTx c metas signers sPost) k)
     (hIns : ∀ k, dirty k → ∀ a a', c.accts k = some a → (commitTx c metas signers sPost).accts k = some a' →
       IsMktAcct w.progId a → InsRel (mktOf a) (mktOf a')) :
     StepBoth InsRel w F o c (commitTx c metas signers sPost) := by
@@ -725,11 +725,5 @@ theorem clearDeadLeg_both (w : TypedWorld) : HandlerBoth InsRel w .clearDeadLeg 
     subst hD hM hH hL
     exact E.finish hi cK (dm.trans ((DM.ofRel relC rfl rfl (absurd · (by decide))).trans dm3)) (j2.trans hp) lock hFree
       Ctx.init .refl
-theorem refreshLeg_rel (w : TypedWorld) : HandlerRel InsRel w .refreshLeg := (refreshLeg_both w).rel
-theorem refreshLeg_pres (w : TypedWorld) : HandlerKept w .refreshLeg := (refreshLeg_both w).kept
-theorem claimResolved_rel (w : TypedWorld) : HandlerRel InsRel w .claimResolved := (claimResolved_both w).rel
-theorem claimResolved_pres (w : TypedWorld) : HandlerKept w .claimResolved := (claimResolved_both w).kept
-theorem clearDeadLeg_rel (w : TypedWorld) : HandlerRel InsRel w .clearDeadLeg := (clearDeadLeg_both w).rel
-theorem clearDeadLeg_pres (w : TypedWorld) : HandlerKept w .clearDeadLeg := (clearDeadLeg_both w).kept
 end Percolator.Verify.PromiseCoreWaveHandlersTrade
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCoreWaveHandlersTrade."

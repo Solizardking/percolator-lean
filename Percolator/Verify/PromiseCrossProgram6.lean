@@ -179,11 +179,6 @@ theorem rely_inv {rules₀ auth₀ cap : Nat} {j : Fin 6} {s s' : W} (hInv : inv
   all_goals and_intros
   all_goals first | exact True.intro | omega
 
-/-- Every rely is reflexive: an unchanged ledger respects every program's rely (stutter steps are free). -/
-theorem relyOf_refl (j : Fin 6) (s : W) : relyOf j s s := by
-  rcases fin6_cases j with rfl | rfl | rfl | rfl | rfl | rfl
-  all_goals simp [relyOf, Nat.add_comm]
-
 /-- The six `RGModule Percolator6World` instances. -/
 def percolator6 (rules₀ auth₀ cap : Nat) (i : Fin 6) : RGModule W where
   step := stepOf cap i
