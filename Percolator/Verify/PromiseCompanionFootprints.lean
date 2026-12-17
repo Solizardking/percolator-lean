@@ -62,14 +62,14 @@ macro "rec_close" : tactic => `(tactic| (
     | exact False.elim))
 
 /-! ### Structural footprints via `TxCpiFrameAuto.ActFrame` -/
-private theorem act_mulDiv {W : Ptr → Prop} {a b c : UInt64} : ActFrame W 8 (Math.mulDiv64 a b c) :=
+theorem act_mulDiv {W : Ptr → Prop} {a b c : UInt64} : ActFrame W 8 (Math.mulDiv64 a b c) :=
   fun s r t hr e => by
     have cfg : CfgEq s t := (mulDiv64_state_eq a b c r s t e).elim
       (fun h => h ▸ CfgEq.refl _) (fun h => h ▸ ⟨rfl, rfl, rfl, rfl, rfl⟩)
     svm_symexec e
     exact ⟨hframe.weaken fun _ => False.elim, hstack, cfg⟩
 
-private theorem act_mulDivCeil {W : Ptr → Prop} {a b c : UInt64} :
+theorem act_mulDivCeil {W : Ptr → Prop} {a b c : UInt64} :
     ActFrame W 8 (Math.mulDiv64Ceil a b c) := by
   unfold Math.mulDiv64Ceil
   exact (ActFrame.bind (ActFrame.pureOp _) fun _ => ActFrame.ite (fun _ => ActFrame.pureOp _) fun _ =>

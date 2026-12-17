@@ -4,11 +4,10 @@ import Percolator.InsuranceModule
     (via `CpiInvokeAuto.CpiMarshalForward.of_slices_forward`). -/
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.MathSpecs LeanSVM.Verify.DoStep TxBuilderAuto LeanSVM.Verify.CpiInvokeAuto
-open Percolator Percolator.InsuranceModule
-open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem inAccMem_sub)
-
+open LeanSVM.Verify.TxCpiFrameAuto Percolator Percolator.InsuranceModule
+open LeanSVM.Verify.WireAuto.CpiBufAuto (inAccMem inAccMem_sub stackOnly_preserves_readU64
+  stackOnly_preserves_readPubkey stackOnly_of_memEqOutside)
 namespace Percolator.Verify.TypedInsCpiForward
-
 /-- Ten-account `parseIxOnly` + `nextCursor` chain on a transaction slot bundle. -/
 theorem fwd_parse10 {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
     {pid : Pubkey} {n : Nat} (b : TxSlotBundle c metas signers ix pid n) (len : 10 ≤ metas.length) :
@@ -16,7 +15,6 @@ theorem fwd_parse10 {c : Chain} {metas : List TxAccMeta} {signers : List Pubkey}
       .ok (UInt64.ofNat metas.length, b.slotPtr 0, ixSlice b, b.progIdPtr) b.sPre ∧
     ∀ i, i < 9 → AccountView.nextCursor (b.slotPtr i) b.sPre = .ok (b.slotPtr (i + 1)) b.sPre :=
   ⟨parseIxOnly_ok b, fun _ hi => b.nextCursor_at (by omega)⟩
-
 /-- State-level twin of `fwd_parse10` for any `ValidSerializedInput` with at least ten accounts. -/
 theorem fwd_parse10_valid {s : SvmState} {input : Ptr} {accs : List SerializedAccSpec} {ixLen : UInt64}
     (hv : ValidSerializedInput s input accs ixLen) (len : 10 ≤ accs.length) :
@@ -24,113 +22,38 @@ theorem fwd_parse10_valid {s : SvmState} {input : Ptr} {accs : List SerializedAc
       { ptr := afterAccsPtr input accs + 8, len := ixLen }, afterAccsPtr input accs + 8 + ixLen) s ∧
     ∀ i, i < 9 → AccountView.nextCursor (accPtr input accs i) s = .ok (accPtr input accs (i + 1)) s :=
   ⟨hv.parseIxOnly_valid, fun _ hi => hv.nextCursor_at (by omega)⟩
-
-/-! ### Program shape -/
-
-/-- `cpiWithdrawInsurance` after its seven account-table loads. -/
-def withdrawTail (percProg dex mkt pool destTok mint vault tokProg : AccountView) (amount : UInt64)
-    (mk cd dl : Ptr) (bump op : UInt8) (tag : UInt64) : SolanaM Unit := do
-  let buf ← stackAlloc 736
-  let metas := buf + 40
-  let infos := buf + 152
-  let data  := buf + 544
-  let sbuf  := buf + 560
-  storeU8  data 0 op
-  storeU64 data 1 amount
-  CPI.writeMeta metas dex 1 0
-  CPI.writeMeta (metas + 16) mkt 1 0
-  CPI.writeMeta (metas + 32) pool 0 1
-  CPI.writeMeta (metas + 48) destTok 1 0
-  CPI.writeMeta (metas + 64) mint 0 0
-  CPI.writeMeta (metas + 80) vault 1 0
-  CPI.writeMeta (metas + 96) tokProg 0 0
-  CPI.writeAccountInfo infos dex
-  CPI.writeAccountInfo (infos + 56) mkt
-  CPI.writeAccountInfo (infos + 112) pool
-  CPI.writeAccountInfo (infos + 168) destTok
-  CPI.writeAccountInfo (infos + 224) mint
-  CPI.writeAccountInfo (infos + 280) vault
-  CPI.writeAccountInfo (infos + 336) tokProg
-  CPI.writeInstruction buf percProg.keyPtr metas 7 data 9
-  writeInsPoolPdaSeedsD sbuf mk cd dl bump tag
-  let signersArr := sbuf + 80
-  let rc ← sysInvokeSignedC buf infos 7 signersArr 1
-  SolanaM.require (rc == 0) rc
-
-theorem bind_loadU64_eq {α : Type} (p off : Ptr) (f : UInt64 → SolanaM α) (s : SvmState) :
-    (loadU64 p off >>= f) s = f (s.readU64 (p + off)) s := rfl
-
-theorem body_shape (percProg : AccountView) (accs7 : Ptr) (amount : UInt64) (mk cd dl : Ptr)
-    (bump op : UInt8) (tag : UInt64) (s : SvmState) :
-    cpiWithdrawInsurance percProg accs7 amount mk cd dl bump op tag s =
-    withdrawTail percProg (s.readU64 (accs7 + 0)) (s.readU64 (accs7 + 8)) (s.readU64 (accs7 + 16))
-      (s.readU64 (accs7 + 24)) (s.readU64 (accs7 + 32)) (s.readU64 (accs7 + 40)) (s.readU64 (accs7 + 48))
-      amount mk cd dl bump op tag s := by
-  unfold cpiWithdrawInsurance
-  rw [bind_loadU64_eq, bind_loadU64_eq, bind_loadU64_eq, bind_loadU64_eq, bind_loadU64_eq, bind_loadU64_eq,
-    bind_loadU64_eq]
-  rfl
-
 /-- The seven CPI meta entries of `cpiWithdrawInsurance` (`pool` is the only signer). -/
 def withdrawEntries (dex mkt pool destTok mint vault tokProg : AccountView) : List MetaEntry :=
   [(dex, 1, 0), (mkt, 1, 0), (pool, 0, 1), (destTok, 1, 0), (mint, 0, 0), (vault, 1, 0), (tokProg, 0, 0)]
 
-theorem metas7_run {β : Type} {rest : Unit → SolanaM β} {b : Ptr}
-    {dex mkt pool destTok mint vault tokProg : AccountView} {s sM t : SvmState} {r : β}
-    (hM : writeMetasList (b + 40) (withdrawEntries dex mkt pool destTok mint vault tokProg) s = .ok () sM)
-    (hr : rest () sM = .ok r t) :
-    (CPI.writeMeta (b + 40) dex 1 0 >>= fun _ => CPI.writeMeta (b + 40 + 16) mkt 1 0 >>= fun _ =>
-      CPI.writeMeta (b + 40 + 32) pool 0 1 >>= fun _ => CPI.writeMeta (b + 40 + 48) destTok 1 0 >>= fun _ =>
-      CPI.writeMeta (b + 40 + 64) mint 0 0 >>= fun _ => CPI.writeMeta (b + 40 + 80) vault 1 0 >>= fun _ =>
-      CPI.writeMeta (b + 40 + 96) tokProg 0 0 >>= rest) s = .ok r t := by
-  simp only [withdrawEntries, writeMetasList, u64_add_assoc, UInt64.reduceAdd] at hM ⊢
-  simp only [bind_ok_iff, pure_ok_iff] at hM ⊢
-  obtain ⟨⟨⟩, s1, h1, ⟨⟩, s2, h2, ⟨⟩, s3, h3, ⟨⟩, s4, h4, ⟨⟩, s5, h5, ⟨⟩, s6, h6, ⟨⟩, s7, h7, -, rfl⟩ := hM
-  exact ⟨_, s1, h1, _, s2, h2, _, s3, h3, _, s4, h4, _, s5, h5, _, s6, h6, _, _, h7, hr⟩
-
-theorem infos7_run {β : Type} {rest : Unit → SolanaM β} {b : Ptr}
-    {dex mkt pool destTok mint vault tokProg : AccountView} {s sI t : SvmState} {r : β}
-    (hI : writeInfosList (b + 152) [dex, mkt, pool, destTok, mint, vault, tokProg] s = .ok () sI)
-    (hr : rest () sI = .ok r t) :
-    (CPI.writeAccountInfo (b + 152) dex >>= fun _ => CPI.writeAccountInfo (b + 152 + 56) mkt >>= fun _ =>
-      CPI.writeAccountInfo (b + 152 + 112) pool >>= fun _ => CPI.writeAccountInfo (b + 152 + 168) destTok >>= fun _ =>
-      CPI.writeAccountInfo (b + 152 + 224) mint >>= fun _ => CPI.writeAccountInfo (b + 152 + 280) vault >>= fun _ =>
-      CPI.writeAccountInfo (b + 152 + 336) tokProg >>= rest) s = .ok r t := by
-  simp only [writeInfosList, u64_add_assoc, UInt64.reduceAdd] at hI ⊢
-  simp only [bind_ok_iff, pure_ok_iff] at hI ⊢
-  obtain ⟨⟨⟩, s1, h1, ⟨⟩, s2, h2, ⟨⟩, s3, h3, ⟨⟩, s4, h4, ⟨⟩, s5, h5, ⟨⟩, s6, h6, ⟨⟩, s7, h7, -, rfl⟩ := hI
-  exact ⟨_, s1, h1, _, s2, h2, _, s3, h3, _, s4, h4, _, s5, h5, _, s6, h6, _, _, h7, hr⟩
-
 /-! ### PDA seed group -/
-
-theorem stack_frame_readU64 {s t : SvmState} {p : Ptr} (hm : inAccMem p 8)
-    (h : memEqOutside t.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat)) : t.readU64 p = s.readU64 p :=
-  readU64_eq_of_mem_eq_outside (Nat.le_of_lt hm.2) h fun _ hx => Nat.not_lt.mpr (Nat.le_trans hm.1 hx.1)
-
-theorem stack_frame_readPubkey {s t : SvmState} {p : Ptr} (hm : inAccMem p 32)
-    (h : memEqOutside t.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat)) : readPubkey t p = readPubkey s p :=
-  readPubkey_eq_of_mem_eq_outside (Nat.le_of_lt hm.2) h fun _ hx => Nat.not_lt.mpr (Nat.le_trans hm.1 hx.1)
-
-theorem nonzeroSeedPointer {p : UInt64} (h : 0 < p.toNat) : (p == 0) = false :=
-  beq_eq_false_iff_ne.mpr fun e => by simp [e] at h
-
-theorem oneSeedByte (m : UInt64 → UInt8) (a : UInt64) : memReadBytes m a 1 = [m a] := rfl
-
-theorem readOtherSeedWord {st : SvmState} {b k j v : UInt64} (hb : b.toNat + 176 ≤ 2 ^ 64)
+/-- Signer-seed bytes `tag ++ market ++ cooldown ++ [delay if nonzero] ++ bump` of `writeInsPoolPdaSeedsD`. -/
+abbrev insSeedBytes (tag : UInt64) (market : Pubkey) (cooldown delay : UInt64) (bump : UInt8) : List UInt8 :=
+  u64ToLeBytes tag ++ pubkeyToBytes market ++ u64ToLeBytes cooldown ++
+    (if delay = 0 then [] else u64ToLeBytes delay) ++ [bump]
+private theorem oneSeedByte (m : UInt64 → UInt8) (a : UInt64) : memReadBytes m a 1 = [m a] := rfl
+private theorem nz16 {p : Ptr} (hp : 0 < p.toNat) : (p == 0) = false :=
+  beq_eq_false_iff_ne.mpr fun e => by simp [e] at hp
+private theorem readOtherSeedWord {st : SvmState} {b k j v : UInt64} (hb : b.toNat + 176 ≤ 2 ^ 64)
     (hk : k.toNat + 8 ≤ 176) (hj : j.toNat + 8 ≤ 176) (hd : k.toNat + 8 ≤ j.toNat ∨ j.toNat + 8 ≤ k.toNat) :
     (st.writeU64 (b + k) v).readU64 (b + j) = st.readU64 (b + j) := by
   have ek : (b + k).toNat = b.toNat + k.toNat := u64_add_toNat_noWrap (by omega)
   have ej : (b + j).toNat = b.toNat + j.toNat := u64_add_toNat_noWrap (by omega)
   refine readU64_writeU64_disjoint_span st _ _ v (by omega) (by omega) ?_
-  unfold spansDisjoint
-  rw [ek, ej, show (8 : UInt64).toNat = 8 from rfl]
+  simp only [spansDisjoint, ek, ej, UInt64.reduceToNat]
   omega
-
-/-- Signer-seed bytes `tag ++ market ++ cooldown ++ [delay if nonzero] ++ bump` of `writeInsPoolPdaSeedsD`. -/
-abbrev insSeedBytes (tag : UInt64) (market : Pubkey) (cooldown delay : UInt64) (bump : UInt8) : List UInt8 :=
-  u64ToLeBytes tag ++ pubkeyToBytes market ++ u64ToLeBytes cooldown ++
-    (if delay = 0 then [] else u64ToLeBytes delay) ++ [bump]
-
+/-- Caller metadata and config preserved by `writeInsPoolPdaSeedsD`. -/
+theorem poolSeed_cfg {sbuf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64} {s s' : SvmState}
+    (h : writeInsPoolPdaSeedsD sbuf mk cd dl bump tag s = .ok () s') :
+    s'.callerProgramId = s.callerProgramId ∧ s'.callerSlotPrivileges = s.callerSlotPrivileges ∧
+      s'.callerSlotOrigDataLens = s.callerSlotOrigDataLens := by
+  unfold writeInsPoolPdaSeedsD writeInsPoolPdaSeeds writeInsPoolPdaSeeds5 loadU64 rawLoadU64 storeU64 rawStoreU64
+    storeU8 rawStoreU8 at h
+  simp only [Bind.bind, SolanaM.bind, Pure.pure] at h
+  split at h
+  all_goals
+    cases h
+    exact ⟨rfl, rfl, rfl⟩
 theorem poolSeedGroup {sbuf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64} {s s' : SvmState} (hNe : sbuf ≠ 0)
     (hB : sbuf.toNat + 176 ≤ STACK_MEM_HI.toNat) (hMk : inAccMem mk 32) (hCd : inAccMem cd 8)
     (hDl : sbuf.toNat + 176 ≤ dl.toNat ∧ dl.toNat + 8 < 2 ^ 64)
@@ -141,9 +64,13 @@ theorem poolSeedGroup {sbuf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64} {s s' 
       memEqOutside s.mem s₀.mem (fun x => x.toNat < STACK_MEM_HI.toNat) → decodeSignerSeedGroup s'.mem
       (s'.readU64 (sbuf + 80)) (s'.readU64 (sbuf + 80 + 8)).toNat = some (insSeedBytes tag (readPubkey s₀ mk)
       (s₀.readU64 cd) (s.readU64 dl) bump) := by
-  obtain ⟨⟨hMk1, hMk2⟩, ⟨hCd1, hCd2⟩, ⟨hDl1, hDl2⟩⟩ := And.intro hMk (And.intro hCd hDl)
-  have hb : sbuf.toNat + 176 ≤ 2 ^ 64 := by omega
+  have hb : sbuf.toNat + 176 ≤ 2 ^ 64 := Nat.le_trans hB (by decide)
   have n8 : 0 < (sbuf + 8).toNat := by svm_frame_arith
+  have hm1 := hMk.1
+  have hc1 := hCd.1
+  have hDl1 := hDl.1
+  have hDl2 := hDl.2
+  have hShi : 0 < STACK_MEM_HI.toNat := by decide
   unfold writeInsPoolPdaSeedsD writeInsPoolPdaSeeds writeInsPoolPdaSeeds5 at h
   svm_symexec +split h
   all_goals
@@ -160,21 +87,19 @@ theorem poolSeedGroup {sbuf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64} {s s' 
     refine ⟨fun l h sc => sc.step rfl rfl rfl rfl rfl rfl rfl fr fun x hx => by
       unfold inSpanNat at hx
       omega, ⟨rfl, rfl, rfl⟩, fr, fun base => ?_⟩
+    have hB0 := stackOnly_of_memEqOutside base
     simp (disch := first | assumption | decide) only [readOtherSeedWord, SvmState.readU64_writeU64_same,
       decodeSignerSeedGroup, memReadU64_eq_readU64, u64_add_assoc, UInt64.reduceAdd, UInt64.reduceToNat,
       memReadBytes_8_eq_u64ToLeBytes, oneSeedByte, rb, memReadBytes_32_eq_pubkeyToBytes, r0, rd,
-      rk.trans (stack_frame_readPubkey hMk base), rc.trans (stack_frame_readU64 hCd base),
-      beq_eq_false_iff_ne.mpr hNe, nonzeroSeedPointer (p := mk) (by omega), nonzeroSeedPointer (p := cd) (by omega),
-      nonzeroSeedPointer (p := dl) (by omega), nonzeroSeedPointer n8]
+      rk.trans (stackOnly_preserves_readPubkey hB0 hMk), rc.trans (stackOnly_preserves_readU64 hB0 hCd),
+      beq_eq_false_iff_ne.mpr hNe, nz16 (p := mk) (by omega), nz16 (p := cd) (by omega),
+      nz16 (p := dl) (by omega), nz16 n8]
     simp [hc, MAX_PDA_SEED_LEN, insSeedBytes]
-
 theorem poolSeedShape {sbuf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64} {s s' : SvmState}
     (hB : sbuf.toNat + 176 ≤ STACK_MEM_HI.toNat)
     (h : writeInsPoolPdaSeedsD sbuf mk cd dl bump tag s = .ok () s') :
     (s'.readU64 (sbuf + 80 + 8) = 4 ∨ s'.readU64 (sbuf + 80 + 8) = 5) ∧ s'.readU64 (sbuf + 80) ≠ 0 := by
-  have hb : sbuf.toNat + 176 ≤ 2 ^ 64 := by
-    have := STACK_MEM_HI.toNat_lt
-    omega
+  have hb : sbuf.toNat + 176 ≤ 2 ^ 64 := Nat.le_trans hB (by decide)
   have n16 : (sbuf + 16).toNat = sbuf.toNat + 16 := by svm_frame_arith
   have n96 : (sbuf + 96).toNat = sbuf.toNat + 96 := by svm_frame_arith
   unfold writeInsPoolPdaSeedsD writeInsPoolPdaSeeds writeInsPoolPdaSeeds5 at h
@@ -184,20 +109,17 @@ theorem poolSeedShape {sbuf mk cd dl : Ptr} {bump : UInt8} {tag : UInt64} {s s' 
     first
     | subst hs₁₄ hs₁₃ hs₁₂ hs₁₁ hs₁₀ hs₉ hs₈ hs₇ hs₆ hs₅ hs₄ hs₃ hs₂ hs₁
     | subst hs₁₂ hs₁₁ hs₁₀ hs₉ hs₈ hs₇ hs₆ hs₅ hs₄ hs₃ hs₂ hs₁
-    simp (disch := first | assumption | decide) only [readOtherSeedWord, SvmState.readU64_writeU64_same,
-      ne_eq]
+    simp (disch := first | assumption | decide) only [readOtherSeedWord, SvmState.readU64_writeU64_same, ne_eq]
     refine ⟨by simp, fun z => ?_⟩
     have := congrArg UInt64.toNat z
     simp [n16, n96] at this
-
 theorem seeds_ok (sbuf mk cd dl : Ptr) (bump : UInt8) (tag : UInt64) (s : SvmState) :
     ∃ s', writeInsPoolPdaSeedsD sbuf mk cd dl bump tag s = .ok () s' := by
   unfold writeInsPoolPdaSeedsD writeInsPoolPdaSeeds writeInsPoolPdaSeeds5
-  rw [bind_loadU64_eq]
+  dsimp only [Bind.bind, SolanaM.bind, loadU64, rawLoadU64]
   split
   · exact ⟨_, rfl⟩
   · exact ⟨_, rfl⟩
-
 /-- A decoded 4/5-seed signer group whose hash is the key makes `cpiSignedBySeeds` true. -/
 theorem signed_of_seeds {u : SvmState} {key groups : Ptr} {k : Pubkey} {bytes : List UInt8}
     (hG : groups ≠ 0) (hArr : u.readU64 groups ≠ 0)
@@ -205,35 +127,12 @@ theorem signed_of_seeds {u : SvmState} {key groups : Ptr} {k : Pubkey} {bytes : 
     (hDec : decodeSignerSeedGroup u.mem (u.readU64 groups) (u.readU64 (groups + 8)).toNat = some bytes)
     (hLen : u.callerProgramId.length = 32) (hKey : memReadBytes u.mem key 32 = pubkeyToBytes k)
     (hPda : pdaDerive bytes u.callerProgramId = pubkeyToBytes k) (hOff : ConcreteIsOffCurvePda k) :
-    cpiSignedBySeeds u.mem u.callerProgramId key groups 1 = true := by
-  have hOffB := (concreteIsOffCurvePda_iff_isOffCurveBytes k).mp hOff
-  have hHash : Sha256.hash (bytes ++ (u.callerProgramId ++ pdaMarkerBytes)) = pubkeyToBytes k := by
-    simpa [pdaDerive, List.append_assoc] using hPda
-  have hG1 : ((1 : UInt64) == 0 || (1 : UInt64) > MAX_CPI_SIGNERS || groups == 0) = false := by
-    simp [beq_eq_false_iff_ne.mpr hG, show ¬ ((1 : UInt64) > MAX_CPI_SIGNERS) by decide]
-  unfold cpiSignedBySeeds
-  rw [hG1, show (1 : UInt64).toNat = 1 from rfl]
-  unfold cpiSignedBySeedsLoop
-  simp only [memReadU64_eq_readU64, hKey]
-  rcases hCnt with c | c
-  · have d : decodeSignerSeedGroup u.mem (u.readU64 groups) 4 = some bytes := by
-      rw [c] at hDec
-      exact hDec
-    simp [c, d, hLen, hArr, hHash, hOffB, cpiSignedBySeedsLoop, show ¬ ((4 : UInt64) > MAX_PDA_SEEDS) by decide]
-  · have d : decodeSignerSeedGroup u.mem (u.readU64 groups) 5 = some bytes := by
-      rw [c] at hDec
-      exact hDec
-    simp [c, d, hLen, hArr, hHash, hOffB, cpiSignedBySeedsLoop, show ¬ ((5 : UInt64) > MAX_PDA_SEEDS) by decide]
+    cpiSignedBySeeds u.mem u.callerProgramId key groups 1 = true :=
+  cpiSignedBySeeds_of_decoded hG (hCnt.elim (fun h => h ▸ by decide) (fun h => h ▸ by decide)) (fun _ => hArr)
+    hLen (memReadU64_eq_readU64 ..) (memReadU64_eq_readU64 ..) hDec (hPda.trans hKey.symm)
+    (hPda.symm ▸ (concreteIsOffCurvePda_iff_isOffCurveBytes k).mp hOff)
 
 /-! ### Marshalling stage -/
-
-theorem op_run {β : Type} {rest : Unit → SolanaM β} {p : Ptr} {op : UInt8} {amount : UInt64}
-    {s s2 t : SvmState} {r : β}
-    (h : (storeU8 p 0 op >>= fun _ => storeU64 p 1 amount) s = .ok () s2) (hr : rest () s2 = .ok r t) :
-    (storeU8 p 0 op >>= fun _ => storeU64 p 1 amount >>= rest) s = .ok r t := by
-  obtain ⟨_, s1, h1, h2⟩ := (bind_ok_iff ..).mp h
-  exact (bind_ok_iff ..).mpr ⟨(), s1, h1, (bind_ok_iff ..).mpr ⟨(), s2, h2, hr⟩⟩
-
 theorem marshal_stage {s : SvmState} {percProg dex mkt pool destTok mint vault tokProg : AccountView}
     {op : UInt8} {amount : UInt64} {buf : Ptr} (bg : CpiScratchBudget s 736 buf)
     (mems : ∀ a ∈ [dex, mkt, pool, destTok, mint, vault, tokProg], inAccMem a 88) :
@@ -254,20 +153,16 @@ theorem marshal_stage {s : SvmState} {percProg dex mkt pool destTok mint vault t
     (groups := buf + 560 + 80) (count := 1)
     (by decide : 40 + 16 * 7 + 56 * 7 ≤ (736 : UInt64).toNat) (by decide : 7 ≤ 255) (by decide : 7 ≤ 255)
   exact CpiStaging.stageWord (L := L) (km := 40) (ki := 152) (kd := 544) percProg op amount bg fit mems rfl rfl rfl
-    (by decide : 40 ≤ (544 : UInt64).toNat)
-    (by change 40 + 16 * 7 ≤ 544
-        decide)
-    (by change 152 + 56 * 7 ≤ 544
-        decide)
-    (by decide)
+    (by decide) (by decide : 40 + 16 * 7 ≤ 544) (by decide : 152 + 56 * 7 ≤ 544) (by decide)
 
 /-! ### Constructive forward existence of `cpiWithdrawInsurance` -/
-
 /-- CPI buffer layout of `cpiWithdrawInsurance` when the caller stack pointer is `sp`. -/
 def withdrawLayout (sp : Ptr) (dex mkt pool destTok mint vault tokProg : AccountView) : CpiBufLayout :=
   metasFirstLayout (sp - 736) (withdrawEntries dex mkt pool destTok mint vault tokProg)
     [dex, mkt, pool, destTok, mint, vault, tokProg] (sp - 736 + 560 + 80) 1
-
+private theorem seq_ok {α : Type} {m : SolanaM Unit} {f : Unit → SolanaM α} {r : α} {s u t : SvmState}
+    (h1 : m s = .ok () u) (h2 : f () u = .ok r t) : (m >>= f) s = .ok r t :=
+  (bind_ok_iff ..).mpr ⟨(), u, h1, h2⟩
 /-- Forward existence for the PDA-signed 7-account `WithdrawInsurance`/`WithdrawBuffer` CPI: when the callee
     contract succeeds on the exact marshalled invocation (and, in committed mode, passes
     `cpiCommittedWritebackOk`), `cpiWithdrawInsurance` returns `.ok` with the exact Agave writeback
@@ -334,42 +229,35 @@ theorem cpiWithdrawInsurance_exists {s : SvmState}
     scX.agreeAbove x (Nat.le_trans room.2 (Nat.not_lt.mp hx))
   obtain ⟨scT, cfgS, fr, dec⟩ := poolSeedGroup bnz hB hMk hCd ⟨Nat.le_trans (by omega) hDl.1, hDl.2⟩ hS
   obtain ⟨hCnt, hArr⟩ := poolSeedShape hB hS
-  have scS : CpiScratchFrame buf s.stackSp s sS :=
-    scT (by svm_frame_arith) (by svm_frame_arith) scX
+  have scS : CpiScratchFrame buf s.stackSp s sS := scT (by svm_frame_arith) (by svm_frame_arith) scX
   have baseS : memEqOutside sS.mem s.mem (fun x => x.toNat < STACK_MEM_HI.toNat) := fun x hx =>
     scS.agreeAbove x (Nat.le_trans room.2 (Nat.not_lt.mp hx))
-  have hKeyMem : inAccMem (AccountView.keyPtr pool) 32 :=
-    inAccMem_sub (off := ABI.accKeyOffset) (mems pool (by simp)) (by decide)
-  have gnz : buf + 560 + 80 ≠ 0 := fun e => by
-    have := congrArg UInt64.toNat e
-    svm_frame_arith
+  have gnz : buf + 560 + 80 ≠ 0 := fun e => absurd (congrArg UInt64.toNat e) (by svm_frame_arith)
   have signed : cpiSignedBySeeds sS.mem sS.callerProgramId pool.keyPtr (buf + 560 + 80) 1 = true :=
-    signed_of_seeds (k := accKey s pool) gnz hArr hCnt (dec base)
+    signed_of_seeds gnz hArr hCnt (dec base)
+      (scS.caller ▸ callerLen) ((memReadBytes_32_eq_pubkeyToBytes sS pool.keyPtr).trans (congrArg pubkeyToBytes
+        (stackOnly_preserves_readPubkey (stackOnly_of_memEqOutside baseS)
+          (inAccMem_sub (mems pool (by simp)) (by decide)))))
       (by
-        rw [scS.caller]
-        exact callerLen)
-      ((memReadBytes_32_eq_pubkeyToBytes ..).trans (congrArg pubkeyToBytes
-        ((stack_frame_readPubkey hKeyMem baseS).trans rfl)))
-      (by
-        rw [scS.caller, stack_frame_readU64 hDl base]
+        rw [scS.caller, stackOnly_preserves_readU64 (stackOnly_of_memEqOutside base) hDl]
         exact pda)
       offCurve
-  have metasS : MetasReady sS (buf + 40) L.entries := metasR.preserve (W := inSpanNat (buf + 560) 176) fr
-    fun x (hx : inSpanNat (buf + 40) (16 * 7) x) => by
-      unfold inSpanNat at hx ⊢
-      svm_frame_arith
-  have infosS : InfosReady s sS (buf + 152) L.views := infosR.preserve (W := inSpanNat (buf + 560) 176) fr
-    fun x (hx : inSpanNat (buf + 152) (56 * 7) x) => by
-      unfold inSpanNat at hx ⊢
-      svm_frame_arith
-  have hdrS := hdrR.preserve (W := inSpanNat (buf + 560) 176) fr fun x hx => by
-    unfold inSpanNat at hx ⊢
-    svm_frame_arith
+  have frDisj {k : Ptr} {w : Nat} (hk : k.toNat + w ≤ 560) :
+      ∀ x, inSpanNat (buf + k) w x → ¬ inSpanNat (buf + 560) 176 x := fun x ⟨h1, h2⟩ ⟨h3, h4⟩ => by
+    have h560 : (560 : UInt64).toNat = 560 := rfl
+    have hkx : k.toNat ≤ 560 := by omega
+    have := u64_add_toNat_noWrap (a := buf) (b := k) (by omega)
+    have := u64_add_toNat_noWrap (a := buf) (b := 560) (by omega)
+    omega
   have hlen : ([op] ++ u64ToLeBytes amount).length = 9 := by simp [u64ToLeBytes]
-  have bytesS := bytesR.preserve (W := inSpanNat (buf + 560) 176) fr fun x hx => by
-    unfold inSpanNat at hx ⊢
-    rw [hlen] at hx
-    svm_frame_arith
+  have eLen : L.entries.length = 7 := rfl
+  have vLen : L.views.length = 7 := rfl
+  have metasS : MetasReady sS (buf + 40) L.entries :=
+    metasR.preserve fr (fun x hx => frDisj (k := 40) (w := 16 * 7) (by decide) x (eLen ▸ hx))
+  have infosS : InfosReady s sS (buf + 152) L.views :=
+    infosR.preserve fr (fun x hx => frDisj (k := 152) (w := 56 * 7) (by decide) x (vLen ▸ hx))
+  have hdrS := hdrR.preserve fr (fun x hx => frDisj (k := 0) (w := 40) (by decide) x (by simpa [u64_add_0] using hx))
+  have bytesS := bytesR.preserve fr (fun x hx => frDisj (k := 544) (w := 9) (by decide) x (hlen ▸ hx))
   have fit : L.Fits buf s.stackSp := bg.fits_metasFirst (entries := L.entries) (views := L.views)
     (groups := buf + 560 + 80) (count := 1) (by decide : 40 + 16 * 7 + 56 * 7 ≤ (736 : UInt64).toNat)
     (by decide : 7 ≤ 255) (by decide : 7 ≤ 255)
@@ -398,20 +286,28 @@ theorem cpiWithdrawInsurance_exists {s : SvmState}
     · exact ⟨tokProg, by simp [L, metasFirstLayout], rfl, cs, fun h => absurd rfl h, fun h => absurd rfl h⟩
   have keep : ∀ k : UInt64, 40 ≤ k.toNat ∧ k.toNat < 152 → sS.mem (buf + k) = sM.mem (buf + k) := fun k hk => by
     have kN : (buf + k).toNat = buf.toNat + k.toNat := u64_add_toNat_noWrap (by omega)
+    have sp2 : s2.stackSp = buf := by
+      obtain ⟨_, _, h1, h2⟩ := (bind_ok_iff ..).mp hOp
+      cases h1
+      cases h2
+      rfl
+    have spI : sI.stackSp = buf :=
+      ((writeInfosList_accMem_spec infosR.1 (fun a ha => AccWindow.of_inAccMem88 (mems a ha))
+        (fun _ _ => rfl) hI).1).trans ((writeMetasList_ok_spec L.entries (buf + 40) s2 sM
+          (Nat.lt_of_le_of_lt metasR.1 (by decide)) hM).1.trans sp2)
     rw [fr _ fun hin => by
         unfold inSpanNat at hin
         svm_frame_arith,
-      (writeInstruction_ok_spec buf _ _ _ _ _ sI sX (by omega) hX).2.2.2.2.2.2.2.2.2 _ fun hin => by
-        unfold inSpanNat at hin
-        omega,
-      (writeInfosList_accMem_spec (s₀ := sM) infosR.1
-        (fun a ha => AccWindow.of_inAccMem88 (mems a ha)) (fun _ _ => rfl) hI).2.2.2.2.2.2.2 _ fun hin => by
+      (writeInstruction_post (by omega) hX).1.mem_out (fun ⟨_, h⟩ => by omega) (by
+        rw [spI]
+        omega),
+      (writeInfosList_accMem_spec infosR.1 (fun a ha => AccWindow.of_inAccMem88 (mems a ha))
+        (fun _ _ => rfl) hI).2.2.2.2.2.2.2 _ fun hin => by
         unfold inSpanNat at hin
         svm_frame_arith]
   have flags : cpiMetaFlagsValid sS.mem (L.call.inv sS).metasPtr (L.call.inv sS).metasLen.toNat = true := by
     have fM := ConstructiveAuto.cpiMetaFlagsValid_of_writeMetasList L.entries (buf + 40) s2 sM
-      (Nat.lt_of_le_of_lt metasR.1 (by decide))
-      (fun e he => by
+      (Nat.lt_of_le_of_lt metasR.1 (by decide)) (fun e he => by
         simp only [L, metasFirstLayout, withdrawEntries, List.mem_cons, List.not_mem_nil, or_false] at he
         rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl
         all_goals simp) hM
@@ -433,21 +329,30 @@ theorem cpiWithdrawInsurance_exists {s : SvmState}
     (fun h => by
       rw [(cfgS.1.trans cfgX.1).trans noBase] at h
       cases h)
-    (fun hPriv => by
-      exact callee sS scS.txAlloc wireS (wireS.bytes_of_ready_len bytesS hlen) hPriv)
-    callerSlots
+    (fun hPriv => callee sS scS.txAlloc wireS (wireS.bytes_of_ready_len bytesS hlen) hPriv) callerSlots
   refine ⟨sS, t, ?_, spec, wireS.bytes_of_ready_len bytesS hlen, cfgS.2.2.trans cfgX.2.2⟩
-  rw [body_shape, table.1, table.2.1, table.2.2.1, table.2.2.2.1, table.2.2.2.2.1, table.2.2.2.2.2.1,
-    table.2.2.2.2.2.2]
-  unfold withdrawTail
+  unfold cpiWithdrawInsurance
+  have l64 {α : Type} (p o : Ptr) (f : UInt64 → SolanaM α) (st : SvmState) :
+      (loadU64 p o >>= f) st = f (st.readU64 (p + o)) st := rfl
+  rw [l64, table.1, l64, table.2.1, l64, table.2.2.1, l64, table.2.2.2.1,
+    l64, table.2.2.2.2.1, l64, table.2.2.2.2.2.1, l64, table.2.2.2.2.2.2]
+  dsimp only
+  simp only [u64_add_assoc, UInt64.reduceAdd]
+  simp only [metasFirstLayout, withdrawEntries, writeMetasList, writeInfosList, u64_add_assoc,
+    UInt64.reduceAdd] at hM hI
+  simp only [bind_ok_iff] at hOp hM hI
+  dsimp only [L, metasFirstLayout, id] at hSys
+  simp only [u64_add_assoc, UInt64.reduceAdd] at hSys
+  obtain ⟨⟨⟩, _, ha, hb⟩ := hOp
+  obtain ⟨⟨⟩, _, hm1, ⟨⟩, _, hm2, ⟨⟩, _, hm3, ⟨⟩, _, hm4, ⟨⟩, _, hm5, ⟨⟩, _, hm6, ⟨⟩, _, hm7, -, rfl⟩ := hM
+  obtain ⟨⟨⟩, _, hi1, ⟨⟩, _, hi2, ⟨⟩, _, hi3, ⟨⟩, _, hi4, ⟨⟩, _, hi5, ⟨⟩, _, hi6, ⟨⟩, _, hi7, -, rfl⟩ := hI
   refine (bind_ok_iff ..).mpr ⟨buf, _, hAlloc, ?_⟩
-  refine op_run hOp ?_
-  refine metas7_run hM ?_
-  refine infos7_run hI ?_
-  exact (bind_ok_iff ..).mpr ⟨(), sX, hX, (bind_ok_iff ..).mpr ⟨(), sS, hS, hSys⟩⟩
+  refine seq_ok ha <| seq_ok hb ?_
+  refine seq_ok hm1 <| seq_ok hm2 <| seq_ok hm3 <| seq_ok hm4 <| seq_ok hm5 <| seq_ok hm6 <| seq_ok hm7 ?_
+  refine seq_ok hi1 <| seq_ok hi2 <| seq_ok hi3 <| seq_ok hi4 <| seq_ok hi5 <| seq_ok hi6 <| seq_ok hi7 ?_
+  exact seq_ok hX (seq_ok hS hSys)
 
 end Percolator.Verify.TypedInsCpiForward
-
 open Lean Elab Command in
 #eval show CommandElabM Unit from liftTermElabM do
   LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedInsCpiForward."

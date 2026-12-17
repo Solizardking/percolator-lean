@@ -1,4 +1,4 @@
-import Percolator.Verify.TypedOracleAmmSpecs
+import Percolator.Verify.PromiseCompanionFootprints
 import LeanSVM.Verify.TxCpiFrameAuto
 
 /-!
@@ -24,32 +24,9 @@ abbrev Uses {α : Type} (k : Nat) (m : SolanaM α) : Prop := ActFrame (fun _ => 
 private theorem subNat (a b : UInt64) (k : Nat) (hk : b.toNat = k) (le : k ≤ a.toNat) : (a - b).toNat = a.toNat - k :=
   hk ▸ UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (hk ▸ le))
 
-private theorem uses_md (a b d : UInt64) : Uses 8 (Math.mulDiv64 a b d) :=
-  ActFrame.of_parts fun s q t room run => by
-    have ⟨_, _, sp, mem⟩ := Math.mulDiv64_ok_spec a b d q s t room run
-    have st := MathSpecs.mulDiv64_state_eq a b d q s t run
-    have sub := subNat s.stackSp 8 8 rfl room
-    have spLe : t.stackSp.toNat ≤ s.stackSp.toNat :=
-      sp.elim (fun e => e ▸ Nat.le_refl _) (fun e => e ▸ sub ▸ Nat.sub_le _ _)
-    have sl : t.slot = s.slot := st.elim (fun e => e ▸ rfl) (fun e => e ▸ rfl)
-    have cg : CfgEq s t := st.elim (fun e => e ▸ CfgEq.refl _) (fun e => e ▸ ⟨rfl, rfl, rfl, rfl, rfl⟩)
-    refine ⟨⟨fun x hx => mem x (.inr (UInt64.le_iff_toNat_le.mpr (Nat.le_of_not_lt fun lt =>
-      hx (.inl lt)))), spLe, sl⟩, ⟨?_, spLe⟩, cg⟩
-    rcases sp with e | e
-    · rw [e]
-      exact Nat.sub_le _ _
-    · rw [e, sub]
-      exact Nat.le_refl _
-
-private theorem uses_mdc (a b d : UInt64) : Uses 8 (Math.mulDiv64Ceil a b d) := by
-  unfold Math.mulDiv64Ceil
-  exact (ActFrame.bind (ActFrame.pureOp _) fun _ => ActFrame.ite (fun _ => ActFrame.pureOp _) fun _ =>
-    ActFrame.bind (uses_md a b d) fun _ => ActFrame.ite (fun _ => ActFrame.ite (fun _ => ActFrame.pureOp _)
-      fun _ => ActFrame.pureOp _) fun _ => ActFrame.ite (fun _ => ActFrame.pureOp _)
-      fun _ => ActFrame.pureOp _).start (by decide)
-
 local macro "uses_step" : tactic => `(tactic| with_reducible first
-  | exact ActFrame.pureOp _ | exact uses_md _ _ _ | exact uses_mdc _ _ _
+  | exact ActFrame.pureOp _ | exact PromiseCompanionFootprints.act_mulDiv
+  | exact PromiseCompanionFootprints.act_mulDivCeil
   | apply ActFrame.bind | apply ActFrame.ite | apply ActFrame.dite | intro _ | dsimp only | split)
 
 private theorem legUses (lp key cur : UInt64) (mode : UInt8) (m rem : UInt64) :
