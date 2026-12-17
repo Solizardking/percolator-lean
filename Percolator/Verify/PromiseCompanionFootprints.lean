@@ -1,56 +1,42 @@
 /-
   Percolator.Verify.PromiseCompanionFootprints
-  Write footprints of compiled companion programs (#176): a program-independent kit, the two CPI-free matchers
-  and the syscall-level CPI write wall.
+  Write footprints of compiled companion programs (#176): `OwnData`/`HandlerFoot` kit on top of
+  `LeanSVM.Verify.TxCpiFrameAuto` (`ActFrame`, `Rec`, `off_rec`) and `LeanSVM.Verify.TxCpiWallAuto`, plus the two
+  CPI-free matchers.
   PROVED here:
-  * Kit. `Foot W k m`: every successful run of `m` preserves all memory at or above the caller's stack pointer
-    outside `W` and spends at most `k` stack bytes, with compositional rules (`bind`, `ite`, pure actions, stores,
-    `pubkeyCopy`, `zeroWords`, `mulDiv64`) and the tactic `foot_go`, which analyses each `do` join point once.
-    `OwnData s input accs ixLen`: the data bytes of REAL non-duplicate serialized slots whose owner field equals
-    the running program id in the pre-state `s`. `HandlerFoot room m` says a handler writes only there.
-    `HandlerFoot.kept` / `.txPreserves` / `.exec`: the lift through `commitTx`. A successful transaction of a
-    program with a `HandlerFoot` leaves EVERY account owned by another program equal in the account database
-    (owner, lamports, data, executable flag), and so does `executeChainTxnWithCpi` (a failed run reverts).
+  * Kit. `rec_close` and `foot_go` over `TxCpiFrameAuto.ActFrame`, `OwnData s input accs ixLen` (data bytes of
+    REAL non-duplicate serialized slots whose owner field equals the running program id in `s`), and
+    `HandlerFoot room m`. `HandlerFoot.kept` / `.txPreserves` / `.exec` lift through `commitTx` and
+    `executeChainTxnWithCpi`: every account owned by another program stays equal in the account database.
   * `LimitMatcher`, all six opcodes of the compiled dispatch (unknown opcodes never succeed):
     `limitMatcher_dispatch_foot` is `HandlerFoot 2048`, and `limitMatcher_foreign_kept` /
     `limitMatcher_exec_foreign_kept` lift it through `commitTx` and `executeChainTxnWithCpi`.
   * `OracleAmmMatcher`, all four opcodes (0 `InitOracleAmm`, 2 `OracleAmmQuote`, 3 `RequestAmmExit`,
     4 `CancelAmmExit`, any other opcode never succeeds): `oracleAmm_dispatch_foot`, and
-    `oracleAmm_dispatch_foreign_kept` / `oracleAmm_exec_foreign_kept`. The lifts assume `AgaveTxBounds` (at most
-    255 accounts, no wrap of an account stride or of the input buffer) and `CpiPolicyAgave progId hCpi`
-    (`TxPreserves` requires the policy, `HandlerFoot.kept` does not use it).
+    `oracleAmm_dispatch_foreign_kept` / `oracleAmm_exec_foreign_kept`. Both lifts assume `AgaveTxBounds` and
+    `CpiPolicyAgave progId hCpi` (`TxPreserves` requires the policy, `HandlerFoot.kept` does not use it).
     Both footprints ASSUME 2,048 bytes of stack room (`2048 ≤ s.stackSp.toNat`, discharged in the lifts) and claim
-    nothing about bytes below the entry stack pointer. Neither matcher performs a CPI. The chain-level statements
-    are about top-level transactions. For a run as a CPI callee only the `*_dispatch_foot` statements apply.
-  * CPI write wall at the `sysInvokeSignedC` level, for an ARBITRARY `cpiHandler` (no policy hypothesis).
-    `cpi_wall`: every byte a successful CPI changes lies in the window of an active, pointer-pinned,
-    callee-writable account info: its lamports cell, or its owner field, data-length cells and data, the latter
-    only when the info's owner field equals the callee key or the callee is linked. `cpi_wall_direct`: with no
-    linked callee (`linkedCalleeProgs = []`), a changed byte lies in the lamports cell of a writable info, or in
-    the window of a writable info owned by the CALLEE. This is a statement per changed BYTE, not per info.
-    `cpi_keeps_meta`: a CPI keeps the stack pointer, slot-privilege table, original lengths and link table.
+    nothing about bytes below the entry stack pointer. Neither matcher performs a CPI.
+  * Generic CPI write-wall theorems (`InWindow`, `cpi_wall`, `cpi_wall_direct`, `cpi_keeps_meta`) live in
+    `LeanSVM.Verify.TxCpiWallAuto`.
   NOT proved here: a CPI write window in `OwnData` (a `HandlerFoot` can only hold for a program whose successful
   runs perform no state-changing CPI). Accounts absent before the transaction (`commitTx` materializes absent
-  writable keys). The lift of the CPI wall to serialized slots (pinned info to slot index, slot/window
-  disjointness, info array on the stack), and that an info owned by another program has its owner, length and data
-  cells disjoint from every other active info's window. ANY handler or dispatch statement of the seven
-  CPI-bearing companions (`InsuranceModule`, `PercolatorVault`, `IncentivesModule`, `GovernanceModule`,
-  `RewardModule`, `OracleAdapter`, `EwmaOracle`). `ForeignKept` is false for them: their CPIs change callee-owned
-  accounts, and some init handlers write accounts that start system-owned.
+  writable keys). ANY handler or dispatch statement of the seven CPI-bearing companions (`InsuranceModule`,
+  `PercolatorVault`, `IncentivesModule`, `GovernanceModule`, `RewardModule`, `OracleAdapter`, `EwmaOracle`).
+  `ForeignKept` is false for them: their CPIs change callee-owned accounts, and some init handlers write accounts
+  that start system-owned.
 -/
 import LeanSVM.Verify.DispatchWaveAuto
+import LeanSVM.Verify.TxCpiWallAuto
 import Percolator.LimitMatcher
 import Percolator.Verify.TypedOracleAmmSpecs
 import LeanSVM.Verify.CpiLoopSpecs
-import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.PromiseCompanionFootprints
 
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs LeanSVM.Input
-open LeanSVM.Verify.DispatchWaveAuto
+open LeanSVM.Verify.DispatchWaveAuto LeanSVM.Verify.TxCpiFrameAuto LeanSVM.Verify.TxCpiWallAuto
 
 /-! ### Walls -/
-/-- `x` lies in the first `n` bytes of the record at `b` (wrap-aware offset `(x - b).toNat`). -/
-@[irreducible] def Rec (b : Ptr) (n : Nat) (x : Ptr) : Prop := (x - b).toNat < n
 /-- `x` is a data byte of a real non-duplicate slot `k` of the serialized input whose owner field in `s` equals the
     program id serialized after the instruction data. Slots are indexed, so a forged header cannot qualify. -/
 def OwnData (s : SvmState) (input : Ptr) (accs : List SerializedAccSpec) (ixLen : UInt64) (x : Ptr) : Prop :=
@@ -58,11 +44,6 @@ def OwnData (s : SvmState) (input : Ptr) (accs : List SerializedAccSpec) (ixLen 
     readPubkey s (AccountView.ownerPtr (accPtr input accs k)) = readPubkey s (afterAccsPtr input accs + 8 + ixLen) ∧
     (x - AccountView.dataPtr (accPtr input accs k)).toNat <
       (s.readU64 (accPtr input accs k + ABI.accDataLenOffset)).toNat
-/-- A write of `k` bytes at `m + c` stays inside the first `n` bytes of the record at `m`. -/
-theorem off_rec {m c x : Ptr} {k n : Nat} (le : c.toNat + k ≤ n) (h : WSpan (m + c) k x) : Rec m n x := by
-  have := m.toNat_lt
-  simp only [WSpan, UInt64.toNat_add, UInt64.toNat_sub, Rec] at h ⊢
-  omega
 /-- Program-specific span rule for `rec_close`. A program leaf extends it with `macro_rules`. -/
 syntax "rec_span" : tactic
 macro_rules | `(tactic| rec_span) => `(tactic| fail "rec_span: no program span rule applies")
@@ -80,64 +61,36 @@ macro "rec_close" : tactic => `(tactic| (
     | with_reducible exact id
     | exact False.elim))
 
-/-! ### Structural footprints -/
-/-- `m` writes only inside `W` (at or above the caller's stack pointer) and spends at most `k` stack bytes. -/
-def Foot {α : Type} (W : Ptr → Prop) (k : Nat) (m : SolanaM α) : Prop :=
-  ∀ s r t, k ≤ s.stackSp.toNat → m s = .ok r t → SymFrame W s t ∧ StackStep s t k
-namespace Foot
-variable {α β : Type} {W : Ptr → Prop} {k k₁ k₂ : Nat}
-theorem relax {m : SolanaM α} (h : Foot W k₁ m) (le : k₁ ≤ k) : Foot W k m := fun s r t hr e =>
-  have ⟨f, st⟩ := h s r t (Nat.le_trans le hr) e
-  ⟨f, Nat.le_trans (Nat.sub_le_sub_left le _) st.1, st.2⟩
-theorem bind {m : SolanaM α} {f : α → SolanaM β} (h₁ : Foot W k₁ m) (h₂ : ∀ a, Foot W k₂ (f a)) :
-    Foot W (k₁ + k₂) (m >>= f) := fun s r t hr e => by
-  obtain ⟨a, s₁, e₁, e₂⟩ := (bind_ok_iff _ _ _ _ _).mp e
-  have ⟨f₁, st₁⟩ := h₁ s a s₁ (by omega) e₁
-  have ⟨f₂, st₂⟩ := h₂ a s₁ r t (by
-    have := st₁.1
-    omega) e₂
-  exact ⟨f₁.trans_same f₂, st₁.trans st₂⟩
-theorem ite {c : Prop} [Decidable c] {a b : SolanaM α} (h₁ : c → Foot W k₁ a) (h₂ : ¬ c → Foot W k₂ b) :
-    Foot W (max k₁ k₂) (if c then a else b) := by
-  split
-  · exact (h₁ ‹_›).relax (Nat.le_max_left _ _)
-  · exact (h₂ ‹_›).relax (Nat.le_max_right _ _)
-theorem pureOp (m : SolanaM α) [SvmPeel.PureOp m] : Foot W 0 m := fun s r t _ e =>
-  (SvmPeel.PureOp.pureM s r t e) ▸ ⟨SymFrame.refl _ _, StackStep.refl _ _⟩
-theorem store8 {p o : UInt64} {v : UInt8} (sub : ∀ x, WSpan (p + o) 1 x → W x) : Foot W 0 (storeU8 p o v) :=
-  fun s r t _ e => by
+/-! ### Structural footprints via `TxCpiFrameAuto.ActFrame` -/
+private theorem act_mulDiv {W : Ptr → Prop} {a b c : UInt64} : ActFrame W 8 (Math.mulDiv64 a b c) :=
+  fun s r t hr e => by
+    have cfg : CfgEq s t := (mulDiv64_state_eq a b c r s t e).elim
+      (fun h => h ▸ CfgEq.refl _) (fun h => h ▸ ⟨rfl, rfl, rfl, rfl, rfl⟩)
     svm_symexec e
-    exact ⟨hframe.weaken sub, hstack⟩
-theorem store64 {p o v : UInt64} (sub : ∀ x, WSpan (p + o) 8 x → W x) : Foot W 0 (storeU64 p o v) :=
-  fun s r t _ e => by
-    svm_symexec e
-    exact ⟨hframe.weaken sub, hstack⟩
-theorem zeroWords {b o n : UInt64} (sub : ∀ x, WSpan (b + o) (n.toNat * 8) x → W x) :
-    Foot W 0 (CPI.zeroWords b o n) := fun s r t _ e => by
-  svm_symexec e
-  exact ⟨hframe.weaken sub, hstack⟩
-theorem mulDiv {a b c : UInt64} : Foot W 8 (Math.mulDiv64 a b c) := fun s r t hr e => by
-  svm_symexec e
-  exact ⟨hframe.weaken fun _ => False.elim, hstack⟩
-theorem mulDivCeil {a b c : UInt64} : Foot W 8 (Math.mulDiv64Ceil a b c) := fun s r t hr e => by
-  svm_symexec e
-  exact ⟨hframe.weaken fun _ => False.elim, hstack⟩
-end Foot
+    exact ⟨hframe.weaken fun _ => False.elim, hstack, cfg⟩
+
+private theorem act_mulDivCeil {W : Ptr → Prop} {a b c : UInt64} :
+    ActFrame W 8 (Math.mulDiv64Ceil a b c) := by
+  unfold Math.mulDiv64Ceil
+  exact (ActFrame.bind (ActFrame.pureOp _) fun _ => ActFrame.ite (fun _ => ActFrame.pureOp _) fun _ =>
+    ActFrame.bind act_mulDiv fun _ => ActFrame.ite (fun _ => ActFrame.ite (fun _ => ActFrame.pureOp _)
+      fun _ => ActFrame.pureOp _) fun _ => ActFrame.ite (fun _ => ActFrame.pureOp _)
+      fun _ => ActFrame.pureOp _).start (by decide)
 
 open Lean Meta Elab Tactic in
-/-- Peel a leading `have`/`let` of the program in a `Foot W k _` goal: a join point (a function into `SolanaM`) is
-    analysed ONCE and becomes an opaque local with its footprint as a hypothesis. Any other binding is inlined.
-    The continuation proof sits behind `id`, so instantiation does not substitute the join point into it. -/
+/-- Peel a leading `have`/`let` of the program in an `ActFrame W k _` goal: a join point (a function into
+    `SolanaM`) is analysed ONCE and becomes an opaque local with its `ActFrame` hypothesis. Any other binding is
+    inlined. The continuation proof sits behind `id`, so instantiation does not substitute the join point into it. -/
 elab "foot_let" : tactic => withMainContext do
   let g ← getMainGoal
   let tgt ← instantiateMVars (← g.getType)
-  unless tgt.isAppOfArity ``Foot 4 do throwError "foot_let: not a `Foot` goal"
+  unless tgt.isAppOfArity ``ActFrame 4 do throwError "foot_let: not an `ActFrame` goal"
   let .letE n ty v b _ := tgt.appArg!.consumeMData | throwError "foot_let: no leading binding"
   let withProg (e : Expr) : Expr := mkApp tgt.appFn! e
   if ty.isForall && ty.getForallBody.isAppOf ``SolanaM then
     let kj ← mkFreshExprMVar (mkConst ``Nat)
     let spec (jp : Expr) : MetaM Expr := forallTelescope ty fun xs _ => do
-      mkForallFVars xs (← mkAppM ``Foot #[tgt.getArg! 1, kj, (mkAppN jp xs).headBeta])
+      mkForallFVars xs (← mkAppM ``ActFrame #[tgt.getArg! 0, kj, (mkAppN jp xs).headBeta])
     let hv ← mkFreshExprSyntheticOpaqueMVar (← spec v)
     let hbTy ← withLocalDeclD n ty fun jp => do
       withLocalDeclD `hjp (← spec jp) fun h => mkForallFVars #[jp, h] (withProg (b.instantiate1 jp))
@@ -147,23 +100,23 @@ elab "foot_let" : tactic => withMainContext do
   else
     replaceMainGoal [← g.replaceTargetDefEq (withProg (b.instantiate1 v))]
 open Lean Elab Tactic in
-/-- Close a join-point call `Foot W k (jp xs)` by the footprint hypothesis recorded for `jp`. -/
+/-- Close a join-point call `ActFrame W k (jp xs)` by the `ActFrame` hypothesis recorded for `jp`. -/
 elab "foot_call" : tactic => withMainContext do
   let tgt ← instantiateMVars (← (← getMainGoal).getType)
   let jp := tgt.appArg!.getAppFn
-  unless tgt.isAppOfArity ``Foot 4 && jp.isFVar do throwError "foot_call: not a join-point call"
+  unless tgt.isAppOfArity ``ActFrame 4 && jp.isFVar do throwError "foot_call: not a join-point call"
   for d in ← getLCtx do
     let body := d.type.getForallBody
-    if body.isAppOfArity ``Foot 4 && body.appArg!.getAppFn == jp then
+    if body.isAppOfArity ``ActFrame 4 && body.appArg!.getAppFn == jp then
       evalTactic (← `(tactic| with_reducible exact $(mkIdent d.userName) ..))
       return
-  throwError "foot_call: no footprint hypothesis for this join point"
+  throwError "foot_call: no ActFrame hypothesis for this join point"
 open Lean Elab Tactic in
-/-- `apply` a `Foot` rule, leaving its stack budgets as metavariables for later unification. -/
+/-- `apply` an `ActFrame` rule, leaving its stack budgets as metavariables for later unification. -/
 elab "foot_rule " t:term : tactic => do
   evalTactic (← `(tactic| with_reducible apply $t))
   setGoals (← (← getGoals).filterM fun g => do return !(← g.getType).isConstOf ``Nat)
-/-- Structural footprint analysis of a `Foot W ?k m` goal, with extra rules `rs` for the helpers `m` calls. -/
+/-- Structural footprint analysis of an `ActFrame W ?k m` goal, with extra rules `rs` for helpers `m` calls. -/
 syntax "foot_go" (" [" term,* "]")? : tactic
 macro_rules
   | `(tactic| foot_go) => `(tactic| foot_go [])
@@ -171,23 +124,32 @@ macro_rules
       | with_reducible intro _
       | foot_let
       | foot_call
-      | foot_rule Foot.bind
-      | (foot_rule Foot.ite
+      | foot_rule ActFrame.bind
+      | (foot_rule ActFrame.ite
          all_goals (
            intro hc
            try simp only [Bool.and_eq_true, decide_eq_true_eq] at hc))
-      | (foot_rule Foot.store8
+      | (foot_rule ActFrame.storeU8
          intro x
          rec_close)
-      | (foot_rule Foot.store64
+      | (foot_rule ActFrame.storeU16
          intro x
          rec_close)
-      | (foot_rule Foot.zeroWords
+      | (foot_rule ActFrame.storeU32
          intro x
          rec_close)
-      | with_reducible exact Foot.mulDiv
-      | with_reducible exact Foot.mulDivCeil
-      | with_reducible exact Foot.pureOp _
+      | (foot_rule ActFrame.storeU64
+         intro x
+         rec_close)
+      | (foot_rule ActFrame.pubkeyCopy
+         intro x
+         rec_close)
+      | (foot_rule ActFrame.zeroWords
+         intro x
+         rec_close)
+      | with_reducible exact act_mulDiv
+      | with_reducible exact act_mulDivCeil
+      | with_reducible exact ActFrame.pureOp _
       $[| with_reducible exact $rs]*)
 
 /-! ### Handler walls on a serialized input -/
@@ -238,14 +200,18 @@ macro "own_done " n:num p:term : tactic => `(tactic| (
 def HandlerFoot (room : Nat) (m : Ptr → SolanaM Unit) : Prop :=
   ∀ {input accs ixLen s t}, ValidSerializedInput s input accs ixLen → room ≤ s.stackSp.toNat →
     m input s = .ok () t → SymFrame (OwnData s input accs ixLen) s t
-theorem getClockSlot_foot {r : UInt64} (hr : 40 ≤ s.stackSp.toNat) (h : getClockSlot s = .ok r t) :
-    SymFrame (fun _ => False) s t ∧ StackStep s t 40 := by
-  unfold getClockSlot at h
-  svm_symexec +split h
-  refine ⟨hframe.weaken_below fun x hx => Or.inl ?_, hstack⟩
-  have := x.toNat_lt
-  unfold WSpan at hx
-  omega
+
+private theorem of_act {W : Ptr → Prop} {k : Nat} {α : Type} {m : SolanaM α} (h : ActFrame W k m)
+    {s : SvmState} {r : α} {t : SvmState} (hr : k ≤ s.stackSp.toNat) (e : m s = .ok r t) :
+    SymFrame W s t ∧ StackStep s t k :=
+  let p := h s r t hr e
+  ⟨p.fr, p.sp⟩
+
+private theorem clockSlot_foot {r : UInt64} (hr : 40 ≤ s.stackSp.toNat) (h : getClockSlot s = .ok r t) :
+    SymFrame (fun _ => False) s t ∧ StackStep s t 40 :=
+  of_act (ActFrame.clockWrap fun _ _ => PureM.bind SvmPeel.PureOp.pureM fun _ => SvmPeel.PureOp.pureM) hr (by
+    unfold LeanSVM.getClockSlot LeanSVM.getClock at h
+    simpa only [bind_assoc] using h)
 
 /-! ### Lift through `commitTx` -/
 /-- Every account that exists before the transaction and is owned by another program is unchanged. -/
@@ -312,58 +278,59 @@ macro_rules | `(tactic| rec_span) => `(tactic| (
   · decide))
 
 /-! ### Kernels: every write stays in the book record -/
-theorem clearOrderSlot_Foot {d i : Ptr} (hi : i < MAX_ORDERS) : Foot (Rec d 896) 0 (clearOrderSlot d i) := by
+theorem clearOrderSlot_Foot {d i : Ptr} (hi : i < MAX_ORDERS) :
+    ActFrame (Rec d 896) 0 (clearOrderSlot d i) := by
   unfold clearOrderSlot
-  apply Foot.relax
+  apply ActFrame.start
   case h => foot_go
-  case le => decide
+  case hk => decide
 theorem clearOrderSlot_foot {d i : Ptr} {s t : SvmState} (hi : i < MAX_ORDERS)
     (h : clearOrderSlot d i s = .ok () t) : SymFrame (Rec d 896) s t ∧ StackStep s t 0 :=
-  clearOrderSlot_Foot hi s () t (Nat.zero_le _) h
-theorem clearAll_Foot {d : Ptr} (i : UInt64) : Foot (Rec d 896) 0 (clearAllOrdersLoop d i) := by
+  of_act (clearOrderSlot_Foot hi) (Nat.zero_le _) h
+theorem clearAll_Foot {d : Ptr} (i : UInt64) : ActFrame (Rec d 896) 0 (clearAllOrdersLoop d i) := by
   induction i using clearAllOrdersLoop.induct with
   | case1 i hi ih =>
     rw [clearAllOrdersLoop]
     simp only [hi, ↓reduceDIte]
-    exact Foot.bind (clearOrderSlot_Foot hi) fun _ => ih
+    exact ActFrame.bind (clearOrderSlot_Foot hi) fun _ => ih
   | case2 i hi =>
     rw [clearAllOrdersLoop]
     simp only [hi, ↓reduceDIte]
-    exact Foot.pureOp _
+    exact ActFrame.pureOp _
 theorem clearAll_foot {d i : Ptr} {s t : SvmState} (h : clearAllOrdersLoop d i s = .ok () t) :
     SymFrame (Rec d 896) s t ∧ StackStep s t 0 :=
-  clearAll_Foot i s () t (Nat.zero_le _) h
+  of_act (clearAll_Foot i) (Nat.zero_le _) h
 theorem computeTrig_Foot {W : Ptr → Prop} {b : Bool} {m d l sl : UInt64} :
-    Foot W 8 (computeTriggerExecPrice b m d l sl) := by
+    ActFrame W 8 (computeTriggerExecPrice b m d l sl) := by
   unfold computeTriggerExecPrice
-  apply Foot.relax
+  apply ActFrame.start
   case h => foot_go
-  case le => decide
+  case hk => decide
 /-- The fill kernel, analysed structurally (each join point once). -/
 theorem tryFill_Foot {d o q i c : Ptr} (hi : i < MAX_ORDERS) (hq : q.toNat + 16 ≤ 896) :
-    Foot (Rec d 896) 24 (tryFillOrderSlot d o q i c) := by
+    ActFrame (Rec d 896) 24 (tryFillOrderSlot d o q i c) := by
   unfold tryFillOrderSlot
-  apply Foot.relax
+  apply ActFrame.start
   case h => foot_go [computeTrig_Foot]
-  case le => decide
+  case hk => decide
 theorem scan_Foot {d o q c : Ptr} (hq : q.toNat + 16 ≤ 896) (i : UInt64) :
-    Foot (Rec d 896) (24 * (8 - i.toNat)) (scanAndFillSlotLoop d o q c i) := by
+    ActFrame (Rec d 896) (24 * (8 - i.toNat)) (scanAndFillSlotLoop d o q c i) := by
   induction i using scanAndFillSlotLoop.induct with
   | case1 i hi ih =>
     have lt := UInt64.lt_iff_toNat_lt.mp hi
     rw [scanAndFillSlotLoop]
     simp only [hi, ↓reduceDIte]
-    apply Foot.relax
+    apply ActFrame.start
     case h => foot_go [tryFill_Foot hi hq, ih]
-    case le =>
+    case hk =>
       simp only [UInt64.toNat_add, UInt64.toNat_ofNat, MAX_ORDERS] at lt ⊢
       omega
   | case2 i hi =>
     rw [scanAndFillSlotLoop]
     simp only [hi, ↓reduceDIte]
-    exact (Foot.pureOp _).relax (Nat.zero_le _)
+    exact (ActFrame.pureOp _).start (Nat.zero_le _)
 theorem fillBatch_Foot {d p c k : Ptr} (hk : k ≤ MAX_LEGS) (i : UInt64) :
-    Foot (Rec d 896) (192 * (k.toNat - i.toNat)) (fillBatchOffersLoop d p c i k) := by
+    ActFrame (Rec d 896) (192 * (k.toNat - i.toNat)) (fillBatchOffersLoop d p c i k) := by
   induction i using fillBatchOffersLoop.induct p k with
   | case1 i hi ih =>
     have lt := UInt64.lt_iff_toNat_lt.mp hi
@@ -371,34 +338,34 @@ theorem fillBatch_Foot {d p c k : Ptr} (hk : k ≤ MAX_LEGS) (i : UInt64) :
     simp only [MAX_LEGS, UInt64.toNat_ofNat] at le
     rw [fillBatchOffersLoop]
     simp only [hi, ↓reduceDIte]
-    apply Foot.relax
+    apply ActFrame.start
     case h =>
       foot_go [scan_Foot (by
         simp only [UInt64.toNat_add, UInt64.toNat_mul, BookOff.quotesBase, UInt64.toNat_ofNat]
         omega) 0, ih]
-    case le =>
+    case hk =>
       simp only [UInt64.toNat_add, UInt64.toNat_ofNat] at lt ⊢
       omega
   | case2 i hi =>
     rw [fillBatchOffersLoop]
     simp only [hi, ↓reduceDIte]
-    exact (Foot.pureOp _).relax (Nat.zero_le _)
+    exact (ActFrame.pureOp _).start (Nat.zero_le _)
 theorem fillBatch_foot {d p c k : Ptr} {s t : SvmState} (hk : k ≤ MAX_LEGS) (hr : 1536 ≤ s.stackSp.toNat)
     (h : fillBatchOffersLoop d p c 0 k s = .ok () t) : SymFrame (Rec d 896) s t ∧ StackStep s t 1536 :=
-  ((fillBatch_Foot hk 0).relax (by
+  of_act ((fillBatch_Foot hk 0).start (by
     have := UInt64.le_iff_toNat_le.mp hk
     simp only [MAX_LEGS, UInt64.toNat_ofNat] at this ⊢
-    omega)) s () t hr h
+    omega)) hr h
 /-- The `SysvarInstructions` caller check is read-only. -/
 theorem checkCaller_foot {a b l p q : Ptr} {s t : SvmState}
     (h : checkCallerIsPercolatorTradeWithMatcher a b l p q s = .ok () t) :
     SymFrame (fun _ => False) s t ∧ StackStep s t 0 := by
-  have foot : Foot (fun _ => False) 0 (checkCallerIsPercolatorTradeWithMatcher a b l p q) := by
+  have foot : ActFrame (fun _ => False) 0 (checkCallerIsPercolatorTradeWithMatcher a b l p q) := by
     unfold checkCallerIsPercolatorTradeWithMatcher
-    apply Foot.relax
+    apply ActFrame.start
     case h => foot_go
-    case le => decide
-  exact foot s () t (Nat.zero_le _) h
+    case hk => decide
+  exact of_act foot (Nat.zero_le _) h
 
 /-! ### Handlers: every write is program-owned data of a real slot -/
 theorem initBook_foot : HandlerFoot 0 handleInitBook := by
@@ -429,7 +396,7 @@ theorem cancelAll_foot : HandlerFoot 0 handleCancelAll := by
 theorem crankTrailing_foot : HandlerFoot 40 handleCrankTrailing := by
   intro input accs ixLen s t hv hr h
   unfold handleCrankTrailing at h
-  svm_symexec +split h using [getClockSlot_foot]
+  svm_symexec +split h using [clockSlot_foot]
   all_goals own_done 896 slot2 hv hparse
 
 /-! ### Dispatch and account-database headlines -/
@@ -462,30 +429,7 @@ theorem limitMatcher_exec_foreign_kept {c : Chain} {metas : List TxAccMeta} {sig
 
 open Percolator.OracleAdapter Percolator.OracleAmmMatcher
 
-/-! ### More structural rules -/
-theorem store16_Foot {W : Ptr → Prop} {p o : UInt64} {v : UInt16} (sub : ∀ x, WSpan (p + o) 2 x → W x) :
-    Foot W 0 (storeU16 p o v) :=
-  fun s r t _ e => by
-    svm_symexec e
-    exact ⟨hframe.weaken sub, hstack⟩
-theorem store32_Foot {W : Ptr → Prop} {p o : UInt64} {v : UInt32} (sub : ∀ x, WSpan (p + o) 4 x → W x) :
-    Foot W 0 (storeU32 p o v) :=
-  fun s r t _ e => by
-    svm_symexec e
-    exact ⟨hframe.weaken sub, hstack⟩
-theorem pkCopy_Foot {W : Ptr → Prop} {d q : Ptr} (sub : ∀ x, WSpan d 32 x → W x) : Foot W 0 (pubkeyCopy d q) :=
-  fun _ _ _ _ e =>
-  ⟨(SymFrame.of_pubkeyCopy e).weaken sub, PeelFrameAuto.pubkeyCopy_stackStep 0 e⟩
-
-theorem clockTs_foot {r : UInt64 × UInt64} {s t : SvmState} (hr : 40 ≤ s.stackSp.toNat)
-    (h : getClockSlotAndTs s = .ok r t) : SymFrame (fun _ => False) s t ∧ StackStep s t 40 := by
-  unfold getClockSlotAndTs at h
-  svm_symexec +split h
-  refine ⟨hframe.weaken_below fun x hx => Or.inl ?_, hstack⟩
-  have := x.toNat_lt
-  unfold WSpan at hx
-  omega
-
+/-! ### `sysSha256` & `verifyOracleAdapterPda` helpers -/
 theorem sha_frame {v n o rc : UInt64} {s t : SvmState} (nw : o.toNat + 32 ≤ 2 ^ 64)
     (e : sysSha256 v n o s = .ok rc t) : SymFrame (WSpan o 32) s t ∧ StackStep s t 0 := by
   unfold sysSha256 at e
@@ -497,8 +441,17 @@ theorem sha_frame {v n o rc : UInt64} {s t : SvmState} (nw : o.toNat + 32 ≤ 2 
     refine SvmState.writeBytes_mem_outside s o _ x (len ▸ nw) ?_
     simp only [WSpan, not_or, len] at hx ⊢
     omega
-theorem verify_foot {a : AccountView} {m : Ptr} {s t : SvmState} (hr : 144 ≤ s.stackSp.toNat)
-    (h : verifyOracleAdapterPda a m s = .ok () t) : SymFrame (fun _ => False) s t ∧ StackStep s t 144 := by
+private theorem writeBytes_cfg (s : SvmState) (p : Ptr) : ∀ bs : List UInt8,
+    (s.writeBytes p bs).linkedCalleeProgs = s.linkedCalleeProgs ∧
+    (s.writeBytes p bs).callerSlotPrivileges = s.callerSlotPrivileges ∧
+    (s.writeBytes p bs).cpiHandler = s.cpiHandler ∧
+    (s.writeBytes p bs).callerSlotOrigDataLens = s.callerSlotOrigDataLens ∧
+    (s.writeBytes p bs).callerProgramId = s.callerProgramId
+  | [] => ⟨rfl, rfl, rfl, rfl, rfl⟩
+  | b :: bs => writeBytes_cfg (s.writeU8 p b) (p + 1) bs
+private theorem verify_parts {a : AccountView} {m : Ptr} {s t : SvmState} (hr : 144 ≤ s.stackSp.toNat)
+    (h : verifyOracleAdapterPda a m s = .ok () t) :
+    SymFrame (fun _ => False) s t ∧ StackStep s t 144 ∧ CfgEq s t := by
   unfold verifyOracleAdapterPda at h
   svm_symexec +split h
   obtain ⟨rc, s', e₁, e₂⟩ := (bind_ok_iff _ _ _ _ _).mp h
@@ -506,10 +459,19 @@ theorem verify_foot {a : AccountView} {m : Ptr} {s t : SvmState} (hr : 144 ≤ s
   have ⟨f, st⟩ := sha_frame (o := buf + 112) (by
     simp only [UInt64.toNat_add, UInt64.toNat_ofNat]
     omega) e₁
+  have hCfg : CfgEq s s' := by
+    unfold sysSha256 at e₁
+    split at e₁
+    · cases e₁
+    · cases e₁
+      obtain ⟨c1, c2, c3, c4, c5⟩ := writeBytes_cfg _ _ _
+      exact ⟨c1.trans (by svm_frame_close), c2.trans (by svm_frame_close),
+        c3.trans (by svm_frame_close), c4.trans (by svm_frame_close),
+        c5.trans (by svm_frame_close)⟩
   svm_symexec e₂
   subst hpost
   have st' := hstack.trans st
-  refine ⟨(hframe.trans f).weaken_below fun x hx => Or.inl ?_, st'⟩
+  refine ⟨(hframe.trans f).weaken_below fun x hx => Or.inl ?_, st', hCfg⟩
   have := x.toNat_lt
   revert hx
   repeat' with_reducible refine or_imp.mpr ⟨?_, ?_⟩
@@ -517,6 +479,9 @@ theorem verify_foot {a : AccountView} {m : Ptr} {s t : SvmState} (hr : 144 ≤ s
     intro hx
     simp only [WSpan, UInt64.toNat_add, UInt64.toNat_ofNat] at hx
     omega
+theorem verify_foot {a : AccountView} {m : Ptr} {s t : SvmState} (hr : 144 ≤ s.stackSp.toNat)
+    (h : verifyOracleAdapterPda a m s = .ok () t) : SymFrame (fun _ => False) s t ∧ StackStep s t 144 :=
+  ⟨(verify_parts hr h).1, (verify_parts hr h).2.1⟩
 
 theorem slot_rec {d i c x : Ptr} {k : Nat} (hi : i.toNat < 8) (le : c.toNat + k ≤ 184)
     (h : WSpan (d + AmmOff.slotsBase + i * AmmOff.slotStride + c) k x) : Rec d 1856 x := by
@@ -538,118 +503,118 @@ macro_rules | `(tactic| rec_span) => `(tactic| first
 
 section Kernels
 variable {W : Ptr → Prop} {d : Ptr}
-theorem ofPure {α : Type} {m : SolanaM α} (hp : PureM m) : Foot W 0 m := @Foot.pureOp _ _ m ⟨hp⟩
-theorem rewards_Foot {a f e c : UInt64} : Foot (Rec d 1856) 8 (updateAmmRewardCounters d a f e c) := by
+theorem rewards_Foot {a f e c : UInt64} : ActFrame (Rec d 1856) 8 (updateAmmRewardCounters d a f e c) := by
   unfold updateAmmRewardCounters
-  apply Foot.relax
+  apply ActFrame.start
   case h => foot_go
-  case le => decide
+  case hk => decide
 theorem persist_Foot {i dc a v : UInt64} {sd : UInt8} (hi : i.toNat < 8) :
-    Foot (Rec d 1856) 0 (persistAmmInvLegacy (d + AmmOff.slotsBase + i * AmmOff.slotStride) dc a v sd) := by
+    ActFrame (Rec d 1856) 0 (persistAmmInvLegacy (d + AmmOff.slotsBase + i * AmmOff.slotStride) dc a v sd) := by
   unfold persistAmmInvLegacy
-  apply Foot.relax
+  apply ActFrame.start
   case h => foot_go
-  case le => decide
-theorem imCap_Foot {a b c e f g : UInt64} : Foot W 16 (requireAmmImEntryCap a b c e f g) := by
+  case hk => decide
+theorem imCap_Foot {a b c e f g : UInt64} : ActFrame W 16 (requireAmmImEntryCap a b c e f g) := by
   unfold requireAmmImEntryCap
-  apply Foot.relax
+  apply ActFrame.start
   case h => foot_go
-  case le => decide
+  case hk => decide
 theorem sumCorr_Foot {f : Ptr} {m n : UInt64} {g sd : UInt8} (i acc : UInt64) :
-    Foot W 0 (sumCorrGroupMmSideLoop d f m n g sd i acc) := by
+    ActFrame W 0 (sumCorrGroupMmSideLoop d f m n g sd i acc) := by
   induction i, acc using sumCorrGroupMmSideLoop.induct d f m n g sd
   case case3 i acc hi =>
     rw [sumCorrGroupMmSideLoop]
     simp only [hi, ↓reduceDIte]
-    exact Foot.pureOp _
+    exact ActFrame.pureOp _
   all_goals
     rename_i hi _ ih
     rw [sumCorrGroupMmSideLoop]
     simp only [hi, ↓reduceDIte]
-    apply Foot.relax
-    case h => foot_go [ofPure (TypedOracleAmmSpecs.pure_findPflLegSlotLoop _ _ _), ih _]
-    case le => decide
-theorem noDup_Foot {m n : UInt64} (j : UInt64) : Foot W 0 (checkNoDupMarketLoop d m j n) := by
+    apply ActFrame.start
+    case h => foot_go [ActFrame.of_pureM (TypedOracleAmmSpecs.pure_findPflLegSlotLoop _ _ _), ih _]
+    case hk => decide
+theorem noDup_Foot {m n : UInt64} (j : UInt64) : ActFrame W 0 (checkNoDupMarketLoop d m j n) := by
   induction j using checkNoDupMarketLoop.induct n with
   | case1 j hj ih =>
     rw [checkNoDupMarketLoop]
     simp only [hj, ↓reduceDIte]
-    apply Foot.relax
+    apply ActFrame.start
     case h => foot_go [ih]
-    case le => decide
+    case hk => decide
   | case2 j hj =>
     rw [checkNoDupMarketLoop]
     simp only [hj, ↓reduceDIte]
-    exact Foot.pureOp _
+    exact ActFrame.pureOp _
 theorem feed_Foot {a : AccountView} {k o f : Ptr} {ft : UInt8} {pin st : Bool} {age sl ts : UInt64} :
-    Foot W 0 (parseOracleFeed a k o f ft pin st age sl ts) := by
+    ActFrame W 0 (parseOracleFeed a k o f ft pin st age sl ts) := by
   unfold parseOracleFeed scaleU128ToE6 scaleU64ToE6Ceil scaleU64ToE6 divU128By64Ceil divU128By64
-  apply Foot.relax
+  apply ActFrame.start
   case h => foot_go
-  case le => decide
-theorem ofStack {α : Type} {m : SolanaM α} {k : Nat} (h : ∀ {s r t}, k ≤ s.stackSp.toNat → m s = .ok r t →
-    SymFrame (fun _ => False) s t ∧ StackStep s t k) : Foot W k m := fun _ _ _ hr e =>
-  have ⟨f, st⟩ := h hr e
-  ⟨f.weaken fun _ => False.elim, st⟩
-theorem clock_Foot : Foot W 40 getClockSlotAndTs := ofStack clockTs_foot
-theorem verify_Foot {a : AccountView} {m : Ptr} : Foot W 144 (verifyOracleAdapterPda a m) := ofStack verify_foot
+  case hk => decide
+private theorem clock_Act : ActFrame W 40 getClockSlotAndTs := by
+  unfold getClockSlotAndTs
+  simpa only [bind_assoc] using ActFrame.clockWrap (W := W) fun _ _ =>
+    PureM.bind SvmPeel.PureOp.pureM fun _ => PureM.bind SvmPeel.PureOp.pureM fun _ =>
+      PureM.bind SvmPeel.PureOp.pureM fun _ => SvmPeel.PureOp.pureM
+private theorem verify_Act {a : AccountView} {m : Ptr} : ActFrame W 144 (verifyOracleAdapterPda a m) :=
+  ActFrame.of_parts fun _ _ _ hr h =>
+    have ⟨f, st, cfg⟩ := verify_parts hr h
+    ⟨f.weaken fun _ => False.elim, st, cfg⟩
 theorem body_Foot {f : Ptr} {fa : AccountView} {rs mid mq mp mm ms na : UInt64} {mo tl ir : UInt8}
-    (hi : ms.toNat < 8) : Foot (Rec d 1856) 512
+    (hi : ms.toNat < 8) : ActFrame (Rec d 1856) 512
       (oracleAmmQuoteBody d (d + AmmOff.slotsBase + ms * AmmOff.slotStride) f fa rs mid mq mp mm ms na mo tl ir) := by
   unfold oracleAmmQuoteBody requireAmmExitOpen
-  apply Foot.relax
+  apply ActFrame.start
   case h =>
-    foot_go [ofPure (TypedOracleAmmSpecs.pure_findPflLegSlotLoop _ _ _), clock_Foot, feed_Foot, imCap_Foot,
-      store32_Foot (fun x => by rec_close), sumCorr_Foot _ _, rewards_Foot, persist_Foot hi]
-  case le => decide
-theorem seed_Foot {a p : AccountView} : Foot (Rec d 1856) 0 (seedAmmMinEquity d a p) := by
+    foot_go [ActFrame.of_pureM (TypedOracleAmmSpecs.pure_findPflLegSlotLoop _ _ _), clock_Act, feed_Foot, imCap_Foot,
+      sumCorr_Foot _ _, rewards_Foot, persist_Foot hi]
+  case hk => decide
+theorem seed_Foot {a p : AccountView} : ActFrame (Rec d 1856) 0 (seedAmmMinEquity d a p) := by
   unfold seedAmmMinEquity
-  apply Foot.relax
+  apply ActFrame.start
   case h => foot_go
-  case le => decide
+  case hk => decide
 theorem initLoop_Foot {ix pk : Ptr} {n : UInt64} (hn : n.toNat ≤ 8) (a : AccountView) (i : UInt64) :
-    Foot (Rec d 1856) (144 * (n.toNat - i.toNat)) (initAmmMarketsLoop d ix pk a i n) := by
+    ActFrame (Rec d 1856) (144 * (n.toNat - i.toNat)) (initAmmMarketsLoop d ix pk a i n) := by
   induction a, i using initAmmMarketsLoop.induct n with
   | case1 a i hi ih =>
     have lt := UInt64.lt_iff_toNat_lt.mp hi
     have i8 : i.toNat < 8 := by omega
     rw [initAmmMarketsLoop]
     simp only [hi, ↓reduceDIte]
-    apply Foot.relax
-    case h =>
-      foot_go [ih _, verify_Foot, noDup_Foot _, store16_Foot (fun x => by rec_close),
-        store32_Foot (fun x => by rec_close), pkCopy_Foot (fun x => by rec_close)]
-    case le =>
+    apply ActFrame.start
+    case h => foot_go [ih _, verify_Act, noDup_Foot _]
+    case hk =>
       simp only [UInt64.toNat_add, UInt64.toNat_ofNat, Nat.zero_add, Nat.max_self] at lt ⊢
       omega
   | case2 a i hi =>
     rw [initAmmMarketsLoop]
     simp only [hi, ↓reduceDIte]
-    exact (Foot.pureOp _).relax (Nat.zero_le _)
+    exact (ActFrame.pureOp _).start (Nat.zero_le _)
 end Kernels
 
 theorem reqExit_foot : HandlerFoot 40 handleRequestAmmExit := by
   intro input accs ixLen s t hv hr h
   unfold handleRequestAmmExit checkAmmExitAuth at h
-  svm_symexec +split h using [getClockSlot_foot]
+  svm_symexec +split h using [clockSlot_foot]
   all_goals own_done 1856 slot3 hv hparse
 theorem cancelExit_foot : HandlerFoot 40 handleCancelAmmExit := by
   intro input accs ixLen s t hv hr h
   unfold handleCancelAmmExit checkAmmExitAuth at h
-  svm_symexec +split h using [getClockSlot_foot]
+  svm_symexec +split h using [clockSlot_foot]
   all_goals own_done 1856 slot3 hv hparse
 theorem findMkt_foot {d m i c r : UInt64} {s t : SvmState} (h : findAmmMarketSlotLoop d m i c s = .ok r t) :
     SymFrame (fun _ => False) s t ∧ StackStep s t 0 :=
-  ofPure (TypedOracleAmmSpecs.pure_findAmmMarketSlotLoop d m i c) s r t (Nat.zero_le _) h
+  of_act (ActFrame.of_pureM (TypedOracleAmmSpecs.pure_findAmmMarketSlotLoop d m i c)) (Nat.zero_le _) h
 theorem body_foot {d f : Ptr} {fa : AccountView} {rs mid mq mp mm ms na : UInt64} {mo tl ir : UInt8} {s t : SvmState}
     (hi : ms < na) (hn : na ≥ 1 ∧ na ≤ MAX_LEGS) (hr : 512 ≤ s.stackSp.toNat)
     (h : oracleAmmQuoteBody d (d + AmmOff.slotsBase + ms * AmmOff.slotStride) f fa rs mid mq mp mm ms na mo tl ir s =
       .ok () t) : SymFrame (Rec d 1856) s t ∧ StackStep s t 512 :=
-  body_Foot (by
+  of_act (body_Foot (by
     have := UInt64.lt_iff_toNat_lt.mp hi
     have := UInt64.le_iff_toNat_le.mp hn.2
     simp only [MAX_LEGS, UInt64.toNat_ofNat] at this
-    omega) s () t hr h
+    omega)) hr h
 theorem quote_foot : HandlerFoot 512 handleOracleAmmQuote := by
   intro input accs ixLen s t hv hr h
   unfold handleOracleAmmQuote at h
@@ -657,15 +622,15 @@ theorem quote_foot : HandlerFoot 512 handleOracleAmmQuote := by
   all_goals own_done 1856 slot3 hv hparse
 theorem seed_foot {d : Ptr} {a p : AccountView} {s t : SvmState} (h : seedAmmMinEquity d a p s = .ok () t) :
     SymFrame (Rec d 1856) s t ∧ StackStep s t 0 :=
-  seed_Foot s () t (Nat.zero_le _) h
+  of_act seed_Foot (Nat.zero_le _) h
 theorem initLoop_foot {d ix pk : Ptr} {a : AccountView} {n : UInt64} {pa : UInt8} {s t : SvmState}
     (hn : (pa ≤ 1 ∧ n ≥ 1) ∧ n ≤ MAX_LEGS) (hr : 1152 ≤ s.stackSp.toNat)
     (h : initAmmMarketsLoop d ix pk a 0 n s = .ok () t) : SymFrame (Rec d 1856) s t ∧ StackStep s t 1152 := by
   have le := UInt64.le_iff_toNat_le.mp hn.2
   simp only [MAX_LEGS, UInt64.toNat_ofNat] at le
-  exact ((initLoop_Foot le a 0).relax (by
+  exact of_act ((initLoop_Foot le a 0).start (by
     simp only [UInt64.toNat_ofNat]
-    omega)) s () t hr h
+    omega)) hr h
 /-- Slot 0 of an input parsed by `parseIxOnly`, once the handler checked the count and the non-duplicate marker. -/
 theorem slotIx {input : Ptr} {accs : List SerializedAccSpec} {ixLen n : UInt64} {a0 pid : Ptr}
     {ix : LeanSVM.ByteSlice} {s s' : SvmState} (hv : ValidSerializedInput s input accs ixLen)
@@ -678,7 +643,7 @@ theorem slotIx {input : Ptr} {accs : List SerializedAccSpec} {ixLen n : UInt64} 
 theorem init_foot : HandlerFoot 2048 handleInitOracleAmm := by
   intro input accs ixLen s t hv hr h
   unfold handleInitOracleAmm ammPubkeyIsZero ammOptIxU64 at h
-  svm_symexec +split h using [getClockSlot_foot, seed_foot, initLoop_foot]
+  svm_symexec +split h using [clockSlot_foot, seed_foot, initLoop_foot]
   all_goals own_done 1856 slotIx hv hparse hreq.1 hreq_1.1.1
 
 /-! ### Dispatch and account-database headlines -/
@@ -707,87 +672,6 @@ theorem oracleAmm_exec_foreign_kept {c : Chain} {metas : List TxAccMeta} {signer
     (hPol : CpiPolicyAgave progId hCpi) :
     ForeignKept progId c (executeChainTxnWithCpi c progId OracleAmmMatcher.dispatch metas signers ix hCpi) :=
   oracleAmm_dispatch_foot.exec (by decide) hB hPol
-
-/-! ## CPI write wall -/
-
-
-/-- `x` is a byte the CPI runtime may let the callee write back through `info`: the lamports cell of a writable
-    info, or, only when the info's owner field equals the callee key (or the callee is linked), its owner field,
-    both data-length cells and its data up to the capped new length. This is an UPPER bound on the runtime's
-    writeback: it omits the guard that a foreign-owned info's lamports do not decrease, and when the callee
-    shrinks the data it keeps the original writeback extent. -/
-def InWindow (s : SvmState) (inv : CpiInvocation) (info : CpiAccountInfo) (x : Ptr) : Prop :=
-  x - info.lamportsPtr < 8 ∨
-    ((memEq32 s.mem info.ownerPtr inv.progKeyPtr = true ∨ cpiModeOf s inv = .committed) ∧
-      (x - info.ownerPtr < 32 ∨ x - (info.infoPtr + 16) < 8 ∨ x - (info.lamportsPtr + 8) < 8 ∨
-        x - info.dataPtr < cpiWritebackDataLen info.dataLen
-          (memReadU64 (s.cpiHandler s.mem inv).2 (info.infoPtr + 16))))
-theorem committed_of_beq {m : CpiWritebackMode} (h : (m == .committed) = true) : m = .committed := by
-  cases m
-  · cases h
-  · rfl
-/-- **CPI write wall**, for an ARBITRARY `cpiHandler`: every byte a successful `sysInvokeSignedC` changes lies in
-    the window of an active, pointer-pinned, callee-writable account info. -/
-theorem cpi_wall {ip ap al sp sl rc : UInt64} {s t : SvmState}
-    (run : sysInvokeSignedC ip ap al sp sl s = .ok rc t) {x : Ptr} (hx : t.mem x ≠ s.mem x) :
-    ∃ info ∈ cpiActiveInfos s.mem (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s), cpiAccountInfoPinned info = true ∧
-      cpiMetaAllowsWrite s.mem (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s) info = true ∧
-      InWindow s (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s) info x := by
-  have valid := sysInvokeSignedC_account_infos_valid ip ap al sp sl s t rc run
-  have keep := (sysInvokeSignedC_preserves_non_writable ip ap al sp sl s t rc run).2 x
-  cases hw : cpiAddrWritable s.mem (s.cpiHandler s.mem (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s)).2
-      (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s) x
-      (cpiModeOf s (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s)) with
-  | false => exact absurd (keep hw) hx
-  | true =>
-    obtain ⟨info, hmem, hacc⟩ := List.any_eq_true.mp hw
-    refine ⟨info, hmem, List.all_eq_true.mp (Bool.and_eq_true_iff.mp valid).1 info hmem, ?_⟩
-    unfold cpiAccountWritable cpiWriteWindowOf at hacc
-    cases hm : cpiMetaAllowsWrite s.mem (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s) info with
-    | false => simp [hm] at hacc
-    | true =>
-      refine ⟨rfl, ?_⟩
-      simp only [hm, Bool.not_true, Bool.false_eq_true, ↓reduceIte, CpiWriteWindow.contains, Bool.or_eq_true,
-        Bool.and_eq_true, decide_eq_true_eq] at hacc
-      rcases hacc with ⟨-, lam⟩ | ⟨own, cells⟩
-      · exact Or.inl lam
-      · simp only [own.symm, ↓reduceIte] at cells
-        exact Or.inr ⟨own.imp id committed_of_beq, by simpa only [or_assoc] using cells⟩
-
-/-- A state with no linked callee (every top-level `serializeTxWithCpi` state) invokes in direct mode. -/
-theorem direct_of_unlinked {s : SvmState} (h : s.linkedCalleeProgs = []) (inv : CpiInvocation) :
-    cpiModeOf s inv = .direct := by
-  simp only [cpiModeOf, h, List.contains_nil, Bool.false_eq_true, ↓reduceIte]
-/-- **Foreign-owner wall**: without a linked callee, every byte a CPI changes is the lamports cell of a writable
-    info, or lies in the window of a writable info whose owner field equals the CALLEE key. The statement is per
-    changed byte: that a GIVEN foreign-owned info keeps its owner, length and data cells additionally requires
-    those cells to be disjoint from the window of every other active info (not proved here). -/
-theorem cpi_wall_direct {ip ap al sp sl rc : UInt64} {s t : SvmState}
-    (run : sysInvokeSignedC ip ap al sp sl s = .ok rc t) (unlinked : s.linkedCalleeProgs = []) {x : Ptr}
-    (hx : t.mem x ≠ s.mem x) :
-    ∃ info ∈ cpiActiveInfos s.mem (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s), cpiAccountInfoPinned info = true ∧
-      cpiMetaAllowsWrite s.mem (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s) info = true ∧ (x - info.lamportsPtr < 8 ∨
-        (memEq32 s.mem info.ownerPtr (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s).progKeyPtr = true ∧
-          InWindow s (Verify.CpiCallArgs.inv ⟨ip, ap, al, sp, sl⟩ s) info x)) := by
-  obtain ⟨info, hmem, pin, wr, lam | ⟨own | com, cells⟩⟩ := cpi_wall run hx
-  · exact ⟨info, hmem, pin, wr, Or.inl lam⟩
-  · exact ⟨info, hmem, pin, wr, Or.inr ⟨own, Or.inr ⟨Or.inl own, cells⟩⟩⟩
-  · rw [direct_of_unlinked unlinked] at com
-    cases com
-/-- A CPI never changes the caller's stack pointer, slot-privilege table, original data lengths or link table. -/
-theorem cpi_keeps_meta {ip ap al sp sl rc : UInt64} {s t : SvmState}
-    (run : sysInvokeSignedC ip ap al sp sl s = .ok rc t) :
-    t.stackSp = s.stackSp ∧ t.callerSlotPrivileges = s.callerSlotPrivileges ∧
-      t.callerSlotOrigDataLens = s.callerSlotOrigDataLens ∧ t.linkedCalleeProgs = s.linkedCalleeProgs := by
-  unfold sysInvokeSignedC at run
-  split at run
-  · cases run
-  · dsimp only at run
-    iterate 6
-      split at run
-      · cases run
-    cases run
-    exact ⟨rfl, rfl, rfl, rfl⟩
 
 end Percolator.Verify.PromiseCompanionFootprints
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCompanionFootprints."

@@ -34,9 +34,8 @@ def CoreAdm (w : TypedWorld) : TxPred := fun c ms sg ix hCpi linked =>
 /-- Post-state spec of committed `Core.dispatch` runs (`StepFacts`, unchanged slot, and `MktInsStepLaw`). -/
 def CoreOpSpec (w : TypedWorld) (op : UInt8) (c : Chain) (ms : List TxAccMeta) (sg : List Pubkey)
     (ix : ByteArray) (hCpi : VerifyCpiHandler) (linked : List (List UInt8)) (c' : Chain) : Prop :=
-  linked = [] → CpiPolicyAgave w.progId hCpi → Token2022NoOwnerEscalation w.progId hCpi →
-  ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas sg → w.TxVaultScope c ms sg ix hCpi →
-  w.Inv c → ∃ o : LiveOp, o.code = op ∧ StepFacts w (.live o) c c' ∧ c'.slot = c.slot ∧
+  CoreAdm w c ms sg ix hCpi linked → w.Inv c →
+  ∃ o : LiveOp, o.code = op ∧ StepFacts w (.live o) c c' ∧ c'.slot = c.slot ∧
     ∀ k a a', c.accts k = some a → c'.accts k = some a' → AbstractInsuranceSpecs.MktInsStepLaw w.progId sg a a'
 
 /-- **`OpContract` for `Percolator.Core.dispatch` across all 21 live opcodes** (0 `WaveHandlers` premise). -/
@@ -44,7 +43,8 @@ def coreOpContract (w : TypedWorld) (op : UInt8) : OpContract w.progId Percolato
   Enabled := fun c ms sg ix hCpi linked => CoreAdm w c ms sg ix hCpi linked ∧ w.Inv c
   Spec := CoreOpSpec w op
   Foot := fun ms k => metaIsWritable ms k = true
-  sound {c ms sg ix hCpi linked t} hB hOp hRun hLnk hPol h22 hSig hScope hInv := by
+  sound {c ms sg ix hCpi linked t} hB hOp hRun hAdm hInv := by
+    obtain ⟨hPol, h22, hSig, hScope, hLnk⟩ := hAdm
     subst hLnk
     rw [LinkedCpiAuto.serializeTxWithLinkedCpi_nil] at hRun
     obtain ⟨o, hCode, hH⟩ := routeOK hB hRun
@@ -66,10 +66,9 @@ theorem core_invalid_op_fails {pid : Pubkey} {c : AccountDb} {ms : List TxAccMet
 theorem core_txTrace_inv (w : TypedWorld) {c c' : Chain}
     (tr : LeanSVM.Verify.Star (TxStep w.progId Percolator.Core.dispatch (CoreAdm w)) c c')
     (hInv : w.Inv c) : w.Inv c' :=
-  OpContract.dispatch_inv (coreOpContract w) (fun _ _ hCom hI => by
-    obtain ⟨_, _, _, _, _, ⟨hP, h22, hS, hSc, hL⟩, hSp, -⟩ := hCom
-    obtain ⟨_, -, ⟨hI', -⟩, -⟩ := hSp hL hP h22 hS hSc hI
-    exact hI') tr hInv
+  OpContract.dispatch_inv (coreOpContract w) (fun _ _ ⟨_, _, _, _, _, hAdm, hSp, _⟩ hI =>
+    let ⟨_, _, ⟨hI', _⟩, _⟩ := hSp hAdm hI
+    hI') tr hInv
 
 /-! ## 2. Relational abstraction and stuttering refinement -/
 
@@ -103,8 +102,8 @@ theorem Percolator6ChainRel.coreVault_le_splBal {w : TypedWorld} {c : AccountDb}
 private theorem core_committed_sim (w : TypedWorld) (cap : Nat) (x y : Chain) (s : W)
     (hCom : Committed (coreOpContract w) (CoreAdm w) x y) (hR : Percolator6ChainRel w x s) :
     ∃ s', Percolator6ChainRel w y s' ∧ OpContractAuto.Stutter (stepOf cap ⟨0, by decide⟩) s s' := by
-  obtain ⟨_, _, _, _, _, ⟨hPol, h22, hSig, hScope, hLnk⟩, hSpec, -⟩ := hCom
-  obtain ⟨_, -, ⟨hInv', -⟩, hSlot', -⟩ := hSpec hLnk hPol h22 hSig hScope hR.inv
+  obtain ⟨_, _, _, _, _, hAdm, hSpec, -⟩ := hCom
+  obtain ⟨_, -, ⟨hInv', -⟩, hSlot', -⟩ := hSpec hAdm hR.inv
   let d' := dexOf (y.acctOrEmpty w.dexKey)
   have hSl : s.slot = y.slot.toNat := hR.slotEq.trans (congrArg UInt64.toNat hSlot'.symm)
   by_cases hSame : d'.vaultBalance.toNat = s.coreVault ∧ d'.totalCapital.toNat = s.userCash ∧
@@ -142,8 +141,7 @@ theorem core_compiled_refines_stutter (w : TypedWorld) (cap : Nat) :
     rcases hTx.committed (coreOpContract w) with hEq | hCom
     · rw [hEq]
       exact ⟨s, hR, Or.inl rfl⟩
-    · obtain ⟨s', hR', hMv⟩ := core_committed_sim w cap c _ s hCom hR
-      exact ⟨s', hR', hMv.elim Or.inl Or.inr⟩
+    · exact core_committed_sim w cap c _ s hCom hR
 
 private theorem rely_preserves_rel {w : TypedWorld} {c c' : AccountDb} {s : W}
     (hR : Percolator6ChainRel w c s) (hSlot : c'.slot = c.slot) (hRely : CoreRely w c c') :

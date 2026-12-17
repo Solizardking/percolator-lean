@@ -27,17 +27,18 @@
   in `PromiseCoreWaveHandlersLiq`, derived from the typed step proofs and not from these walls.
 -/
 import Percolator.Verify.AbstractTradeAndLiqSpecs
+import LeanSVM.Verify.TxCpiFrameAuto
 
 namespace Percolator.Verify.PromiseCoreKernelFootprints
 
 open LeanSVM hiding getClockSlot
 open LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs LeanSVM.Verify.SvmPeel
+open LeanSVM.Verify.TxCpiFrameAuto (ActFrame)
 open Percolator.Core.Kernels Percolator.Core.TradeAndLiqOps
 
 /-! ### Walls -/
 
-/-- `x` lies in the first `n` bytes of the record at `b` (wrap-aware offset `(x - b).toNat`). -/
-@[irreducible] def Rec (b : Ptr) (n : Nat) (x : Ptr) : Prop := (x - b).toNat < n
+export LeanSVM.Verify.TxCpiFrameAuto (Rec)
 /-- `x` is one of the four frozen oracle fields `markPrice`, `lastOracleSlot`, `kLong`, `kShort` of `m`. -/
 @[irreducible] def OracleB (m x : Ptr) : Prop :=
   (80 ≤ (x - m).toNat ∧ (x - m).toNat < 96) ∨ (256 ≤ (x - m).toNat ∧ (x - m).toNat < 272)
@@ -200,13 +201,12 @@ theorem settleAndRefreshLeg_foot {d m p i cur r : UInt64} {ab : Bool} {s t : Svm
   all_goals foot_done
 
 theorem getClockSlot_foot {r : UInt64} {s t : SvmState} (hr : 40 ≤ s.stackSp.toNat)
-    (h : getClockSlot s = .ok r t) : SymFrame (fun _ => False) s t ∧ StackStep s t 40 := by
-  unfold getClockSlot at h
-  svm_symexec +split h
-  refine ⟨hframe.weaken_below fun x hx => Or.inl ?_, hstack⟩
-  have := x.toNat_lt
-  unfold WSpan at hx
-  omega
+    (h : getClockSlot s = .ok r t) : SymFrame (fun _ => False) s t ∧ StackStep s t 40 :=
+  have p := ActFrame.clockWrap (W := fun _ => False)
+    (fun _ _ => PureM.bind PureOp.pureM fun _ => PureOp.pureM) s r t hr (by
+      unfold getClockSlot at h
+      simpa only [bind_assoc] using h)
+  ⟨p.fr, p.sp⟩
 
 theorem findOrAllocLegSlot_foot {p key mid r : UInt64} {s t : SvmState}
     (h : findOrAllocLegSlot p key mid s = .ok r t) :

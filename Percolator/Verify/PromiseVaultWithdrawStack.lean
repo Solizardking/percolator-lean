@@ -1,100 +1,56 @@
 import Percolator.Verify.TypedOracleAmmSpecs
+import LeanSVM.Verify.TxCpiFrameAuto
 
 /-!
 # Vault `Withdraw` stack budget
 
 `stackAlloc` never fails in the model, so every `mulDiv64` value fact needs `8 ≤ stackSp`. This file bounds the stack
-the vault withdraw path uses ahead of its payout division: `Uses k m` says `m` lowers `stackSp` by at most `k` bytes
-and leaves memory at or above the entry `stackSp` alone. `withdraw_room` turns one entry premise on `stackSp` into the
-room the payout division needs.
+the vault withdraw path uses ahead of its payout division via `TxCpiFrameAuto.ActFrame` (`Uses k m` specializes
+`ActFrame` to an empty write footprint: `m` lowers `stackSp` by at most `k`, keeps memory at or above the entry
+`stackSp`, and preserves CPI/privilege configuration). `withdraw_room` turns one entry premise on `stackSp` into
+the room the payout division needs.
 -/
 
 namespace Percolator.Verify.PromiseVaultWithdrawStack
 
 open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.SvmPeel
+open LeanSVM.Verify.TxCpiFrameAuto
 open Percolator Percolator.PercolatorVault
 
-/-- With `k` bytes of room, `m` lowers `stackSp` by at most `k` and keeps memory at or above the entry `stackSp`. -/
-def Uses {α : Type} (k : Nat) (m : SolanaM α) : Prop :=
-  ∀ s a t, m s = .ok a t → k ≤ s.stackSp.toNat → s.stackSp.toNat ≤ t.stackSp.toNat + k ∧
-    t.stackSp.toNat ≤ s.stackSp.toNat ∧ ∀ x : Ptr, s.stackSp.toNat ≤ x.toNat → t.mem x = s.mem x
-
-theorem Uses.pure {α : Type} {m : SolanaM α} (hp : PureM m) : Uses 0 m := fun s a t h _ => by
-  cases hp s a t h
-  exact ⟨Nat.le_add_right _ _, Nat.le_refl _, fun _ _ => rfl⟩
-
-theorem Uses.mono {α : Type} {m : SolanaM α} {k n : Nat} (h : Uses k m) (le : k ≤ n) : Uses n m := fun s a t run room =>
-  have ⟨lo, hi, mem⟩ := h s a t run (Nat.le_trans le room)
-  ⟨by omega, hi, mem⟩
-
-theorem Uses.bind {α β : Type} {m : SolanaM α} {f : α → SolanaM β} {j k : Nat} (hm : Uses j m)
-    (hf : ∀ a, Uses k (f a)) : Uses (j + k) (m >>= f) := fun s b t run room => by
-  obtain ⟨a, u, first, rest⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨lo, hi, mem⟩ := hm s a u first (by omega)
-  obtain ⟨lo', hi', mem'⟩ := hf a u b t rest (by omega)
-  exact ⟨by omega, by omega, fun x hx => (mem' x (by omega)).trans (mem x hx)⟩
-
-theorem Uses.ite {α : Type} {c : Prop} [Decidable c] {x y : SolanaM α} {j k : Nat} (hx : Uses j x) (hy : Uses k y) :
-    Uses (max j k) (if c then x else y) := by
-  split
-  · exact hx.mono (Nat.le_max_left _ _)
-  · exact hy.mono (Nat.le_max_right _ _)
-
-theorem Uses.dite {α : Type} {c : Prop} [Decidable c] {x : c → SolanaM α} {y : ¬ c → SolanaM α} {j k : Nat}
-    (hx : ∀ h, Uses j (x h)) (hy : ∀ h, Uses k (y h)) : Uses (max j k) (if h : c then x h else y h) := by
-  split
-  · exact (hx _).mono (Nat.le_max_left _ _)
-  · exact (hy _).mono (Nat.le_max_right _ _)
+/-- With `k` bytes of room, `m` lowers `stackSp` by at most `k`, keeps memory at or above entry `stackSp`,
+    and preserves CPI/privilege config (`TxCpiFrameAuto.ActFrame` with empty write footprint). -/
+abbrev Uses {α : Type} (k : Nat) (m : SolanaM α) : Prop := ActFrame (fun _ => False) k m
 
 private theorem subNat (a b : UInt64) (k : Nat) (hk : b.toNat = k) (le : k ≤ a.toNat) : (a - b).toNat = a.toNat - k :=
   hk ▸ UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (hk ▸ le))
 
-private theorem ofSpec {s t : SvmState} (room : 8 ≤ s.stackSp.toNat)
-    (sp : t.stackSp = s.stackSp ∨ t.stackSp = s.stackSp - 8)
-    (mem : ∀ x : UInt64, (x < s.stackSp - 8 ∨ s.stackSp ≤ x) → t.mem x = s.mem x) :
-    s.stackSp.toNat ≤ t.stackSp.toNat + 8 ∧ t.stackSp.toNat ≤ s.stackSp.toNat ∧
-      ∀ x : Ptr, s.stackSp.toNat ≤ x.toNat → t.mem x = s.mem x := by
-  have sub := subNat s.stackSp 8 8 rfl room
-  refine ⟨?_, ?_, fun x hx => mem x (.inr (UInt64.le_iff_toNat_le.mpr hx))⟩
-  all_goals rcases sp with e | e
-  all_goals rw [e]
-  all_goals omega
+private theorem uses_md (a b d : UInt64) : Uses 8 (Math.mulDiv64 a b d) :=
+  ActFrame.of_parts fun s q t room run => by
+    have ⟨_, _, sp, mem⟩ := Math.mulDiv64_ok_spec a b d q s t room run
+    have st := MathSpecs.mulDiv64_state_eq a b d q s t run
+    have sub := subNat s.stackSp 8 8 rfl room
+    have spLe : t.stackSp.toNat ≤ s.stackSp.toNat :=
+      sp.elim (fun e => e ▸ Nat.le_refl _) (fun e => e ▸ sub ▸ Nat.sub_le _ _)
+    have sl : t.slot = s.slot := st.elim (fun e => e ▸ rfl) (fun e => e ▸ rfl)
+    have cg : CfgEq s t := st.elim (fun e => e ▸ CfgEq.refl _) (fun e => e ▸ ⟨rfl, rfl, rfl, rfl, rfl⟩)
+    refine ⟨⟨fun x hx => mem x (.inr (UInt64.le_iff_toNat_le.mpr (Nat.le_of_not_lt fun lt =>
+      hx (.inl lt)))), spLe, sl⟩, ⟨?_, spLe⟩, cg⟩
+    rcases sp with e | e
+    · rw [e]
+      exact Nat.sub_le _ _
+    · rw [e, sub]
+      exact Nat.le_refl _
 
-theorem Uses.md (a b d : UInt64) : Uses 8 (Math.mulDiv64 a b d) := fun s q t run room =>
-  have ⟨_, _, sp, mem⟩ := Math.mulDiv64_ok_spec a b d q s t room run
-  ofSpec room sp mem
-
-theorem Uses.mdc (a b d : UInt64) : Uses 8 (Math.mulDiv64Ceil a b d) := fun s q t run room =>
-  have ⟨_, _, sp, mem⟩ := Math.mulDiv64Ceil_ok_spec a b d q s t room run
-  ofSpec room sp mem
-
-/-- A clock read: a `40`-byte frame, the syscall into it, then pure reads. -/
-theorem Uses.clock {α : Type} {k : Ptr → UInt64 → SolanaM α} (hk : ∀ buf rc, PureM (k buf rc)) :
-    Uses 40 (stackAlloc 40 >>= fun buf => sysGetClock buf >>= k buf) := fun s a t run room => by
-  obtain ⟨buf, s0, alloc, run⟩ := (bind_ok_iff ..).mp run
-  obtain ⟨rfl, rfl⟩ := (stackAlloc_ok_iff ..).mp alloc
-  obtain ⟨rc, s1, -, -, frame, stack, run⟩ := SymExec.step_sysGetClock run
-  cases hk _ _ _ _ _ run
-  have sub := subNat s.stackSp 40 40 rfl room
-  have lo := stack.1
-  have hi := stack.2
-  refine ⟨?_, ?_, fun x hx => frame.mem x fun bad => ?_⟩
-  · change s.stackSp.toNat ≤ t.stackSp.toNat + 40
-    change (s.stackSp - 40).toNat - 0 ≤ _ at lo
-    omega
-  · change t.stackSp.toNat ≤ (s.stackSp - 40).toNat at hi
-    omega
-  · have lt := x.toNat_lt
-    rcases bad with below | span
-    · change x.toNat < (s.stackSp - 40).toNat at below
-      omega
-    · unfold SymExec.WSpan at span
-      change (x.toNat + (2 ^ 64 - (s.stackSp - 40).toNat)) % 2 ^ 64 < 40 at span
-      omega
+private theorem uses_mdc (a b d : UInt64) : Uses 8 (Math.mulDiv64Ceil a b d) := by
+  unfold Math.mulDiv64Ceil
+  exact (ActFrame.bind (ActFrame.pureOp _) fun _ => ActFrame.ite (fun _ => ActFrame.pureOp _) fun _ =>
+    ActFrame.bind (uses_md a b d) fun _ => ActFrame.ite (fun _ => ActFrame.ite (fun _ => ActFrame.pureOp _)
+      fun _ => ActFrame.pureOp _) fun _ => ActFrame.ite (fun _ => ActFrame.pureOp _)
+      fun _ => ActFrame.pureOp _).start (by decide)
 
 local macro "uses_step" : tactic => `(tactic| with_reducible first
-  | exact Uses.pure PureOp.pureM | exact Uses.md _ _ _ | exact Uses.mdc _ _ _
-  | apply Uses.bind | apply Uses.ite | apply Uses.dite | intro _ | dsimp only | split)
+  | exact ActFrame.pureOp _ | exact uses_md _ _ _ | exact uses_mdc _ _ _
+  | apply ActFrame.bind | apply ActFrame.ite | apply ActFrame.dite | intro _ | dsimp only | split)
 
 private theorem legUses (lp key cur : UInt64) (mode : UInt8) (m rem : UInt64) :
     Uses 24 (verifyLegMarketEntryKLoop m lp key cur rem mode) := by
@@ -102,12 +58,12 @@ private theorem legUses (lp key cur : UInt64) (mode : UInt8) (m rem : UInt64) :
   | case1 m rem _ ih =>
     rw [verifyLegMarketEntryKLoop]
     unfold pvComputeMarginWithAdlFloor
-    apply Uses.mono
+    apply ActFrame.start
     repeat' with_reducible first | exact ih _ | uses_step
     omega
   | case2 m rem h =>
     rw [verifyLegMarketEntryKLoop, dite_eq_right h]
-    exact (Uses.pure PureOp.pureM).mono (Nat.zero_le _)
+    exact (ActFrame.pureOp _).start (Nat.zero_le _)
 
 private theorem scanUses (f mCtx cur : UInt64) (mode : UInt8) (idx acc : UInt64) :
     Uses (24 * (8 - idx.toNat)) (scanPvPflPosPnlLoop f mCtx cur idx acc mode) := by
@@ -117,18 +73,18 @@ private theorem scanUses (f mCtx cur : UInt64) (mode : UInt8) (idx acc : UInt64)
     have next : (idx + 1).toNat = idx.toNat + 1 :=
       (UInt64.toNat_add idx 1).trans (Nat.mod_eq_of_lt (show idx.toNat + 1 < 2 ^ 64 by omega))
     rw [scanPvPflPosPnlLoop]
-    apply Uses.mono
+    apply ActFrame.start
     repeat' with_reducible first | exact ih _ | exact ih' | exact legUses _ _ _ _ _ _ | uses_step
     omega
   | case2 idx acc h =>
     rw [scanPvPflPosPnlLoop, dite_eq_right h]
-    exact (Uses.pure PureOp.pureM).mono (Nat.zero_le _)
+    exact (ActFrame.pureOp _).start (Nat.zero_le _)
 
 /-- `loadFreshPvNav` scans `8` legs, and each leg check runs at most three ceiling divisions. -/
 theorem navUses (v : Ptr) (pfl perc : AccountView) (mCtx : Ptr) (cur : UInt64) (mode : UInt8) :
     Uses 192 (loadFreshPvNav v pfl perc mCtx cur mode) := by
   unfold loadFreshPvNav
-  apply Uses.mono
+  apply ActFrame.start
   repeat' with_reducible first | exact scanUses _ _ _ _ _ _ | uses_step
   decide
 
@@ -142,10 +98,10 @@ private theorem feedPure (feed : AccountView) (k o f : Ptr) (ty : UInt8) (pin st
 private theorem pairUses (v amm : Ptr) (perc mkt feed : AccountView) (cur ts : UInt64) (w : Bool) :
     Uses 8 (pvDepositPairAligned v amm perc mkt feed cur ts w) := by
   unfold pvDepositPairAligned
-  apply Uses.mono
+  apply ActFrame.start
   repeat' with_reducible first
-    | exact Uses.pure (TypedOracleAmmSpecs.pure_findAmmMarketSlotLoop _ _ _ _)
-    | exact Uses.pure (feedPure _ _ _ _ _ _ _ _ _ _) | uses_step
+    | exact ActFrame.of_pureM (TypedOracleAmmSpecs.pure_findAmmMarketSlotLoop _ _ _ _)
+    | exact ActFrame.of_pureM (feedPure _ _ _ _ _ _ _ _ _ _) | uses_step
   omega
 
 private theorem pairsUses (v amm : Ptr) (perc : AccountView) (cur ts : UInt64) (w : Bool) (mc fc rem : UInt64) :
@@ -155,12 +111,12 @@ private theorem pairsUses (v amm : Ptr) (perc : AccountView) (cur ts : UInt64) (
     have pos' : 0 < rem.toNat := UInt64.lt_iff_toNat_lt.mp pos
     have prev := subNat rem 1 1 rfl pos'
     rw [pvDepositPairsLoop]
-    apply Uses.mono
+    apply ActFrame.start
     repeat' with_reducible first | exact ih _ _ | exact pairUses _ _ _ _ _ _ _ _ | uses_step
     omega
   | case2 mc fc rem h =>
     rw [pvDepositPairsLoop, dite_eq_right h]
-    exact (Uses.pure PureOp.pureM).mono (Nat.zero_le _)
+    exact (ActFrame.pureOp _).start (Nat.zero_le _)
 
 private theorem skipPure (cur rem : UInt64) : PureM (pvSkipAccounts cur rem) := by
   induction cur, rem using pvSkipAccounts.induct with
@@ -183,11 +139,17 @@ theorem spotCheck_sp {v mCtx : Ptr} {pfl perc : AccountView} {w : Bool} {s t : S
     replace run := SvmPeel.bind_loadU64_ok run
     replace run := SvmPeel.bind_loadU64_ok run
     have key {m : SolanaM Unit} (u : Uses (40 + 8 * (s.readU64 (mCtx + 16)).toNat) m) (r : m s = .ok () t) :=
-      (u s () t r room).1
-    refine key ?_ run
-    apply Uses.mono
+      (u s () t room r).sp.1
+    have hClock : Uses 40 (stackAlloc 40 >>= fun buf => sysGetClock buf >>= fun rc =>
+        SolanaM.require (rc == 0) Err.invalidAccountData >>= fun _ =>
+        loadU64 buf 0 >>= fun sl => loadU64 buf 32 >>= fun ts => pure (sl, ts)) :=
+      ActFrame.clockWrap fun _ _ => PureM.bind PureOp.pureM fun _ => PureM.bind PureOp.pureM fun _ =>
+        PureM.bind PureOp.pureM fun _ => PureOp.pureM
+    have sp := key ?_ run
+    · omega
+    apply ActFrame.start
     repeat' with_reducible first
-      | exact Uses.pure (skipPure _ _) | exact Uses.clock fun _ _ => PureOp.pureM
+      | exact ActFrame.of_pureM (skipPure _ _) | exact hClock
       | exact pairsUses _ _ _ _ _ _ _ _ _ | uses_step
     omega
   · cases ((pure_ok_iff ..).mp run).2
@@ -237,8 +199,10 @@ theorem withdraw_room {input v mCtx a b prog : Ptr} {vault pfl perc : AccountVie
     exact (Prod.mk.inj ((pure_ok_iff ..).mp hp).1).1
   subst hN
   have le := mktCount_le hn hMk
-  have clock : Uses 40 PercolatorVault.getClockSlot := Uses.clock fun _ _ => PureOp.pureM
-  obtain ⟨c1, -, -⟩ := clock s slot c hClock (by omega)
+  have clock : Uses 40 PercolatorVault.getClockSlot := by
+    unfold PercolatorVault.getClockSlot
+    simpa only [bind_assoc] using ActFrame.clockWrap fun _ _ => PureM.bind PureOp.pureM fun _ => PureOp.pureM
+  have c1 := (clock s slot c (by omega) hClock).sp.1
   cases (storeU64_ok_iff ..).mp hPend
   have c2 : (c.writeU64 (v + off) val).stackSp.toNat = c.stackSp.toNat := rfl
   generalize c.writeU64 (v + off) val = p at *
@@ -251,9 +215,10 @@ theorem withdraw_room {input v mCtx a b prog : Ptr} {vault pfl perc : AccountVie
   have sub : mCtx.toNat = p.stackSp.toNat - 24 := em ▸ subNat _ _ 24 rfl (by omega)
   have at16 : (mCtx + 16).toNat = mCtx.toNat + 16 :=
     (UInt64.toNat_add mCtx 16).trans (Nat.mod_eq_of_lt (show mCtx.toNat + 16 < 2 ^ 64 by omega))
-  obtain ⟨n1, -, mem⟩ := navUses v pfl perc mCtx slot 0 navIn r spotIn hNav (by omega)
+  have nP := navUses v pfl perc mCtx slot 0 navIn r spotIn (by omega) hNav
+  have n1 := nP.sp.1
   have rd' : spotIn.readU64 (mCtx + 16) = nMk :=
-    rd ▸ readU64_eq_of_mem_agree (by omega) fun x hx => mem x (Nat.le_trans (by omega) hx.1)
+    rd ▸ readU64_eq_of_mem_agree (by omega) fun x hx => nP.mem_out (fun f => f) (Nat.le_trans (by omega) hx.1)
   subst rd'
   have spot := spotCheck_sp hSpot (by omega)
   omega

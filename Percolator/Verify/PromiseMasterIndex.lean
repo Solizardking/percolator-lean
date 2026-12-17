@@ -100,9 +100,9 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
 12. **Vault exit queue, `#200` G3**: PercolatorVault request with its exit-cap snapshot on an open portfolio (legs
     behind the `Fresh` scan premise, discharged for leg-free portfolios), maturity, cancel and re-request
     (`PromiseVaultDelayedExitFwd`). The delayed `WithdrawVault` step (Core CPI payout) is open.
-13. **Companion footprints and CPI write wall, `#176`** (`PromiseCompanionFootprints`): the footprint kit, all six
-    `LimitMatcher` and all four `OracleAmmMatcher` opcodes, and `cpi_wall` / `cpi_wall_direct` for an arbitrary CPI
-    handler. The seven CPI-bearing companions have no dispatch footprint.
+13. **Companion footprints and CPI write wall, `#176`** (`PromiseCompanionFootprints`): `OwnData`/`HandlerFoot` kit
+    over `TxCpiFrameAuto.ActFrame`, all six `LimitMatcher` and four `OracleAmmMatcher` opcodes, and `TxCpiWallAuto`'s
+    `cpi_wall` / `cpi_wall_direct` for arbitrary CPI handlers (7 CPI companions have no dispatch footprint).
 14. **Core leg cranks and flat withdraw, `#200` G3**: forward existence of Ops 10 (`RefreshLeg`, one-byte form),
     13 (`ClearDeadLeg`, zero open interest) and 17 (`ClaimResolved`, `posPnl < totalPosPnl`) with concrete
     witnesses (`PromiseCoreCranksFwd`), and of a flat Op 7 `WithdrawCollateral` on classic SPL Token

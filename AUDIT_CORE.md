@@ -26,7 +26,7 @@
 ## 1. What a Human Auditor Actually Has to Read
 
 Assuming trust in the Lean 4 kernel and the pinned `lean-svm` runtime model
-(`3a065765105f62de10a5e573ae94706f78873771`), the audit surface is the on-chain source plus the statements of
+(`69cb22de46f2245cc365b9e4e102429b82ca9467`), the audit surface is the on-chain source plus the statements of
 the theorems below.
 
 | Step | Files | LOC | What to check |

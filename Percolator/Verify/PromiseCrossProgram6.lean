@@ -31,21 +31,18 @@ def bucketSum (s : W) : Nat := s.userCash + s.insurance + s.buffer + s.payout + 
 
 /-! ## 1. The six step relations (every constructor moves state) -/
 
-/-- Program 0, Core: direct user deposit and withdrawal, buffer deposit and withdrawal, fee charge, insurance
-    fronting and repayment, payout settlement, the clock, the vault portfolio's trading PnL against other Core
-    users (`vNav` moves to any other value still backed by `userCash`, no bucket moves), and any conservation-
-    preserving Core 21-op bucket rebalance (`bucketSum = coreVault`, keeping `vNav ≤ userCash`,
-    `iReserved ≤ insurance`, companion fields unchanged, and `s' ≠ s`). A withdrawal or fee never touches cash
-    backing the vault's NAV, and fronting never touches cash reserved for queued insurance exits. -/
+/-- Program 0, Core: direct user deposit and withdrawal, fee charge, insurance fronting and repayment, payout
+    settlement, the clock, the vault portfolio's trading PnL against other Core users (`vNav` moves to any other
+    value still backed by `userCash`, no bucket moves), and `coreRebalance`, which covers any conservation-preserving
+    Core 21-op move of the 6 Core buckets and `vNav` (`bucketSum = coreVault`, keeping `vNav ≤ userCash`,
+    `iReserved ≤ insurance`, all other fields unchanged, and `s' ≠ s`, while compiled refinement sets
+    `vNav := min s.vNav cash'`). A withdrawal or fee never touches cash backing the vault's NAV, and fronting never
+    touches cash reserved for queued insurance exits. -/
 inductive CoreStep : W → W → Prop
   | userDeposit {s : W} (a : Nat) : 0 < a →
       CoreStep s { s with coreVault := s.coreVault + a, userCash := s.userCash + a }
   | userWithdraw {s : W} (a : Nat) : 0 < a → a + s.vNav ≤ s.userCash → a ≤ s.coreVault →
       CoreStep s { s with coreVault := s.coreVault - a, userCash := s.userCash - a }
-  | depositBuffer {s : W} (a : Nat) : 0 < a →
-      CoreStep s { s with coreVault := s.coreVault + a, buffer := s.buffer + a }
-  | withdrawBuffer {s : W} (a : Nat) : 0 < a → a ≤ s.buffer → a ≤ s.coreVault →
-      CoreStep s { s with coreVault := s.coreVault - a, buffer := s.buffer - a }
   | chargeFee {s : W} (a : Nat) : 0 < a → a + s.vNav ≤ s.userCash →
       CoreStep s { s with userCash := s.userCash - a, fee := s.fee + a }
   | front {s : W} (a : Nat) : 0 < a → a + s.iReserved ≤ s.insurance →
