@@ -67,7 +67,7 @@ theorem act_mulDiv {W : Ptr → Prop} {a b c : UInt64} : ActFrame W 8 (Math.mulD
     have cfg : CfgEq s t := (mulDiv64_state_eq a b c r s t e).elim
       (fun h => h ▸ CfgEq.refl _) (fun h => h ▸ ⟨rfl, rfl, rfl, rfl, rfl⟩)
     svm_symexec e
-    exact ⟨hframe.weaken fun _ => False.elim, hstack, cfg⟩
+    exact ⟨AccountFrameAuto.StepFrame.of_symexec (hframe.weaken fun _ => False.elim) hstack, cfg⟩
 
 theorem act_mulDivCeil {W : Ptr → Prop} {a b c : UInt64} :
     ActFrame W 8 (Math.mulDiv64Ceil a b c) := by
@@ -164,8 +164,8 @@ theorem own_frame {W : Ptr → Prop} {n : UInt64} {k m : Nat} (fr : SymFrame W s
     (sub : ∀ x, W x → Rec (AccountView.dataPtr (accPtr input accs k)) m x) :
     SymFrame (OwnData s input accs ixLen) s t :=
   fr.weaken fun x hx => ⟨k, hk, nd, own, by
-    have := sub x hx
-    simp only [len, Rec] at this ⊢
+    have := Rec.iff_sub.mp (sub x hx)
+    rw [len]
     omega⟩
 /-- Slot 0 of a strictly parsed input is a real non-duplicate slot and `pid` is the program-id pointer. -/
 def Slot0 (input : Ptr) (accs : List SerializedAccSpec) (ixLen : UInt64) (a0 pid : Ptr) : Prop :=
@@ -205,7 +205,7 @@ private theorem of_act {W : Ptr → Prop} {k : Nat} {α : Type} {m : SolanaM α}
     {s : SvmState} {r : α} {t : SvmState} (hr : k ≤ s.stackSp.toNat) (e : m s = .ok r t) :
     SymFrame W s t ∧ StackStep s t k :=
   let p := h s r t hr e
-  ⟨p.fr, p.sp⟩
+  ⟨p.toSymFrame, p.stack⟩
 
 private theorem clockSlot_foot {r : UInt64} (hr : 40 ≤ s.stackSp.toNat) (h : getClockSlot s = .ok r t) :
     SymFrame (fun _ => False) s t ∧ StackStep s t 40 :=

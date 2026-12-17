@@ -554,13 +554,15 @@ structure MarketTransferSpecs (c : Chain) (metas : List TxAccMeta) (signers : Li
         MarketDepositGeneral b (PostGen (svm_codec Market) b 3 5 4 amount
           (fun d => {d with vaultBalance := d.vaultBalance + amount, totalInsurance := d.totalInsurance + amount})
           (fun m => {m with insurance := m.insurance + amount}) hCpi post ∧
-          (Market.readBytes (b.acct 1).data).insurance.toNat + amount.toNat < 2 ^ 64)
+          (Market.readBytes (b.acct 1).data).insurance.toNat + amount.toNat < 2 ^ 64 ∧
+          (Dex.readBytes (b.acct 0).data).vaultBalance.toNat + amount.toNat < 2 ^ 64)
   creditBuffer : handleDepositBuffer ACC_MEM_LO (serializeTxWithCpi c metas signers ix pid hCpi) = .ok () post →
       ∃ b : Slots c metas signers ix pid, MarketDepositFacts b fun amount =>
         MarketDepositGeneral b (PostGen (svm_codec Market) b 3 5 4 amount
           (fun d => {d with vaultBalance := d.vaultBalance + amount, totalBuffer := d.totalBuffer + amount})
           (fun m => {m with buffer := m.buffer + amount}) hCpi post ∧
-          (Market.readBytes (b.acct 1).data).buffer.toNat + amount.toNat < 2 ^ 64)
+          (Market.readBytes (b.acct 1).data).buffer.toNat + amount.toNat < 2 ^ 64 ∧
+          (Dex.readBytes (b.acct 0).data).vaultBalance.toNat + amount.toNat < 2 ^ 64)
   insurance : handleWithdrawInsurance ACC_MEM_LO (serializeTxWithCpi c metas signers ix pid hCpi) = .ok () post →
       ∃ b : Slots c metas signers ix pid, MarketDebitFacts b vaultSlots Market.insuranceAuth Market.insurance
           (fun _ => byteArrayReadU64 ix 1) fun amount =>

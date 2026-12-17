@@ -107,19 +107,25 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
     13 (`ClearDeadLeg`, zero open interest) and 17 (`ClaimResolved`, `posPnl < totalPosPnl`) with concrete
     witnesses (`PromiseCoreCranksFwd`), and of a flat Op 7 `WithdrawCollateral` on classic SPL Token
     (`PromiseCoreFlatWithdrawFwd`).
-15. **Compiled rely-guarantee & 6-program refinement, `#176` / `#206` G2** (`Promise6ProgRg`,
-    `Promise6ProgCompiledRefinement`): both matchers are `AgaveExternalIxStep`s, and interleaved compiled traces keep
-    `w.Inv` and refine `Percolator6World` via `OpContractAuto` (`coreOpContract`, `percolator6_compiled_trace_safe`)
-    with 0 `WaveHandlers` premise and `CoreRely` as a per-step premise of the five CPI-bearing companions, plus Op 7
-    (`100 → 60`) + `LimitMatcher` witness (`compiled_6prog_refinement_witness`).
-16. **`WaveHandlers`, `#200` G1** (all 21 `HandlerPres`, no hypothesis): commit kit and foreign-account frame
-    (`PromiseCoreWaveHandlers`), `VaultOpsPres` for ops 6, 7, 8, 9, 21, 24, 25 (`PromiseCoreWaveHandlersVault`),
-    `SimpleOpsPres` for ops 0, 2, 4, 5, 14, 16, 19, 22 (`PromiseCoreWaveHandlersSimple`), the leg cranks 10, 13, 17
-    (`PromiseCoreWaveHandlersTrade`), op 11 on the trade relation (`PromiseCoreWaveHandlersTradeCore`), op 23
-    (`PromiseCoreWaveHandlersTradeMatcher`), and op 12 with `core_wave_handlers : WaveHandlers w`,
-    `core_handler_kept`, and the unconditional Core trace corollaries (`PromiseCoreWaveHandlersLiqFee`,
-    `PromiseCoreWaveHandlersLiq`), plus `MktInsStepLaw` for all 21 opcodes (`core_op_mktInsStepLaw`,
-    `core_dispatch_mktInsStepLaw`) and unconditional insurance LP share conservation (`PromiseCoreMktInsLaw`).
+15. **Compiled rely-guarantee & 6-program refinement, `#176` / `#206` G2 / `#220` Stage 1** (`Promise6ProgRg`,
+    `Promise6ProgCompiledRefinement`, `PromiseCrossProgram6`): both matchers are `AgaveExternalIxStep`s, `CoreStep`
+    uses concrete amount/signer-bounded per-opcode constructors (zero `coreRebalance`), `coreOpContract` provides
+    per-opcode `CoreOpSpec` across all 21 live opcodes with 0 `WaveHandlers` premise, and interleaved compiled traces
+    refine `Star (stepOf cap 0)` (`core_txTrace_refines_star`, `core_compiled_refines_star`,
+    `percolator6_compiled_trace_safe`, `percolator6_multiProg_refines_star`, `percolator6_multiProg_preserves_inv`)
+    with `CoreRely` remaining on the five CPI-bearing companions (`#220` Stage 2), plus Op 7 (`100 → 60`) +
+    `LimitMatcher` witness (`compiled_6prog_refinement_witness`).
+16. **`WaveHandlers`, `#200` G1, and `MktInsStepLaw`/`MktBufStepLaw`, `#220` Stage 1** (all 21 `HandlerPres`, no
+    hypothesis): commit kit and foreign-account frame (`PromiseCoreWaveHandlers`), `VaultOpsPres` and `VaultOpSpec`
+    for ops 6, 7, 8, 9, 21, 24, 25 (`PromiseCoreWaveHandlersVault`), `SimpleOpsPres` and `SimpleAuth` for ops 0, 2,
+    4, 5, 14, 16, 19, 22 (`PromiseCoreWaveHandlersSimple`), leg cranks 10, 13, 17 (`PromiseCoreWaveHandlersTrade`), op
+    11 and `TradeAuth` on `TR` (`PromiseCoreWaveHandlersTradeCore`), op 23 and `MatcherAuth`
+    (`PromiseCoreWaveHandlersTradeMatcher`), op 12 and `LiqMode1Auth` with `core_wave_handlers : WaveHandlers w`,
+    `core_handler_kept`, and unconditional Core trace corollaries (`PromiseCoreWaveHandlersLiqFee`,
+    `PromiseCoreWaveHandlersLiq`), plus both `MktInsStepLaw` and `MktBufStepLaw` for all 21 Core opcodes
+    (`core_op_mktStepLaws`, `core_dispatch_mktInsStepLaw`, `core_dispatch_mktBufStepLaw`) and unconditional
+    insurance and buffer LP share conservation (`ins_lp_share_conservation_unconditional_core`,
+    `buf_lp_share_conservation_unconditional_core` in `PromiseCoreMktInsLaw`).
 -/
 
 set_option autoImplicit false

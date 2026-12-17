@@ -93,8 +93,8 @@ macro "foot_sub" "[" extra:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tact
        try simp (disch := first | assumption | decide) only [↓add_add_zero, ↓wspan_leg, wspan_off,
          UInt64.toNat_ofNat] at hx ⊢
        set_option linter.unusedSimpArgs false in
-       simp only [TradeW, CoreW, DMW, BankruptW, SolventW, OracleB, AcctB, Rec, Bool.cond_true,
-         Bool.cond_false, $extra,*] at hx ⊢
+       simp only [TradeW, CoreW, DMW, BankruptW, SolventW, OracleB, AcctB, TxCpiFrameAuto.Rec.iff_sub,
+         Bool.cond_true, Bool.cond_false, $extra,*] at hx ⊢
        omega)))
 
 /-- Close `SymFrame W s t ∧ StackStep s t n` from the engine's accumulated frame and stack step. -/
@@ -206,7 +206,7 @@ theorem getClockSlot_foot {r : UInt64} {s t : SvmState} (hr : 40 ≤ s.stackSp.t
     (fun _ _ => PureM.bind PureOp.pureM fun _ => PureOp.pureM) s r t hr (by
       unfold getClockSlot at h
       simpa only [bind_assoc] using h)
-  ⟨p.fr, p.sp⟩
+  ⟨p.toSymFrame, p.stack⟩
 
 theorem findOrAllocLegSlot_foot {p key mid r : UInt64} {s t : SvmState}
     (h : findOrAllocLegSlot p key mid s = .ok r t) :

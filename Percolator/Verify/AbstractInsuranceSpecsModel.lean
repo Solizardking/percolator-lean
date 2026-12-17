@@ -167,7 +167,7 @@ theorem InsPoolTrace.single {maxFrontBps : Nat} {st1 st2 : Nat × Nat × Nat × 
     (h : InsPoolStep maxFrontBps st1 st2) : InsPoolTrace maxFrontBps st1 st2 := Star.snoc (.refl st1) h
 theorem InsPoolTrace.trans {maxFrontBps : Nat} {st0 st1 st2 : Nat × Nat × Nat × Bool}
     (h1 : InsPoolTrace maxFrontBps st0 st1) (h2 : InsPoolTrace maxFrontBps st1 st2) :
-    InsPoolTrace maxFrontBps st0 st2 := ChainInvTactic.star_trans h1 h2
+    InsPoolTrace maxFrontBps st0 st2 := Star.trans h1 h2
 def cpiMetaInfo (mem : UInt64 → UInt8) (inv : CpiInvocation) (i : Nat) : Option CpiAccountInfo :=
   ((decodeCpiMetas mem inv.metasPtr inv.metasLen.toNat)[i]?).bind fun m => resolveCpiInfo mem inv m.pubkeyPtr
 structure Kit.CashChange where (allowed : UInt64 → UInt64 → Prop) (update : UInt64 → UInt64 → UInt64)

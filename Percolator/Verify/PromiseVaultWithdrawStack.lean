@@ -116,7 +116,7 @@ theorem spotCheck_sp {v mCtx : Ptr} {pfl perc : AccountView} {w : Bool} {s t : S
     replace run := SvmPeel.bind_loadU64_ok run
     replace run := SvmPeel.bind_loadU64_ok run
     have key {m : SolanaM Unit} (u : Uses (40 + 8 * (s.readU64 (mCtx + 16)).toNat) m) (r : m s = .ok () t) :=
-      (u s () t room r).sp.1
+      (u s () t room r).stack.1
     have hClock : Uses 40 (stackAlloc 40 >>= fun buf => sysGetClock buf >>= fun rc =>
         SolanaM.require (rc == 0) Err.invalidAccountData >>= fun _ =>
         loadU64 buf 0 >>= fun sl => loadU64 buf 32 >>= fun ts => pure (sl, ts)) :=
@@ -179,7 +179,7 @@ theorem withdraw_room {input v mCtx a b prog : Ptr} {vault pfl perc : AccountVie
   have clock : Uses 40 PercolatorVault.getClockSlot := by
     unfold PercolatorVault.getClockSlot
     simpa only [bind_assoc] using ActFrame.clockWrap fun _ _ => PureM.bind PureOp.pureM fun _ => PureOp.pureM
-  have c1 := (clock s slot c (by omega) hClock).sp.1
+  have c1 := (clock s slot c (by omega) hClock).stack.1
   cases (storeU64_ok_iff ..).mp hPend
   have c2 : (c.writeU64 (v + off) val).stackSp.toNat = c.stackSp.toNat := rfl
   generalize c.writeU64 (v + off) val = p at *
@@ -193,7 +193,7 @@ theorem withdraw_room {input v mCtx a b prog : Ptr} {vault pfl perc : AccountVie
   have at16 : (mCtx + 16).toNat = mCtx.toNat + 16 :=
     (UInt64.toNat_add mCtx 16).trans (Nat.mod_eq_of_lt (show mCtx.toNat + 16 < 2 ^ 64 by omega))
   have nP := navUses v pfl perc mCtx slot 0 navIn r spotIn (by omega) hNav
-  have n1 := nP.sp.1
+  have n1 := nP.stack.1
   have rd' : spotIn.readU64 (mCtx + 16) = nMk :=
     rd ▸ readU64_eq_of_mem_agree (by omega) fun x hx => nP.mem_out (fun f => f) (Nat.le_trans (by omega) hx.1)
   subst rd'

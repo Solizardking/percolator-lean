@@ -286,10 +286,14 @@ local notation "CreditAccounting" =>
 
 theorem creditMarketFromLoser_core : CreditAccounting ∧
       M.realizedPool.toNat + (capDeb.toNat - (minU capDeb M.insFronted).toNat) < 2 ^ 64 ∧
-      M.insurance.toNat + (minU capDeb M.insFronted).toNat < 2 ^ 64 := by
+      M.insurance.toNat + (minU capDeb M.insFronted).toNat < 2 ^ 64 ∧
+      D.totalInsurance.toNat + (minU capDeb M.insFronted).toNat < 2 ^ 64 ∧
+      D.totalResidual.toNat + (capDeb.toNat - (minU capDeb M.insFronted).toNat) < 2 ^ 64 := by
   have c : Ctx s s d m p lp D M H L := ⟨hD, hM, hH, hL, MemStackOr.refl _ _⟩
   have := M.insurance.toNat_lt
   have := M.realizedPool.toNat_lt
+  have := D.totalInsurance.toNat_lt
+  have := D.totalResidual.toNat_lt
   unfold creditMarketFromLoser at h
   ctx_peel h
   have hmin := minU_toNat capDeb M.insFronted
@@ -306,7 +310,7 @@ theorem creditMarketFromLoser_core : CreditAccounting ∧
     try obtain rfl := u64_eq_zero_of_not_pos hp
     try rw [u64_eq_zero_of_not_pos hq] at hsub ⊢
     simp only [UInt64.add_zero, UInt64.sub_zero, UInt64.toNat_zero] at *
-    refine ⟨⟨_, _, c, rfl, rfl, hmin, ?_⟩, ?_, ?_⟩
+    refine ⟨⟨_, _, c, rfl, rfl, hmin, ?_⟩, ?_, ?_, ?_, ?_⟩
     all_goals
       try dsimp only
       subst_vars
@@ -314,6 +318,106 @@ theorem creditMarketFromLoser_core : CreditAccounting ∧
 theorem creditMarketFromLoser_spec : CreditAccounting :=
   (creditMarketFromLoser_core f capDeb s s' hD hM hH hL h).1
 end Credit
+
+/-- Core DEX internal/kernel bucket-step classification (no catch-all). -/
+inductive DexOp where
+  | fee | pnl | loser | badDebt | liqFee | sweep
+  deriving DecidableEq
+
+/-- Exact amount-preserving DEX bucket transitions emitted by Core trade/settlement/sweep/liqFee kernels. -/
+inductive DexStep : DexOp → Dex → Dex → Prop
+  | chargeFee {D : Dex} (f : UInt64) : 0 < f.toNat → f ≤ D.totalCapital →
+      D.totalRewards.toNat + f.toNat < 2 ^ 64 →
+      DexStep .fee D { D with totalCapital := D.totalCapital - f, totalRewards := D.totalRewards + f }
+  | realizePnl {D : Dex} (fromR fromIns : UInt64) : 0 < fromR.toNat + fromIns.toNat →
+      fromR ≤ D.totalResidual → fromIns ≤ D.totalInsurance →
+      D.totalCapital.toNat + fromR.toNat + fromIns.toNat < 2 ^ 64 →
+      DexStep .pnl D
+        { D with totalResidual := D.totalResidual - fromR, totalInsurance := D.totalInsurance - fromIns,
+                 totalCapital := D.totalCapital + (fromR + fromIns) }
+  | settleLoser {D : Dex} (rep toR : UInt64) : 0 < rep.toNat + toR.toNat →
+      rep.toNat + toR.toNat ≤ D.totalCapital.toNat →
+      D.totalInsurance.toNat + rep.toNat < 2 ^ 64 → D.totalResidual.toNat + toR.toNat < 2 ^ 64 →
+      DexStep .loser D
+        { D with totalCapital := D.totalCapital - (rep + toR),
+                 totalInsurance := D.totalInsurance + rep, totalResidual := D.totalResidual + toR }
+  | badDebtCover {D : Dex} (rep toR : UInt64) : 0 < rep.toNat + toR.toNat →
+      rep.toNat + toR.toNat ≤ D.totalBuffer.toNat →
+      D.totalInsurance.toNat + rep.toNat < 2 ^ 64 → D.totalResidual.toNat + toR.toNat < 2 ^ 64 →
+      DexStep .badDebt D
+        { D with totalBuffer := D.totalBuffer - (rep + toR),
+                 totalInsurance := D.totalInsurance + rep, totalResidual := D.totalResidual + toR }
+  | liqFee {D : Dex} (f : UInt64) : 0 < f.toNat → f ≤ D.totalCapital → f ≤ D.vaultBalance →
+      DexStep .liqFee D { D with vaultBalance := D.vaultBalance - f, totalCapital := D.totalCapital - f }
+  | sweepDustToIns {D : Dex} (a : UInt64) : 0 < a.toNat → a ≤ D.totalResidual →
+      D.totalInsurance.toNat + a.toNat < 2 ^ 64 →
+      DexStep .sweep D { D with totalResidual := D.totalResidual - a, totalInsurance := D.totalInsurance + a }
+  | sweepDustToFee {D : Dex} (a : UInt64) : 0 < a.toNat → a ≤ D.totalResidual →
+      D.totalRewards.toNat + a.toNat < 2 ^ 64 →
+      DexStep .sweep D { D with totalResidual := D.totalResidual - a, totalRewards := D.totalRewards + a }
+  | sweepOrphanIns {D : Dex} (a : UInt64) : 0 < a.toNat → a ≤ D.totalInsurance →
+      D.totalRewards.toNat + a.toNat < 2 ^ 64 →
+      DexStep .sweep D { D with totalInsurance := D.totalInsurance - a, totalRewards := D.totalRewards + a }
+  | sweepOrphanBufToFee {D : Dex} (a : UInt64) : 0 < a.toNat → a ≤ D.totalBuffer →
+      D.totalRewards.toNat + a.toNat < 2 ^ 64 →
+      DexStep .sweep D { D with totalBuffer := D.totalBuffer - a, totalRewards := D.totalRewards + a }
+  | sweepOrphanBufToIns {D : Dex} (a : UInt64) : 0 < a.toNat → a ≤ D.totalBuffer →
+      D.totalInsurance.toNat + a.toNat < 2 ^ 64 →
+      DexStep .sweep D { D with totalBuffer := D.totalBuffer - a, totalInsurance := D.totalInsurance + a }
+
+abbrev DexTrace (ok : DexOp → Prop) (D D' : Dex) : Prop :=
+  LeanSVM.Verify.Star (fun a b => ∃ k, ok k ∧ DexStep k a b) D D'
+
+theorem DexTrace.mono {P Q : DexOp → Prop} (h : ∀ k, P k → Q k) {D D' : Dex}
+    (t : DexTrace P D D') : DexTrace Q D D' :=
+  match t with | .refl _ => .refl _ | .snoc h' s => .snoc (mono h h') ⟨s.choose, h _ s.choose_spec.1, s.choose_spec.2⟩
+
+theorem DexTrace.eq_of_false {D D' : Dex} (h : DexTrace (fun _ => False) D D') : D' = D :=
+  match h with | .refl _ => rfl | .snoc _ s => absurd s.choose_spec.1 id
+
+def DexBucketsEq (D D' : Dex) : Prop :=
+  (D'.vaultBalance, D'.totalCapital, D'.totalInsurance, D'.totalBuffer, D'.totalResidual, D'.totalRewards) =
+    (D.vaultBalance, D.totalCapital, D.totalInsurance, D.totalBuffer, D.totalResidual, D.totalRewards)
+
+def DexBucketsRel (ok : DexOp → Prop) (D D' : Dex) : Prop := ∃ Dm, DexBucketsEq D Dm ∧ DexTrace ok Dm D'
+
+theorem DexBucketsRel.refl {ok : DexOp → Prop} {D : Dex} : DexBucketsRel ok D D := ⟨D, rfl, .refl D⟩
+theorem DexBucketsRel.ofEq {ok : DexOp → Prop} {D D' : Dex} (h : DexBucketsEq D D') : DexBucketsRel ok D D' :=
+  ⟨D', h, .refl D'⟩
+theorem DexBucketsRel.ofTrace {ok : DexOp → Prop} {D D' : Dex} (h : DexTrace ok D D') : DexBucketsRel ok D D' :=
+  ⟨D, rfl, h⟩
+
+/-- Market buffer relation across non-vault Core ops. -/
+structure BufRel (M M' : Market) : Prop where
+  st : M.status = STATUS_RESOLVED → M'.status = STATUS_RESOLVED
+  auth : M'.bufferAuth = M.bufferAuth
+  live : M'.status ≠ STATUS_RESOLVED →
+    M'.buffer.toNat ≤ M.buffer.toNat ∧ M'.cumBadDebtPaid = M.cumBadDebtPaid + (M.buffer - M'.buffer)
+  res : M'.status = STATUS_RESOLVED → M.bufferAuth ≠ Pubkey.zero → M.buffer.toNat ≤ M'.buffer.toNat
+
+theorem BufRel.ofEq {M M' : Market}
+    (h : (M'.status, M'.bufferAuth, M'.buffer, M'.cumBadDebtPaid) =
+      (M.status, M.bufferAuth, M.buffer, M.cumBadDebtPaid)) : BufRel M M' := by
+  obtain ⟨e1, e2, e3, e4⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [Prod.mk.injEq] using h
+  exact ⟨fun r => e1.trans r, e2,
+    fun _ => ⟨Nat.le_of_eq (congrArg UInt64.toNat e3), by rw [e3, e4, UInt64.sub_self, UInt64.add_zero]⟩,
+    fun _ _ => Nat.le_of_eq (congrArg UInt64.toNat e3.symm)⟩
+
+theorem BufRel.refl {M : Market} : BufRel M M := .ofEq rfl
+
+theorem BufRel.transOf {M M1 M2 : Market} (a : BufRel M M1) (b : BufRel M1 M2)
+    (hst : M2.status = STATUS_RESOLVED → M1.status = STATUS_RESOLVED) : BufRel M M2 := by
+  refine ⟨fun h => b.st (a.st h), b.auth.trans a.auth, fun hNs => ?_, fun hRes hAuth =>
+    Nat.le_trans (a.res (hst hRes) hAuth) (b.res hRes (a.auth ▸ hAuth))⟩
+  obtain ⟨hL1, hE1⟩ := a.live (mt b.st hNs)
+  obtain ⟨hL2, hE2⟩ := b.live hNs
+  have hB : (M.buffer - M1.buffer).toNat + (M1.buffer - M2.buffer).toNat < 2 ^ 64 := by
+    rw [toNat_sub_eq hL1, toNat_sub_eq hL2]
+    exact Nat.lt_of_le_of_lt (by omega) M.buffer.toNat_lt
+  have hSub : (M.buffer - M1.buffer) + (M1.buffer - M2.buffer) = M.buffer - M2.buffer := UInt64.toNat_inj.mp (by
+    rw [toNat_add_eq hB, toNat_sub_eq hL1, toNat_sub_eq hL2, toNat_sub_eq (Nat.le_trans hL2 hL1)]
+    omega)
+  exact ⟨Nat.le_trans hL2 hL1, by rw [hE2, hE1, UInt64.add_assoc, hSub]⟩
 /-! ### 5. `mulHi64`, `StepOK`, saturating `mulDiv64*` -/
 private theorem u32_lo (x : UInt64) : (x &&& 0xFFFFFFFF).toNat = x.toNat % 2 ^ 32 := by
   rw [UInt64.toNat_and, show (0xFFFFFFFF : UInt64).toNat = 2 ^ 32 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]

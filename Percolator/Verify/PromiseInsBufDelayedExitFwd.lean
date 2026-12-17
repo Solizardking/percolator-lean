@@ -208,15 +208,12 @@ theorem request_exec {h1 : 1 < n} {k : UInt8} (hv : Valid) (h4 : 4 ≤ b.specs.l
     (fun h => (dispatch_eq_of_opcode h).trans rfl)
     (exec_kinded hv (Nat.le_trans (by decide) h4) plen (g := handleRequestWithdrawK) ?_)
   rw [kind]
-  refine ⟨(), ?t, ?c, ?q⟩
-  case c =>
-    unfold handleRequestWithdrawK
-    svm_fwd using [strict4 hv h4 nd PErr.aliasedAccounts, fwd_nav k (dp 3) s navFit, md.1, ck.1]
-  case q =>
-    refine (InsReceipt.read_eq_of_memStackOr span (fwd_log64 ..).mem fun _ _ h => h).trans ?_
-    simp only [wr_cap span, wr_unlock span, wr_request span, wr_pending span, md.2.1,
-      InsReceipt.read_eq_of_memStackOr span ck.1.mem fun _ _ h => h,
-      InsReceipt.read_eq_of_memStackOr span md.1.mem fun _ _ h => h]
+  unfold handleRequestWithdrawK
+  svm_fwd using [strict4 hv h4 nd PErr.aliasedAccounts, fwd_nav k (dp 3) s navFit, md.1, ck.1]
+  refine (InsReceipt.read_eq_of_memStackOr span (fwd_log64 ..).mem fun _ _ h => h).trans ?_
+  simp only [wr_cap span, wr_unlock span, wr_request span, wr_pending span, md.2.1,
+    InsReceipt.read_eq_of_memStackOr span ck.1.mem fun _ _ h => h,
+    InsReceipt.read_eq_of_memStackOr span md.1.mem fun _ _ h => h]
 
 end Runs
 

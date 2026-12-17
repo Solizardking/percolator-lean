@@ -986,6 +986,20 @@ def MktInsStepLaw (progId : Pubkey) (signers : List Pubkey) (a1 a2 : ChainAcct) 
      ((acctMktStatus a2 ≠ STATUS_RESOLVED → I1 + F1 ≤ I2 + F2 ∧ ((I1 ≤ I2 ∧ F2 ≤ F1) ∨
           (I2 + F2 = I1 + F1 ∧ F2 * BPS_DEN.toNat ≤ (I2 + F2) * (acctMktMaxFrontBps a1).toNat))) ∧
       (acctMktStatus a2 = STATUS_RESOLVED → acctMktInsuranceAuth a1 ≠ Pubkey.zero → I1 ≤ I2)))
+def acctMktBuffer (a : ChainAcct) : UInt64 := byteArrayReadU64 a.data MktOff.buffer.toNat
+def acctMktCumBadDebtPaid (a : ChainAcct) : UInt64 := byteArrayReadU64 a.data MktOff.cumBadDebtPaid.toNat
+def acctMktBufferAuth (a : ChainAcct) : Pubkey := byteArrayReadPubkey a.data MktOff.bufferAuth.toNat
+def MktBufStepLaw (progId : Pubkey) (signers : List Pubkey) (a1 a2 : ChainAcct) : Prop :=
+  isLiveMktAcct progId a1 → isLiveMktAcct progId a2 →
+    let B1 := (acctMktBuffer a1).toNat
+    let B2 := (acctMktBuffer a2).toNat
+    (acctMktStatus a1 = STATUS_RESOLVED → acctMktStatus a2 = STATUS_RESOLVED) ∧
+    ((acctMktBufferAuth a1 ≠ Pubkey.zero ∧ acctMktBufferAuth a1 ∈ signers ∧
+        acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1 ∧ B2 ≤ B1) ∨
+     ((acctMktStatus a2 ≠ STATUS_RESOLVED →
+        (B1 ≤ B2 ∧ acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1) ∨
+        (B2 < B1 ∧ acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1 + (acctMktBuffer a1 - acctMktBuffer a2))) ∧
+      (acctMktStatus a2 = STATUS_RESOLVED → acctMktBufferAuth a1 ≠ Pubkey.zero → B1 ≤ B2)))
 private theorem singleTo {m : Nat} {a b : Nat × Nat × Nat × Bool} (b' : Nat × Nat × Nat × Bool)
     (h : InsPoolStep m a b) (e : b = b') : InsPoolTrace m a b' := e ▸ .single h
 private theorem donateTo {m I F S I' : Nat} {r : Bool} (h : I ≤ I') : InsPoolTrace m (I, F, S, r) (I', F, S, r) :=

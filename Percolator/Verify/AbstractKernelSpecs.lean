@@ -177,16 +177,41 @@ structure MktRel (D D' : Dex) (M M' : Market) (stable : Prop := True) : Prop whe
   badDebt : ∃ sf : UInt64, (stable → sf = 0) ∧
     M'.buffer = M.buffer - minU sf M.buffer ∧
     M'.cumBadDebtPaid = M.cumBadDebtPaid + minU sf M.buffer
+  dex : DexTrace (fun k => k = .pnl ∨ k = .loser ∨ (k = .badDebt ∧ ¬ stable)) D D'
 
 theorem minU_zero_left (x : UInt64) : minU 0 x = 0 := by simp [minU]
+private theorem minU_split (x y : UInt64) :
+    (minU x y).toNat + (x - minU x y).toNat = x.toNat ∧ minU x y + (x - minU x y) = x := by
+  have hLe : (minU x y).toNat ≤ x.toNat := by grind [minU_toNat]
+  have hSub := toNat_sub_eq hLe
+  have hSum : (minU x y).toNat + (x - minU x y).toNat = x.toNat := by omega
+  exact ⟨hSum, UInt64.toNat_inj.mp ((toNat_add_eq (hSum.symm ▸ x.toNat_lt)).trans hSum)⟩
 theorem MktRel.refl {D : Dex} {M : Market} {stable : Prop} : MktRel D D M M stable :=
-  ⟨id, rfl, fun _ => rfl, .refl, 0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩
+  ⟨id, rfl, fun _ => rfl, .refl, ⟨0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩, .refl _⟩
 theorem MktRel.trans {D D1 D2 : Dex} {M M1 M2 : Market} {stable : Prop}
     (a : MktRel D D1 M M1 stable) (b : MktRel D1 D2 M1 M2) : MktRel D D2 M M2 stable := by
   obtain ⟨sf, hsf, hb1, hc1⟩ := a.badDebt
   obtain ⟨sf2, hsf2, hb2, hc2⟩ := b.badDebt
   exact ⟨b.inv ∘ a.inv, b.keys.trans a.keys, fun hs => (b.status trivial).trans (a.status hs), a.ins.trans b.ins,
-    sf, hsf, by grind [minU_zero_left], by grind [minU_zero_left]⟩
+    ⟨sf, hsf, by grind [minU_zero_left], by grind [minU_zero_left]⟩,
+    a.dex.trans (b.dex.mono fun _ h => h.imp_right fun h => h.imp_right fun ⟨_, hF⟩ => absurd trivial hF)⟩
+
+theorem MktRel.bufRel {D D' : Dex} {M M' : Market} {st : Prop} (rel : MktRel D D' M M' st)
+    (hRes : M'.status = STATUS_RESOLVED → st) : BufRel M M' := by
+  obtain ⟨-, -, -, -, -, -, -, -, kf, -⟩ :
+      _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ := by
+    simpa only [settlementKeys, Prod.mk.injEq] using rel.keys
+  obtain ⟨sf, zero, kBuf, kBad⟩ := rel.badDebt
+  have hLe : (minU sf M.buffer).toNat ≤ M.buffer.toNat := by simp [minU_toNat, Nat.min_le_right]
+  have hSub : M'.buffer.toNat ≤ M.buffer.toNat ∧ M'.cumBadDebtPaid = M.cumBadDebtPaid + (M.buffer - M'.buffer) := by
+    rw [kBuf, kBad]
+    have hB1 := toNat_sub_eq hLe
+    have hB2 := toNat_sub_eq (show (M.buffer - minU sf M.buffer).toNat ≤ M.buffer.toNat from hB1 ▸ Nat.sub_le _ _)
+    refine ⟨by omega, ?_⟩
+    rw [show M.buffer - (M.buffer - minU sf M.buffer) = minU sf M.buffer from UInt64.toNat_inj.mp (by omega)]
+  refine ⟨rel.ins.st.mpr, congrArg (·.1.2.2.1) kf, fun _ => hSub, fun hr _ => ?_⟩
+  rw [kBuf, zero (hRes hr), minU_zero_left, UInt64.sub_zero]
+  exact Nat.le_refl _
 
 set_option hygiene false in
 local notation "frontedMkt% " M:max pos:max rPool:max =>
@@ -202,6 +227,29 @@ theorem credit_mkt_inv_spec {M : Market} {capDeb : UInt64} (hI : MktGlobalInv M)
                           realizedPool := M.realizedPool + (capDeb - minU capDeb M.insFronted) } := by
   obtain ⟨h1, h2, h3, hmx, hz, h6⟩ := hI
   exact ⟨h1, h2, h3, by grind [minU], fun hb => by simp [hz hb, minU], h6⟩
+private theorem realizePnl_dex_step {D D' : Dex} {posPnl fromR fromIns : UInt64}
+    (hD' : D' = { D with totalResidual := D.totalResidual - fromR,
+                          totalInsurance := D.totalInsurance - fromIns,
+                          totalCapital := D.totalCapital + posPnl })
+    (hEq : fromR.toNat + fromIns.toNat = posPnl.toNat) (hSum : fromR + fromIns = posPnl)
+    (hr : fromR.toNat ≤ D.totalResidual.toNat) (hi : fromIns.toNat ≤ D.totalInsurance.toNat)
+    (hc : D.totalCapital.toNat + posPnl.toNat < 2 ^ 64) :
+    DexTrace (fun k => k = .pnl) D D' := by
+  subst hD'
+  by_cases hp0 : posPnl = 0
+  · subst hp0
+    have h0 : (0 : UInt64).toNat = 0 := rfl
+    obtain ⟨r0, i0⟩ : fromR = 0 ∧ fromIns = 0 := ⟨UInt64.toNat_inj.mp (by omega), UInt64.toNat_inj.mp (by omega)⟩
+    subst r0 i0
+    simp only [UInt64.sub_zero, UInt64.add_zero]
+    exact .refl _
+  · have hPos : 0 < fromR.toNat + fromIns.toNat := by grind [UInt64.toNat_inj]
+    have hc' : D.totalCapital.toNat + fromR.toNat + fromIns.toNat < 2 ^ 64 := by
+      rw [Nat.add_assoc, hEq]
+      exact hc
+    exact hSum ▸ .single ⟨.pnl, rfl, DexStep.realizePnl fromR fromIns hPos
+      (UInt64.le_iff_toNat_le.mpr hr) (UInt64.le_iff_toNat_le.mpr hi) hc'⟩
+
 theorem realizeFrontedPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl rPool totPnl availIns ret : UInt64)
     (s s' : SvmState) {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} (hD : Dex.read s d = D)
     (hM : Market.read s m = M) (hH : PortfolioHeader.read s p = H) (hL : Leg.read s lp = L)
@@ -215,7 +263,8 @@ theorem realizeFrontedPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl rPo
         M' = frontedMkt% M posPnl rPool ∧
         H' = { H with capital := H.capital + posPnl } ∧ posPnl.toNat ≤ M.totalPosPnl.toNat ∧
         H'.capital.toNat = H.capital.toNat + posPnl.toNat ∧ bucketSum D' = bucketSum D ∧
-        D'.vaultBalance = D.vaultBalance ∧ (MktPnlSolvent M → MktPnlSolvent M'))) := by
+        D'.vaultBalance = D.vaultBalance ∧ (MktPnlSolvent M → MktPnlSolvent M') ∧
+        DexTrace (fun k => k = .pnl) D D')) := by
   have c : Ctx s s d m p lp D M H L := ⟨hD, hM, hH, hL, MemStackOr.refl _ _⟩
   unfold realizeFrontedPnl at h
   ctx_peel h
@@ -229,6 +278,7 @@ theorem realizeFrontedPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl rPo
     generalize (if posPnl < rPool then posPnl else rPool) = fromR at h hRn ⊢
     have hsub := toNat_sub_eq (show fromR.toNat ≤ posPnl.toNat by omega)
     generalize posPnl - fromR = fromIns at h hsub ⊢
+    have := D.totalCapital.toNat_lt
     by_cases h1 : fromR > 0
     all_goals
       by_cases h2 : fromIns > 0
@@ -239,11 +289,33 @@ theorem realizeFrontedPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl rPo
       try obtain rfl := u64_eq_zero_of_not_pos h1
       try obtain rfl := u64_eq_zero_of_not_pos h2
       try simp only at *
-      refine Or.inr ⟨hr0, hc.1, hc.2, _, _, _, by simpa using c, rfl, rfl, rfl, by omega, ?_, ?_, rfl, ?_⟩
+      refine Or.inr ⟨hr0, hc.1, hc.2, _, _, _, by simpa using c, rfl, rfl, rfl, by omega, ?_, ?_, rfl, ?_, ?_⟩
       all_goals
-        simp (disch := assumption) only [bucketSum, MktPnlSolvent, toNat_sub_eq, toNat_add_eq, UInt64.sub_zero,
+        try simp (disch := assumption) only [bucketSum, MktPnlSolvent, toNat_sub_eq, toNat_add_eq, UInt64.sub_zero,
           UInt64.add_zero, UInt64.toNat_zero] at hsub ⊢
         try omega
+      obtain ⟨hMN, hMU⟩ := minU_split posPnl rPool
+      have hMinLe : (minU posPnl rPool).toNat ≤ posPnl.toNat := minU_toNat posPnl rPool ▸ Nat.min_le_left _ _
+      have hMNat := minU_toNat posPnl rPool
+      have hSubEq := toNat_sub_eq hMinLe
+      try simp only [UInt64.toNat_zero] at hRn hsub
+      have hResLe : (minU posPnl rPool).toNat ≤ D.totalResidual.toNat := by
+        rw [hMNat, ← hRn]
+        first | exact UInt64.le_iff_toNat_le.mpr (by assumption) | exact Nat.zero_le _
+      have hInsLe : (posPnl - minU posPnl rPool).toNat ≤ D.totalInsurance.toNat := by
+        rw [hSubEq, hMNat, ← hRn, ← hsub]
+        first | exact UInt64.le_iff_toNat_le.mpr (by assumption) | exact Nat.zero_le _
+      refine realizePnl_dex_step (posPnl := posPnl) (fromR := minU posPnl rPool)
+        (fromIns := posPnl - minU posPnl rPool) ?_ hMN hMU hResLe hInsLe (by assumption)
+      congr 1
+      all_goals
+        apply UInt64.toNat_inj.mp
+        try rw [toNat_sub_eq hInsLe]
+        try rw [toNat_sub_eq hResLe]
+        first
+          | omega
+          | (rw [toNat_sub_eq (by assumption)]
+             omega)
   · obtain ⟨rfl, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
     exact Or.inl ⟨rfl, rfl, hc⟩
 def WinnerOut (s s' : SvmState) (d m p lp : Ptr) (D : Dex) (M : Market) (H : PortfolioHeader)
@@ -264,32 +336,37 @@ theorem frontedFinish {s s1 s' : SvmState} {d m p lp : Ptr} (f : Frame d m p lp)
     {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} (c : Ctx s s1 d m p lp D M H L)
     (hav : ∀ x : UInt64, x.toNat ≤ avail.toNat → FrontOk M x)
     (h : realizeFrontedPnl d m p pos M.realizedPool M.totalPosPnl avail s1 = .ok ret s') :
-    WinnerOut s s' d m p lp D M H L pos ret := by
-  obtain ⟨-, ⟨hr0, rfl, -⟩ | ⟨hr0, hle, hpt, D', M', H', c', hD, hM, hH, hpos, hcap, hb, hv, hsol⟩⟩ :=
+    WinnerOut s s' d m p lp D M H L pos ret ∧ DexTrace (fun k => k = .pnl) D (Dex.read s' d) := by
+  obtain ⟨-, ⟨hr0, rfl, -⟩ | ⟨hr0, hle, hpt, D', M', H', c', hD, hM, hH, hpos, hcap, hb, hv, hsol, hdex⟩⟩ :=
     realizeFrontedPnl_spec f pos M.realizedPool M.totalPosPnl avail ret s1 s' c.rd c.rm c.rh c.rl h
-  · exact Or.inl ⟨hr0, c⟩
+  · exact ⟨Or.inl ⟨hr0, c⟩, c.rd ▸ .refl _⟩
   · have hmin := minU_toNat pos M.realizedPool
     have hsub := toNat_sub_eq (show (minU pos M.realizedPool).toNat ≤ pos.toNat by omega)
-    exact Or.inr ⟨hr0, hpos, D', M', H', c.trans c', hcap, hb, hv, hsol, Or.inr ⟨hD, hM, hH, hav _ (by omega)⟩⟩
-theorem realizeWinnerPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl ret : UInt64)
+    exact ⟨Or.inr ⟨hr0, hpos, D', M', H', c.trans c', hcap, hb, hv, hsol, Or.inr ⟨hD, hM, hH, hav _ (by omega)⟩⟩,
+      c'.rd ▸ hdex⟩
+theorem realizeWinnerPnl_dex {d m p lp : Ptr} (f : Frame d m p lp) (posPnl ret : UInt64)
     (s s' : SvmState) {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} (hD : Dex.read s d = D)
     (hM : Market.read s m = M) (hH : PortfolioHeader.read s p = H) (hL : Leg.read s lp = L)
     (hSp : StackRoom s 8) (h : realizeWinnerPnl d m p posPnl s = .ok ret s') :
-    WinnerOut s s' d m p lp D M H L posPnl ret := by
+    WinnerOut s s' d m p lp D M H L posPnl ret ∧ DexTrace (fun k => k = .pnl) D (Dex.read s' d) := by
   have c : Ctx s s d m p lp D M H L := ⟨hD, hM, hH, hL, MemStackOr.refl _ _⟩
   unfold realizeWinnerPnl at h
   split at h
   · obtain ⟨hr0, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
-    exact Or.inl ⟨hr0.trans (eq_of_beq (by assumption)).symm, c⟩
+    exact ⟨Or.inl ⟨hr0.trans (eq_of_beq (by assumption)).symm, c⟩, hD ▸ .refl _⟩
   ctx_peel h
   split at h
   · obtain ⟨hr0, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
-    exact Or.inl ⟨hr0, c⟩
+    exact ⟨Or.inl ⟨hr0, c⟩, hD ▸ .refl _⟩
   split at h
   · ctx_peel h
     obtain ⟨hr0, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
-    exact Or.inr ⟨hr0, by assumption, _, _, _, c, toNat_add_eq (by assumption), by grind [bucketSum], rfl,
-      by grind [MktPnlSolvent], Or.inl ⟨by grind, rfl, rfl, rfl⟩⟩
+    refine ⟨Or.inr ⟨hr0, by assumption, _, _, _, c, toNat_add_eq (by assumption), by grind [bucketSum], rfl,
+      by grind [MktPnlSolvent], Or.inl ⟨by grind, rfl, rfl, rfl⟩⟩, ?_⟩
+    rw [c.rd]
+    exact realizePnl_dex_step (posPnl := posPnl) (fromR := posPnl) (fromIns := 0)
+      (by simp only [UInt64.sub_zero]) (by simp only [UInt64.toNat_zero, Nat.add_zero]) (UInt64.add_zero _)
+      (by assumption) (Nat.zero_le _) (by assumption)
   ctx_peel h
   split at h
   · ctx_peel h
@@ -307,7 +384,13 @@ theorem realizeWinnerPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl ret 
       exact frontedFinish f posPnl ret _ (c.stackOnly f (mulDiv64_step hSp hk).2.2.2.1)
         (fun _ hx => frontOk_avail hst (Nat.le_trans hv (Nat.mul_le_mul_right _ nav)) hx) h
   · obtain ⟨hr0, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
-    exact Or.inl ⟨hr0, c⟩
+    exact ⟨Or.inl ⟨hr0, c⟩, hD ▸ .refl _⟩
+theorem realizeWinnerPnl_spec {d m p lp : Ptr} (f : Frame d m p lp) (posPnl ret : UInt64)
+    (s s' : SvmState) {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} (hD : Dex.read s d = D)
+    (hM : Market.read s m = M) (hH : PortfolioHeader.read s p = H) (hL : Leg.read s lp = L)
+    (hSp : StackRoom s 8) (h : realizeWinnerPnl d m p posPnl s = .ok ret s') :
+    WinnerOut s s' d m p lp D M H L posPnl ret :=
+  (realizeWinnerPnl_dex f posPnl ret s s' hD hM hH hL hSp h).1
 theorem realizeWinnerPnl_mf0 {d m p posPnl ret : UInt64} {s s' : SvmState}
     (h : realizeWinnerPnl d m p posPnl s = .ok ret s') (hr : ret = 0)
     (hm : (Market.read s m).maxFrontBps = 0) :
@@ -323,7 +406,8 @@ theorem creditMarketFromLoser_bounds {d m p lp : Ptr} (f : Frame d m p lp) (capD
     (hH : PortfolioHeader.read s p = H) (hL : Leg.read s lp = L) (h : creditMarketFromLoser d m capDeb s = .ok () s') :
     M.realizedPool.toNat + (capDeb.toNat - (minU capDeb M.insFronted).toNat) < 2 ^ 64 ∧
     M.insurance.toNat + (minU capDeb M.insFronted).toNat < 2 ^ 64 :=
-  (creditMarketFromLoser_core f capDeb s s' hD hM hH hL h).2
+  have hc := (creditMarketFromLoser_core f capDeb s s' hD hM hH hL h).2
+  ⟨hc.1, hc.2.1⟩
 theorem creditLoss_solv (rPool insF totPnl cap : UInt64)
     (hbR : rPool.toNat + (cap.toNat - (minU cap insF).toNat) < 2 ^ 64)
     (hs : totPnl.toNat + insF.toNat ≤ rPool.toNat) :
@@ -344,7 +428,7 @@ theorem writeOffShortfall_spec {d m p lp : Ptr} (f : Frame d m p lp) (sf ret : U
                   cumRepaid := M.cumRepaid + minU (minU sf M.buffer) M.insFronted,
                   realizedPool := M.realizedPool + (minU sf M.buffer - minU (minU sf M.buffer) M.insFronted) } ∧
     bucketSum D' = bucketSum D ∧ D'.vaultBalance = D.vaultBalance ∧ (MktPnlSolvent M → MktPnlSolvent M') ∧
-    InsRel M M')) := by
+    InsRel M M' ∧ DexTrace (fun k => k = .badDebt) D D')) := by
   have c : Ctx s s d m p lp D M H L := ⟨hD, hM, hH, hL, MemStackOr.refl _ _⟩
   unfold writeOffShortfall at h
   split at h
@@ -359,14 +443,27 @@ theorem writeOffShortfall_spec {d m p lp : Ptr} (f : Frame d m p lp) (sf ret : U
       split at h
       · ctx_peel h
         bd
-        obtain ⟨⟨D2, M2, c2, rfl, rfl, -, hsum⟩, hbR, hbI⟩ := creditMarketFromLoser_core f _ _ _ c.rd c.rm c.rh c.rl hk
+        obtain ⟨⟨D2, M2, c2, rfl, rfl, -, hsum⟩, hbR, hbI, hdI, hdR⟩ :=
+          creditMarketFromLoser_core f _ _ _ c.rd c.rm c.rh c.rl hk
         obtain ⟨hr0, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
-        exact ⟨hr0, Or.inr ⟨hne, rfl, _, _, c.trans c2, rfl, rfl, by grind [bucketSum], rfl,
+        refine ⟨hr0, Or.inr ⟨hne, rfl, _, _, c.trans c2, rfl, rfl, by grind [bucketSum], rfl,
           fun hs => creditLoss_solv M.realizedPool M.insFronted M.totalPosPnl _ hbR hs,
-          .repay rfl rfl (ld_le _ _) hbI rfl rfl⟩⟩
+          .repay rfl rfl (ld_le _ _) hbI rfl rfl, ?_⟩⟩
+        have hcpos : 0 < (minU sf M.buffer).toNat := by grind [UInt64.lt_iff_toNat_lt]
+        obtain ⟨hSumN, hsumU⟩ := minU_split (minU sf M.buffer) M.insFronted
+        have hBufOk : (minU (minU sf M.buffer) M.insFronted).toNat +
+            (minU sf M.buffer - minU (minU sf M.buffer) M.insFronted).toNat ≤ D.totalBuffer.toNat := by
+          rw [hSumN]
+          assumption
+        have hSt := DexStep.badDebtCover (D := D) (minU (minU sf M.buffer) M.insFronted)
+          (minU sf M.buffer - minU (minU sf M.buffer) M.insFronted) (hSumN ▸ hcpos) hBufOk
+          (by simpa only [show D2 = D from rfl] using hdI)
+          (by simpa only [toNat_sub_eq (minU_toNat _ _ ▸ Nat.min_le_left _ _)] using hdR)
+        rw [hsumU] at hSt
+        exact .single ⟨.badDebt, rfl, hSt⟩
       · obtain ⟨hr0, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
         have hz : minU sf M.buffer = 0 := u64_eq_zero_of_not_pos ‹_›
-        exact ⟨hr0, Or.inr ⟨hne, rfl, D, M, c, by simp [hz, minU_zero_left, InsRel.refl]⟩⟩
+        exact ⟨hr0, Or.inr ⟨hne, rfl, D, M, c, by simp [hz, minU_zero_left, InsRel.refl, LeanSVM.Verify.Star.refl]⟩⟩
 /-! ### 10. `syncLegMargins` and exact `Σ` invariants -/
 /-
   `syncLegMargins`: per-leg margin refresh, lock rebalance and cached-margin sums.
@@ -616,17 +713,29 @@ theorem capStep_spec {s0 s s1 : SvmState} {d m p lp : Ptr} (f : Frame d m p lp) 
                     cumRepaid := M.cumRepaid + minU capDeb M.insFronted,
                     realizedPool := M.realizedPool + (capDeb - minU capDeb M.insFronted) } ∧
       bucketSum D' = bucketSum D ∧ D'.vaultBalance = D.vaultBalance ∧ (MktPnlSolvent M → MktPnlSolvent M') ∧
-      InsRel M M' := by
+      InsRel M M' ∧ DexTrace (fun k => k = .loser) D D' := by
   unfold capStep at h
   split at h
   · ctx_peel h
-    obtain ⟨⟨D2, M2, c2, rfl, rfl, -, hsum⟩, hbR, hbI⟩ := creditMarketFromLoser_core f capDeb _ _ c.rd c.rm c.rh c.rl h
-    exact ⟨_, _, c.trans c2, by assumption, rfl, rfl, by grind [bucketSum], rfl,
+    obtain ⟨⟨D2, M2, c2, rfl, rfl, -, hsum⟩, hbR, hbI, hdI, hdR⟩ :=
+      creditMarketFromLoser_core f capDeb _ _ c.rd c.rm c.rh c.rl h
+    refine ⟨_, _, c.trans c2, by assumption, rfl, rfl, by grind [bucketSum], rfl,
       fun hs => creditLoss_solv M.realizedPool M.insFronted M.totalPosPnl _ hbR hs,
-      .repay rfl rfl (ld_le _ _) hbI rfl rfl⟩
+      .repay rfl rfl (ld_le _ _) hbI rfl rfl, ?_⟩
+    have hcpos : 0 < capDeb.toNat := by grind [UInt64.lt_iff_toNat_lt]
+    obtain ⟨hSumN, hsumU⟩ := minU_split capDeb M.insFronted
+    have hCapOk : (minU capDeb M.insFronted).toNat +
+        (capDeb - minU capDeb M.insFronted).toNat ≤ D.totalCapital.toNat := by
+      rw [hSumN]
+      assumption
+    have hSt := DexStep.settleLoser (D := D) (minU capDeb M.insFronted) (capDeb - minU capDeb M.insFronted)
+      (hSumN ▸ hcpos) hCapOk (by simpa using hdI)
+      (by simpa only [toNat_sub_eq (minU_toNat _ _ ▸ Nat.min_le_left _ _)] using hdR)
+    rw [hsumU] at hSt
+    exact .single ⟨.loser, rfl, hSt⟩
   · fin
     obtain rfl := u64_eq_zero_of_not_pos ‹_›
-    exact ⟨D, M, c, by simp [minU_zero_left, InsRel.refl]⟩
+    exact ⟨D, M, c, by simp [minU_zero_left, InsRel.refl, LeanSVM.Verify.Star.refl]⟩
 theorem writeOff_unified {s0 s s1 : SvmState} {d m p lp : Ptr} (f : Frame d m p lp) (sf ret : UInt64)
     (allowBankrupt : Bool) {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg} (c : Ctx s0 s d m p lp D M H L)
     (h : writeOffShortfall d m sf allowBankrupt s = .ok ret s1) :
@@ -640,11 +749,11 @@ theorem writeOff_unified {s0 s s1 : SvmState} {d m p lp : Ptr} (f : Frame d m p 
                   cumRepaid := M.cumRepaid + minU (minU sf M.buffer) M.insFronted,
                   realizedPool := M.realizedPool + (minU sf M.buffer - minU (minU sf M.buffer) M.insFronted) } ∧
     bucketSum D' = bucketSum D ∧ D'.vaultBalance = D.vaultBalance ∧ (MktPnlSolvent M → MktPnlSolvent M') ∧
-    InsRel M M' := by
-  obtain ⟨hr, ⟨rfl, c2⟩ | ⟨hne, hab, D', M', c2, hD, hM, hb, hv, hs⟩⟩ :=
+    InsRel M M' ∧ DexTrace (fun k => k = .badDebt) D D' := by
+  obtain ⟨hr, ⟨rfl, c2⟩ | ⟨hne, hab, D', M', c2, hD, hM, hb, hv, hs, hdex⟩⟩ :=
     writeOffShortfall_spec f sf ret allowBankrupt s s1 c.rd c.rm c.rh c.rl h
-  · exact ⟨hr, fun h => absurd rfl h, D, M, c.trans c2, by simp [minU_zero_left, InsRel.refl]⟩
-  · exact ⟨hr, fun _ => hab, _, _, c.trans c2, hD, hM, hb, hv, hs⟩
+  · exact ⟨hr, fun h => absurd rfl h, D, M, c.trans c2, by simp [minU_zero_left, InsRel.refl, LeanSVM.Verify.Star.refl]⟩
+  · exact ⟨hr, fun _ => hab, _, _, c.trans c2, hD, hM, hb, hv, hs, hdex⟩
 section Firewall
 variable {d m p lp : Ptr} (f : Frame d m p lp) (posPnl loss : UInt64) (allowBankrupt : Bool)
     (s s' : SvmState) (ret : UInt64 × UInt64) {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
@@ -676,15 +785,30 @@ theorem firewall_outcome : FirewallAccounting ∧ MktRel D (Dex.read s' d) M (Ma
   bd
   obtain ⟨H3, L3, c, rfl, rfl, _⟩ := lockStep_spec f _ _ c rfl hk
   bd
-  obtain ⟨rfl, hab, D2, M2, c, rfl, rfl, hb2, hv2, hs2, hi2⟩ := writeOff_unified f _ _ allowBankrupt c hk
+  obtain ⟨rfl, hab, D2, M2, c, rfl, rfl, hb2, hv2, hs2, hi2, hd2⟩ := writeOff_unified f _ _ allowBankrupt c hk
   bd
-  obtain ⟨D3, M3, c, _, rfl, rfl, hb3, hv3, hs3, hi3⟩ := capStep_spec f _ c hk
+  obtain ⟨D3, M3, c, _, rfl, rfl, hb3, hv3, hs3, hi3, hd3⟩ := capStep_spec f _ c hk
   obtain ⟨rfl, rfl⟩ := (pure_ok_iff _ _ _ _).mp h
   have hi : InsRel M _ := (hi2.trans hi3).after rfl
-  exact ⟨⟨rfl, rfl, hab, hpbLe, _, _, _, _, c, rfl, rfl, rfl, rfl, rfl, rfl, hb3.trans hb2,
+  refine ⟨⟨rfl, rfl, hab, hpbLe, _, _, _, _, c, rfl, rfl, rfl, rfl, rfl, rfl, hb3.trans hb2,
       fun h5 => (hb3.trans hb2).trans (h5.trans (congrArg UInt64.toNat (hv3.trans hv2)).symm),
       fun hs => hs3 (hs2 (by grind [MktPnlSolvent])), fun hne => by grind [minU]⟩,
-    c.rd ▸ c.rm ▸ ⟨fun hI => credit_mkt_inv_spec (credit_mkt_inv_spec hI), rfl, fun _ => rfl, hi, _, id, rfl, rfl⟩⟩
+    c.rd ▸ c.rm ▸ ⟨fun hI => credit_mkt_inv_spec (credit_mkt_inv_spec hI), rfl, fun _ => rfl, hi,
+      ⟨_, id, rfl, rfl⟩, ?_⟩⟩
+  refine Star.trans ?_ (hd3.mono fun _ hk => Or.inr (Or.inl hk))
+  let pb := if loss < posPnl then loss else posPnl
+  let fd := if loss - pb < H.capital then loss - pb else H.capital
+  let ld := if (loss - pb) - fd < L.lockedMm then (loss - pb) - fd else L.lockedMm
+  by_cases hrem : ((loss - pb) - fd) - ld = 0
+  · change DexTrace (fun k => k = .pnl ∨ k = .loser ∨ (k = .badDebt ∧ ¬ (((loss - pb) - fd) - ld = 0))) D
+      { D with totalBuffer := D.totalBuffer - minU (((loss - pb) - fd) - ld) M.buffer,
+                 totalInsurance := D.totalInsurance + minU (minU (((loss - pb) - fd) - ld) M.buffer) M.insFronted,
+                 totalResidual := D.totalResidual + (minU (((loss - pb) - fd) - ld) M.buffer -
+                   minU (minU (((loss - pb) - fd) - ld) M.buffer) M.insFronted) }
+    rw [hrem]
+    simp only [minU_zero_left, UInt64.sub_zero, UInt64.add_zero]
+    exact .refl _
+  · exact hd2.mono fun _ hk => Or.inr (Or.inr ⟨hk, hrem⟩)
 
 theorem settleFirewallLoss_spec : FirewallAccounting :=
   (firewall_outcome f posPnl loss allowBankrupt s s' ret hD hM hH hL h).1
@@ -724,7 +848,8 @@ theorem fronted_mkt_inv_s {M : Market} {pos rPool totPnl availIns : UInt64} (hI 
   exact ⟨h1, h2, h3, by grind [minU], fun hb => by grind [minU], h6⟩
 theorem winner_norm_rel {s s2 : SvmState} {d m p lp : Ptr} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
     {pos ret : UInt64} (wo : WinnerOut s s2 d m p lp D M H L pos ret)
-    (hm : ret = 0 → M.maxFrontBps = 0 → M.totalPosPnl.toNat ≤ M.realizedPool.toNat ∨ pos = 0) :
+    (hm : ret = 0 → M.maxFrontBps = 0 → M.totalPosPnl.toNat ≤ M.realizedPool.toNat ∨ pos = 0)
+    (hdex : ∀ {D2 M2 H2}, Ctx s s2 d m p lp D2 M2 H2 L → DexTrace (fun k => k = .pnl) D D2) :
     ∃ D2 M2 H2, Ctx s s2 d m p lp D2 M2 H2 L ∧ H2.totalLockedMm = H.totalLockedMm ∧
       bucketSum D2 = bucketSum D ∧ D2.vaultBalance = D.vaultBalance ∧ (MktPnlSolvent M → MktPnlSolvent M2) ∧
       MktRel D D2 M M2 ∧ (H2.magic, H2.dex) = (H.magic, H.dex) := by
@@ -732,7 +857,8 @@ theorem winner_norm_rel {s s2 : SvmState} {d m p lp : Ptr} {D : Dex} {M : Market
   · exact ⟨D, M, H, c, rfl, rfl, rfl, id, MktRel.refl, rfl⟩
   all_goals refine ⟨_, _, _, c, rfl, hb, hV, hsol, ⟨fun hI => ?_, rfl, fun _ => rfl,
     by first | exact .ofEq rfl | exact .front rfl rfl rfl rfl hf,
-    0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩, rfl⟩
+    ⟨0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩,
+    (hdex c).mono fun _ h => .inl h⟩, rfl⟩
   · obtain ⟨h1, h2, h3, h4, h5⟩ := hI
     exact ⟨h1, h2, h3, by grind, h5⟩
   · by_cases hmb : M.maxFrontBps = 0
@@ -793,7 +919,8 @@ private theorem kc_tail {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi
   bdn v s3 hk
   obtain ⟨D2, M2, H2, c2, hlk, hb, hV, hsol, hm, keys⟩ :=
     winner_norm_rel (realizeWinnerPnl_spec f pp v _ s3 c.rd c.rm c.rh c.rl (hSp.mono (by omega)) hk)
-      fun hr hm0 => c.rm ▸ realizeWinnerPnl_mf0 hk hr (c.rm ▸ hm0)
+      (fun hr hm0 => c.rm ▸ realizeWinnerPnl_mf0 hk hr (c.rm ▸ hm0))
+      fun c' => c'.rd ▸ (realizeWinnerPnl_dex f pp v _ s3 c.rd c.rm c.rh c.rl (hSp.mono (by omega)) hk).2
   have c := c.trans c2
   have hst := hRW _ _ _ _ (hSp.mono (by omega)) hk
   setL Leg.read_after_set_posPnl
@@ -854,7 +981,7 @@ theorem settleFirewallLoss_mktRel {d m p lp : Ptr} (f : Frame d m p lp) (posPnl 
   (firewall_outcome f posPnl loss ab s s' ret hD hM hH hL h).2
 private theorem mktRel_totPnl {stable : Prop} {D : Dex} {M : Market} {x : UInt64} :
     MktRel D D M { M with totalPosPnl := M.totalPosPnl + x } stable :=
-  ⟨id, rfl, fun _ => rfl, .ofEq rfl, 0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩
+  ⟨id, rfl, fun _ => rfl, .ofEq rfl, ⟨0, fun _ => rfl, by simp [minU_zero_left], by simp [minU_zero_left]⟩, .refl _⟩
 section Refresh
 variable {d m p : Ptr} (pf : PFrame d m p) {slotIdx : UInt64} (hi : slotIdx.toNat < 8)
     (curSlot : UInt64) (ab : Bool) (s s' : SvmState) (rr : UInt64) {D : Dex} {M : Market} {H : PortfolioHeader}
@@ -917,7 +1044,8 @@ theorem settleAndRefreshLeg_core :
             simp only [Bool.and_eq_true, beq_iff_eq] at act
             setM Market.read_after_set_status
             refine mkFin c ⟨fun hI => ?_, rel.keys, fun hz => absurd hz (UInt64.pos_iff_ne_zero.mp ‹_›),
-              rel.ins.trans (.setStatus (fun e => absurd (act.1.symm.trans e) (by decide)) (by decide)), rel.badDebt⟩
+              rel.ins.trans (.setStatus (fun e => absurd (act.1.symm.trans e) (by decide)) (by decide)),
+              rel.badDebt, rel.dex⟩
               (StackStep.of_sp hst (storeU8_sp hk)) hsol h
             have v := rel.inv hI
             exact ⟨v.1, v.2.1, v.2.2.1, v.2.2.2.1, v.2.2.2.2.1,

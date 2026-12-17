@@ -1,44 +1,20 @@
 /-
-  Percolator.Verify.PromiseCoreWaveHandlers
-  Shared kit for the #200 G1 premise `WaveHandlers`, plus the foreign-account frame of `Core.dispatch`.
-  `WaveHandlers` is NOT built in this file: on top of it `PromiseCoreWaveHandlersSimple` proves the `simple`
-  field (8 of the 21 `HandlerPres` obligations), `PromiseCoreWaveHandlersVault` the `vault` field (7) and
-  `PromiseCoreWaveHandlersLiq` the `trade` field (6) and `core_wave_handlers : WaveHandlers w`.
-  PROVED here:
-  * `dirtyOK_market`, `dirtyOK_portfolio_upd`: `DirtyOK` for a rewritten market or portfolio record.
-  * `stepFacts_core`: a committed run satisfies `StepKept w F` when every account outside a dirty key set keeps
-    owner and bytes, each dirty key has a `DirtyOK w F` certificate, and the DEX and vault post-states are given
-    (the vault post-state includes `splCloseAuthOpt = 0`). `StepKept w F` is `StepFacts` together with the
-    market-field frame `MktKept w.progId F (o == .closeAccount)`: every `w.progId`-owned `Market` of the pre-state,
-    of any DEX, is still such a `Market` with the fields `F` unchanged, or (only when `o = .closeAccount`) retired.
-    `F` is any function of the market record.
-  DEFINED here for the 21 handler proofs: `keptOf orc bad buf` (the oracle fields `markPrice`, `lastOracleSlot`,
-  `kLong`, `kShort`, then `cumBadDebtPaid`, then `buffer`, each only when its flag is set), `opKept ix o` (the
-  flags of opcode `o`, #139 and #178 / #182), `HandlerKept w o` (`HandlerPres w o` with `StepKept` for
-  `opKept ix o`), `MktsRel R`, `StepRel R`, `HandlerRel R` (relation `R` between the typed records of every
-  market, used for `MktInsStepLaw`), and `StepBoth` / `HandlerBoth` combining both.
-  * `postGen_markets`: in `PostGen`, every pre-existing `pid`-owned `Market` keeps owner and size and either
-    keeps all its bytes or is slot 1 rewritten by `au`.
-  * `commitTx_readonly_kept`: for ANY post-state, so for all 21 opcodes, `ForeignKept` holds outside the keys
-    writable in the transaction. This is a fact about `commitTx`, not about a handler. `ForeignKept` covers only
-    owner and data bytes of accounts `pid` does not own, and lets an absent key gain an ownerless empty account.
-  * `handler_foreign_kept` and `core_dispatch_token_foreign_kept`: for opcodes 6, 7, 8, 9, 21, 24, 25
-    (`TokenOp`), a successful run keeps owner and data bytes of every account that `pid` does not own outside
-    transaction slots 3 to 5 (token accounts and mint), and every key outside slots 3 to 5 that was absent before
-    holds at most an ownerless empty account after.
-  * `core_dispatch_foreign_kept`: the two frames above glued over all 21 opcodes. On the 14 opcodes that are
-    not token-moving it says no more than `commitTx_readonly_kept`.
-  ASSUMED by the handler-level frames: `AgaveTxBounds`, `CpiPolicyAgave pid hCpi`, `pid ≠ splToken2022ProgId`.
-  NOT PROVED: that a non-token opcode keeps a WRITABLE account it does not own. `commitTx` reads every writable
-  slot back from memory without an owner check, and no theorem in this tree bounds the writes of all 14
-  non-token handlers to the accounts `pid` owns.
+  Percolator.Verify.PromiseCoreWaveHandlers — Shared kit for `#200` G1 (`WaveHandlers`) and the foreign-account
+  frame of `Core.dispatch` (all 21 live opcodes). Proves `dirtyOK_market`, `dirtyOK_portfolio_upd`, `stepFacts_core`,
+  `postGen_markets`, `postGen_foreign`, `commitTx_readonly_kept`, `handler_foreign_kept`,
+  `core_dispatch_token_foreign_kept`, and `core_dispatch_foreign_kept`.
+  Defines `keptOf`, `opKept`, `opDexOk`, `MktKept`, `StepKept`, `HandlerKept`, `MktsRel`, `DexsRel`, `StepBoth`,
+  and `HandlerBoth` (used by `PromiseCoreWaveHandlersSimple`, `Vault`, `Trade`, `TradeCore`, `TradeMatcher`, `Liq`).
+  Boundary: outside slots 3–5 on token-moving ops, only read-only foreign keys are framed here.
 -/
 import Percolator.Verify.AbstractVaultSpecsCollateral
+import Percolator.Verify.AbstractKernelSpecsCtx
 
 namespace Percolator.Verify.PromiseCoreWaveHandlers
 
 open LeanSVM LeanSVM.Verify Percolator.Verify.TypedChainComposition
 open Percolator.Verify.AbstractVaultSpecs LeanSVM.Verify.AgaveAuto
+open Percolator.Core.Kernels.Specs (BufRel DexOp DexStep DexTrace DexBucketsEq DexBucketsRel)
 
 /-! ### `StepFacts` from per-key certificates -/
 section Commit
@@ -123,11 +99,27 @@ theorem MktsRel.of_dirty {R : Market → Market → Prop} (hR : ∀ M, R M M) {p
     cases Option.some.inj (h2.symm.trans ha')
     rw [mktOf, mktOf, data]
     exact hR _
-/-- `StepFacts` together with the market-field frame `MktKept` for `F` and the market-record relation `MktsRel`. -/
-def StepBoth {α : Type} (R : Market → Market → Prop) (w : TypedWorld) (F : Market → α) (o : LiveOp)
-    (c c' : AccountDb) : Prop :=
-  StepKept w F o c c' ∧ MktsRel R w.progId c c'
-/-- `HandlerPres` strengthened to both `StepKept` (`opKept ix o`) and `MktsRel R`. -/
+/-- The DEX internal step kinds each non-vault opcode may execute. -/
+def opDexOk (ix : ByteArray) : LiveOp → DexOp → Prop
+  | .resolveMarket => (· = .sweep)
+  | .claimResolved => fun k => k = .pnl ∨ k = .sweep
+  | .refreshLeg => fun k => k = .pnl ∨ k = .loser
+  | .clearDeadLeg => fun k => k = .pnl ∨ k = .loser ∨ k = .badDebt
+  | .trade | .tradeWithMatcher => fun k => k = .fee ∨ k = .pnl ∨ k = .loser
+  | .liquidate => fun k => k = .liqFee ∨ k = .pnl ∨ k = .loser ∨ (byteArrayRead ix 1 ≠ 1 ∧ k = .badDebt)
+  | _ => fun _ => False
+
+/-- Relation `Q` between the pre- and post-step records of the tracked DEX at `dexKey`. -/
+def DexsRel (Q : Dex → Dex → Prop) (pid dexKey : Pubkey) (c c' : AccountDb) : Prop :=
+  ∀ d d', c.accts dexKey = some d → c'.accts dexKey = some d' →
+    IsDexAcct pid d → IsDexAcct pid d' → Q (dexOf d) (dexOf d')
+
+/-- `StepFacts` together with the market-field frame `MktKept`, `MktsRel R`, `MktsRel BufRel`, and `DexsRel Q`. -/
+def StepBoth {α : Type} (Q : Dex → Dex → Prop) (R : Market → Market → Prop) (w : TypedWorld)
+    (F : Market → α) (o : LiveOp) (c c' : AccountDb) : Prop :=
+  StepKept w F o c c' ∧ MktsRel R w.progId c c' ∧ MktsRel BufRel w.progId c c' ∧
+    DexsRel Q w.progId w.dexKey c c'
+/-- `HandlerPres` strengthened to `StepKept` (`opKept ix o`), `MktsRel R`, `MktsRel BufRel`, and `opDexOk ix o`. -/
 def HandlerBoth (R : Market → Market → Prop) (w : TypedWorld) (o : LiveOp) : Prop :=
   ∀ (c : AccountDb) (metas : List TxAccMeta) (signers : List Pubkey) (ix : ByteArray)
     (hCpi : VerifyCpiHandler) (sPost : SvmState),
@@ -135,18 +127,31 @@ def HandlerBoth (R : Market → Market → Prop) (w : TypedWorld) (o : LiveOp) :
     TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi →
     ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers →
     o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost →
-    w.VaultSeedScope o metas → StepBoth R w (opKept ix o) o c (commitTx c metas signers sPost)
-theorem HandlerBoth.kept {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp}
-    (h : HandlerBoth R w o) : HandlerKept w o :=
-  fun c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope =>
-    (h c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope).1
-theorem HandlerBoth.rel {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp}
-    (h : HandlerBoth R w o) : HandlerRel R w o :=
-  fun c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope =>
-    let hb := h c metas signers ix hCpi sPost hB hInv hPol hEsc hSig run hScope
-    ⟨hb.1.1, hb.2⟩
-theorem HandlerBoth.pres {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp}
-    (h : HandlerBoth R w o) : HandlerPres w o := h.kept.pres
+    w.VaultSeedScope o metas →
+    StepBoth (DexBucketsRel (opDexOk ix o)) R w (opKept ix o) o c (commitTx c metas signers sPost)
+theorem HandlerBoth.kept {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp} (h : HandlerBoth R w o) :
+    HandlerKept w o :=
+  fun _ _ _ _ _ _ hB hInv hPol hEsc hSig run hSc => (h _ _ _ _ _ _ hB hInv hPol hEsc hSig run hSc).1
+theorem HandlerBoth.rel {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp} (h : HandlerBoth R w o) :
+    HandlerRel R w o :=
+  fun _ _ _ _ _ _ hB hInv hPol hEsc hSig run hSc =>
+    let hb := h _ _ _ _ _ _ hB hInv hPol hEsc hSig run hSc
+    ⟨hb.1.1, hb.2.1⟩
+theorem HandlerBoth.buf {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp} (h : HandlerBoth R w o) :
+    HandlerRel BufRel w o :=
+  fun _ _ _ _ _ _ hB hInv hPol hEsc hSig run hSc =>
+    let hb := h _ _ _ _ _ _ hB hInv hPol hEsc hSig run hSc
+    ⟨hb.1.1, hb.2.2.1⟩
+theorem HandlerBoth.dex {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp} (h : HandlerBoth R w o) :
+    ∀ c metas signers ix hCpi sPost, AgaveTxBounds c metas signers ix → w.Inv c → CpiPolicyAgave w.progId hCpi →
+      TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi →
+      ExtendedSignerOk w.isOffCurve w.allowedSigners w.allowedInboundPdas signers →
+      o.handler ACC_MEM_LO (serializeTxWithCpi c metas signers ix w.progId hCpi) = .ok () sPost →
+      w.VaultSeedScope o metas →
+      DexsRel (DexBucketsRel (opDexOk ix o)) w.progId w.dexKey c (commitTx c metas signers sPost) :=
+  fun _ _ _ _ _ _ hB hInv hPol hEsc hSig run hSc => (h _ _ _ _ _ _ hB hInv hPol hEsc hSig run hSc).2.2.2
+theorem HandlerBoth.pres {R : Market → Market → Prop} {w : TypedWorld} {o : LiveOp} (h : HandlerBoth R w o) :
+    HandlerPres w o := h.kept.pres
 /-- Everything `StepKept` needs about one rewritten key (market / portfolio / frozen / retired / kept clauses). -/
 structure DirtyOK {α : Type} (w : TypedWorld) (F : Market → α) (canRetire : Bool) (c c' : AccountDb)
     (k : Pubkey) : Prop where
@@ -369,8 +374,7 @@ theorem commitTx_readonly_kept (pid : Pubkey) :
 variable (hB : AgaveTxBounds c metas sg ix) (hPol : CpiPolicyAgave pid hCpi) (hNe22 : pid ≠ splToken2022ProgId)
 include hB hPol hNe22
 
-/-- **Token-moving handlers keep foreign accounts.** A successful `TokenOp` run satisfies `ForeignKept` outside
-    slots 3 to 5 (owner and data bytes kept on existing foreign accounts, at most ownerless empty on absent). -/
+/-- Token-moving handlers keep foreign accounts (`ForeignKept pid (CpiSlot metas)` outside slots 3–5). -/
 theorem handler_foreign_kept (o : LiveOp) (ho : TokenOp o)
     (run : o.handler ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () post) :
     ForeignKept pid (CpiSlot metas) c (commitTx c metas sg post) := by
@@ -398,30 +402,35 @@ theorem handler_foreign_kept (o : LiveOp) (ho : TokenOp o)
     exact postGen_foreign (by decide) (by decide) pre pg
   all_goals exact absurd ho (by decide : ¬ _ ∈ tokenOpCodes)
 
-/-- **Core dispatch foreign-account frame (token-moving opcodes).** On opcodes in `tokenOpCodes`, a successful
-    `Core.dispatch` satisfies `ForeignKept` outside slots 3 to 5 (owner and data bytes kept on existing foreign
-    accounts, absent keys hold at most an ownerless zero-length account, lamports are not constrained). -/
+/-- `Core.dispatch` foreign-account frame for `tokenOpCodes`: `ForeignKept` outside slots 3–5. -/
 theorem core_dispatch_token_foreign_kept
     (run : Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () post)
     (hop : byteArrayRead ix 0 ∈ tokenOpCodes) :
-    ForeignKept pid (CpiSlot metas) c (commitTx c metas sg post) := by
-  obtain ⟨op, hc, hH⟩ := routeOK hB run
-  exact handler_foreign_kept hB hPol hNe22 op (show op.code ∈ tokenOpCodes from hc ▸ hop) hH
+    ForeignKept pid (CpiSlot metas) c (commitTx c metas sg post) :=
+  let ⟨op, hc, hH⟩ := routeOK hB run
+  handler_foreign_kept hB hPol hNe22 op (show op.code ∈ tokenOpCodes from hc ▸ hop) hH
 
-/-- **Core dispatch foreign-account frame, all 21 opcodes.** Combines `core_dispatch_token_foreign_kept` and
-    `commitTx_readonly_kept` into `ForeignKept pid (CoreWritable metas ix)` (owner and data bytes kept on
-    existing foreign accounts, absent keys at most ownerless empty, lamports unconstrained). On non-token opcodes
-    `CoreWritable` is every writable key, so only read-only keys are covered there. -/
+/-- `Core.dispatch` foreign-account frame across all 21 opcodes (`ForeignKept pid (CoreWritable metas ix)`). -/
 theorem core_dispatch_foreign_kept
     (run : Core.dispatch ACC_MEM_LO (serializeTxWithCpi c metas sg ix pid hCpi) = .ok () post) :
-    ForeignKept pid (CoreWritable metas ix) c (commitTx c metas sg post) := by
-  intro k hW
+    ForeignKept pid (CoreWritable metas ix) c (commitTx c metas sg post) := fun k hW => by
   by_cases wr : metaIsWritable metas k = true
   · by_cases hop : byteArrayRead ix 0 ∈ tokenOpCodes
     · exact core_dispatch_token_foreign_kept hB hPol hNe22 run hop k fun hk => hW ⟨wr, fun _ => hk⟩
     · exact (hW ⟨wr, fun h => (hop h).elim⟩).elim
   · exact commitTx_readonly_kept pid k wr
 end Frame
+
+/-- Slot key at index `j` of transaction account metas (or `Pubkey.zero` when out of bounds). -/
+def slotKey (ms : List TxAccMeta) (j : Nat) : Pubkey :=
+  (ms[j]?).map TxAccMeta.key |>.getD Pubkey.zero
+
+theorem slotKey_eq {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+    {pid : Pubkey} {k : Nat} (b : TxSlotBundle c metas signers ix pid k) {i : Fin k} :
+    slotKey metas i.val = b.key i := by
+  have hi : i.val < metas.length := Nat.lt_of_lt_of_le i.isLt b.hLen
+  simp only [slotKey, List.getElem?_eq_getElem hi, Option.map_some, Option.getD_some]
+  rfl
 
 end Percolator.Verify.PromiseCoreWaveHandlers
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCoreWaveHandlers."

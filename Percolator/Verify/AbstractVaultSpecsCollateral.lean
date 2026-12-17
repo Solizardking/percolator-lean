@@ -95,12 +95,16 @@ private theorem marketTransfers :
     have midD : Dex.read _ (b.dataPtr 0) = Dex.read t (b.dataPtr 0) := d.keep (svm_codec Dex) (nd 0) fm (by decide)
     have postM := a.keep (svm_codec Market) (nd 1) fdv (by decide)
     have hPre := pre_gen (svm_codec Market) nd d a fd fa
-    obtain ⟨_, hAuth, _, preM, hRes, _⟩ := deposit_unified (svm_codec Market) b nd d a (du := dNew) (au := mNew)
+    obtain ⟨_, hAuth, preD, preM, hRes, _⟩ := deposit_unified (svm_codec Market) b nd d a (du := dNew) (au := mNew)
       auth hPol hNe22 hXfer (writes_join fm fdv) (by decide) (by rw [va, da, midD]) (postM.trans ma)
       (fun hPreD hCon => by grind [Conserves])
     have hRd : Market.readBytes (b.acct 1).data = Market.read t (b.dataPtr 1) := hPre.stRead.trans preM.symm
-    exact ⟨b, auth, hpos, linkKey Market.read Market.dex (j := 1) (nd 0) hlink,
-      ((Bool.or_eq_true _ _).mp hstatus).imp beq_iff_eq.mp beq_iff_eq.mp, hAuth, hPre, hRes.1, by rwa [hRd]⟩
+    have hRdD : Dex.readBytes (b.acct 0).data = Dex.read t (b.dataPtr 0) := hPre.dexRead.trans preD.symm
+    refine ⟨b, auth, hpos, linkKey Market.read Market.dex (j := 1) (nd 0) hlink,
+      ((Bool.or_eq_true _ _).mp hstatus).imp beq_iff_eq.mp beq_iff_eq.mp, hAuth, hPre, hRes.1,
+      by rwa [hRd], ?_⟩
+    rw [hRdD]
+    simpa only [congrArg Dex.vaultBalance da, midD] using ovV
   case' insurance | buffer =>
     obtain ⟨hnon, hauth, run⟩ := checkedAuthority run
     rw [b.sPreCpi_readPubkey] at hnon
@@ -197,7 +201,7 @@ theorem handleDepositBuffer_gen
       MarketDepositGeneral b (PostGen (svm_codec Market) b 3 5 4 amount
         (fun d => {d with vaultBalance := d.vaultBalance + amount, totalBuffer := d.totalBuffer + amount})
         (fun m => {m with buffer := m.buffer + amount}) hCpi post) := by
-  obtain ⟨b, auth, pos, link, status, signer, pre, result, -⟩ :=
+  obtain ⟨b, auth, pos, link, status, signer, pre, result, -, -⟩ :=
     handleDepositBuffer_gen_noWrap hB hPol hNe22 h
   exact ⟨b, auth, pos, link, status, signer, pre, result⟩
 theorem handleWithdrawBuffer_gen
@@ -218,7 +222,8 @@ theorem handleDepositCollateral_complete_noWrap
         (fun p => {p with capital := p.capital + amount}) hCpi post ∧
       (∃ a, (commitTx c metas signers post).accts (b.key 1) = some a ∧ ∀ j : Nat, j < 8 →
         portfolioLayout.readSlotBytes a.data j = portfolioLayout.readSlotBytes (b.acct 1).data j) ∧
-      (PortfolioHeader.readBytes (b.acct 1).data).capital.toNat + amount.toNat < 2 ^ 64 := by
+      (PortfolioHeader.readBytes (b.acct 1).data).capital.toNat + amount.toNat < 2 ^ 64 ∧
+      (Dex.readBytes (b.acct 0).data).vaultBalance.toNat + amount.toNat < 2 ^ 64 := by
   unfold handleDepositCollateral at h
   simp only [VaultTransferAccs.unpack, unpack7, bind_assoc, pure_bind] at h
   obtain ⟨b, nd, h⟩ := peel_vault_prefix hB h
@@ -244,19 +249,20 @@ theorem handleDepositCollateral_complete_noWrap
   have midP := a.keep (svm_codec PortfolioHeader) (nd 1) fdc (by decide)
   dsimp only [Fin.val_zero, Fin.val_one] at postD midP vd cd pd ovV ovC ovP
   have hPre := pre_gen (svm_codec PortfolioHeader) nd d a fd fa
-  obtain ⟨frSlots, hAuth, _, preP, hRes, hLegs⟩ := deposit_unified (svm_codec PortfolioHeader) b nd d a
+  obtain ⟨frSlots, hAuth, preD, preP, hRes, hLegs⟩ := deposit_unified (svm_codec PortfolioHeader) b nd d a
     (du := fun d => {d with vaultBalance := d.vaultBalance + byteArrayReadU64 ix 1,
                             totalCapital := d.totalCapital + byteArrayReadU64 ix 1})
     (au := fun p => {p with capital := p.capital + byteArrayReadU64 ix 1}) auth hPol hNe22
     hXfer (writes_join fdc fp) (by decide) (by rw [postD, cd, vd])
     (pd.trans (by rw [midP])) (fun hPreD hCon => by grind [Conserves])
   refine ⟨b, auth, hpos, linkKey PortfolioHeader.read PortfolioHeader.dex (j := 1) (nd 0) hlink,
-    hAuth, hPre, hRes, ?_, ?_⟩
+    hAuth, hPre, hRes, ?_, ?_, ?_⟩
   · refine commit_legs (core_readback_slots b nd frSlots (by decide) (by decide) wa) (Nat.le_of_eq hPre.stSize.symm)
       fun j hj => (legs_of_hdr_write (aFull := aFull) (by decide) hwp j hj).trans
         ((legs_of_clean (nd 1) (Nat.le_of_eq hPre.stSize.symm) fdc (by decide) j hj).trans (hLegs hPre.stSize j hj))
   · rwa [show PortfolioHeader.readBytes (b.acct 1).data = PortfolioHeader.read t (b.dataPtr 1) from
       hPre.stRead.trans preP.symm, ← midP]
+  · rwa [show Dex.readBytes (b.acct 0).data = Dex.read t (b.dataPtr 0) from hPre.dexRead.trans preD.symm]
 theorem handleDepositCollateral_complete
     (h : handleDepositCollateral ACC_MEM_LO (serializeTxWithCpi c metas signers ix pid hCpi) = .ok () post) :
     ∃ b : Slots c metas signers ix pid,
@@ -269,7 +275,7 @@ theorem handleDepositCollateral_complete
         (fun p => {p with capital := p.capital + amount}) hCpi post ∧
       (∃ a, (commitTx c metas signers post).accts (b.key 1) = some a ∧ ∀ j : Nat, j < 8 →
         portfolioLayout.readSlotBytes a.data j = portfolioLayout.readSlotBytes (b.acct 1).data j) := by
-  obtain ⟨b, auth, pos, link, authority, pre, post, legs, _⟩ :=
+  obtain ⟨b, auth, pos, link, authority, pre, post, legs, -, -⟩ :=
     handleDepositCollateral_complete_noWrap hB hPol hNe22 h
   exact ⟨b, auth, pos, link, authority, pre, post, legs⟩
 /-- Op 6 credits the depositing portfolio, the capital bucket, and the vault. -/

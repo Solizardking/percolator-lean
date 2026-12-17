@@ -31,18 +31,27 @@ def bucketSum (s : W) : Nat := s.userCash + s.insurance + s.buffer + s.payout + 
 
 /-! ## 1. The six step relations (every constructor moves state) -/
 
-/-- Program 0, Core: direct user deposit and withdrawal, fee charge, insurance fronting and repayment, payout
-    settlement, the clock, the vault portfolio's trading PnL against other Core users (`vNav` moves to any other
-    value still backed by `userCash`, no bucket moves), and `coreRebalance`, which covers any conservation-preserving
-    Core 21-op move of the 6 Core buckets and `vNav` (`bucketSum = coreVault`, keeping `vNav ≤ userCash`,
-    `iReserved ≤ insurance`, all other fields unchanged, and `s' ≠ s`, while compiled refinement sets
-    `vNav := min s.vNav cash'`). A withdrawal or fee never touches cash backing the vault's NAV, and fronting never
-    touches cash reserved for queued insurance exits. -/
+/-- Program 0, Core: exact per-operation transitions across all 21 live opcodes: collateral/insurance/buffer/reward
+    vault transfers, fee charge, loser/bad-debt settlement, insurance fronting/repayment, payout claim, resolved-dust
+    sweeps (`payout`/`orphanIns`/`orphanBuf`), clock tick, and vault portfolio PnL. Every move preserves bucket
+    conservation, never touches cash backing vault NAV or reserved for queued insurance exits, and changes state. -/
 inductive CoreStep : W → W → Prop
   | userDeposit {s : W} (a : Nat) : 0 < a →
       CoreStep s { s with coreVault := s.coreVault + a, userCash := s.userCash + a }
   | userWithdraw {s : W} (a : Nat) : 0 < a → a + s.vNav ≤ s.userCash → a ≤ s.coreVault →
       CoreStep s { s with coreVault := s.coreVault - a, userCash := s.userCash - a }
+  | insDeposit {s : W} (a : Nat) : 0 < a →
+      CoreStep s { s with coreVault := s.coreVault + a, insurance := s.insurance + a }
+  | insWithdraw {s : W} (a : Nat) : 0 < a → a + s.iReserved ≤ s.insurance → a ≤ s.coreVault →
+      CoreStep s { s with coreVault := s.coreVault - a, insurance := s.insurance - a }
+  | depositBuffer {s : W} (a : Nat) : 0 < a →
+      CoreStep s { s with coreVault := s.coreVault + a, buffer := s.buffer + a }
+  | withdrawBuffer {s : W} (a : Nat) : 0 < a → a ≤ s.buffer → a ≤ s.coreVault →
+      CoreStep s { s with coreVault := s.coreVault - a, buffer := s.buffer - a }
+  | liqFee {s : W} (a : Nat) : 0 < a → a + s.vNav ≤ s.userCash → a ≤ s.coreVault →
+      CoreStep s { s with coreVault := s.coreVault - a, userCash := s.userCash - a }
+  | claimReward {s : W} (a : Nat) : 0 < a → a ≤ s.fee → a ≤ s.coreVault →
+      CoreStep s { s with coreVault := s.coreVault - a, fee := s.fee - a }
   | chargeFee {s : W} (a : Nat) : 0 < a → a + s.vNav ≤ s.userCash →
       CoreStep s { s with userCash := s.userCash - a, fee := s.fee + a }
   | front {s : W} (a : Nat) : 0 < a → a + s.iReserved ≤ s.insurance →
@@ -51,15 +60,24 @@ inductive CoreStep : W → W → Prop
       CoreStep s { s with fee := s.fee - a, insurance := s.insurance + a, insFronted := s.insFronted - a }
   | settlePayout {s : W} (a : Nat) : 0 < a → a ≤ s.payout →
       CoreStep s { s with payout := s.payout - a, userCash := s.userCash + a }
+  | settleLoser {s : W} (rep toR : Nat) : 0 < rep + toR → rep + toR + s.vNav ≤ s.userCash →
+      CoreStep s { s with userCash := s.userCash - (rep + toR), insurance := s.insurance + rep,
+                          payout := s.payout + toR, insFronted := s.insFronted - min rep s.insFronted }
+  | badDebtCover {s : W} (rep toR : Nat) : 0 < rep + toR → rep + toR ≤ s.buffer →
+      CoreStep s { s with buffer := s.buffer - (rep + toR), insurance := s.insurance + rep,
+                          payout := s.payout + toR, insFronted := s.insFronted - min rep s.insFronted }
+  | sweepDustToIns {s : W} (a : Nat) : 0 < a → a ≤ s.payout →
+      CoreStep s { s with payout := s.payout - a, insurance := s.insurance + a }
+  | sweepDustToFee {s : W} (a : Nat) : 0 < a → a ≤ s.payout →
+      CoreStep s { s with payout := s.payout - a, fee := s.fee + a }
+  | sweepOrphanIns {s : W} (a : Nat) : 0 < a → a + s.iReserved ≤ s.insurance →
+      CoreStep s { s with insurance := s.insurance - a, fee := s.fee + a }
+  | sweepOrphanBufToFee {s : W} (a : Nat) : 0 < a → a ≤ s.buffer →
+      CoreStep s { s with buffer := s.buffer - a, fee := s.fee + a }
+  | sweepOrphanBufToIns {s : W} (a : Nat) : 0 < a → a ≤ s.buffer →
+      CoreStep s { s with buffer := s.buffer - a, insurance := s.insurance + a }
   | tick {s : W} : CoreStep s { s with slot := s.slot + 1 }
   | vaultTradePnl {s : W} (nav : Nat) : nav ≠ s.vNav → nav ≤ s.userCash → CoreStep s { s with vNav := nav }
-  | coreRebalance {s : W} (vault cash ins buf pay fee nav : Nat) :
-      cash + ins + buf + pay + fee = vault → nav ≤ cash → s.iReserved ≤ ins →
-      (vault ≠ s.coreVault ∨ cash ≠ s.userCash ∨ ins ≠ s.insurance ∨ buf ≠ s.buffer ∨
-        pay ≠ s.payout ∨ fee ≠ s.fee ∨ nav ≠ s.vNav) →
-      CoreStep s { s with
-        coreVault := vault, userCash := cash, insurance := ins, buffer := buf,
-        payout := pay, fee := fee, vNav := nav }
 
 /-- Program 1, PercolatorVault: Deposit CPIs tokens into Core and mints shares, RequestWithdraw queues shares,
     CancelWithdraw unqueues shares without burning them, Withdraw burns queued shares and CPIs `p` out of Core
@@ -159,7 +177,7 @@ theorem fin6_cases (i : Fin 6) : i = ⟨0, by decide⟩ ∨ i = ⟨1, by decide�
   simp only [Fin.mk.injEq]
   omega
 
-/-- Every step of program `i` taken from a state satisfying ITS OWN invariant respects every other rely. -/
+/-- Every step of program `i` taken from a state satisfying its own invariant respects every other rely. -/
 theorem step_guar {rules₀ auth₀ cap : Nat} {i : Fin 6} {s s' : W} (hInv : invOf rules₀ auth₀ cap i s)
     (hStep : stepOf cap i s s') : guarOf i s s' := by
   intro j hne
@@ -190,14 +208,9 @@ theorem rely_inv {rules₀ auth₀ cap : Nat} {j : Fin 6} {s s' : W} (hInv : inv
   all_goals first | exact True.intro | omega
 
 /-- The six `RGModule Percolator6World` instances. -/
-def percolator6 (rules₀ auth₀ cap : Nat) (i : Fin 6) : RGModule W where
-  step := stepOf cap i
-  rely := relyOf i
-  guar := guarOf i
-  inv := invOf rules₀ auth₀ cap i
-  guar_sound := fun _ _ hInv hStep => step_guar hInv hStep
-  inv_step := fun _ _ hInv hStep => step_inv hInv hStep
-  inv_rely := fun _ _ hInv hRely => rely_inv hInv hRely
+def percolator6 (rules₀ auth₀ cap : Nat) (i : Fin 6) : RGModule W :=
+  { step := stepOf cap i, rely := relyOf i, guar := guarOf i, inv := invOf rules₀ auth₀ cap i,
+    guar_sound := fun _ _ => step_guar, inv_step := fun _ _ => step_inv, inv_rely := fun _ _ => rely_inv }
 
 /-- All 30 ordered pairs of distinct programs are rely-guarantee compatible. -/
 theorem percolator6_pairwise_compatible (rules₀ auth₀ cap : Nat) :
@@ -249,6 +262,20 @@ theorem percolator6_compiled_safety {α : Type} {R : α → W → Prop} {Cs : Fi
     (percolator6_pairwise_compatible rules₀ auth₀ cap) hR₀ (globalSafe_iff.mp hSafe) hTr
   exact ⟨sₙ, hRₙ, globalSafe_iff.mpr hInv⟩
 
+/-- Multi-step form of `percolator6_compiled_safety` where each step refines a `Star` of model steps. -/
+theorem percolator6_compiled_safety_star {α : Type} {R : α → W → Prop} {Cs : Fin 6 → α → α → Prop}
+    {rules₀ auth₀ cap : Nat} (hRef : ∀ i, RefinesStep R (Cs i) (Star (percolator6 rules₀ auth₀ cap i).step))
+    {c₀ cₙ : α} {s₀ : W} (hR₀ : R c₀ s₀) (hSafe : GlobalSafe rules₀ auth₀ cap s₀)
+    (hTr : Star (MultiCompiledStep Cs) c₀ cₙ) : ∃ sₙ, R cₙ sₙ ∧ GlobalSafe rules₀ auth₀ cap sₙ := by
+  obtain ⟨sₙ, hRₙ, hATr⟩ := sim_lifts_trace (CStep := MultiCompiledStep Cs)
+    (AStep := fun s s' => ∃ i : Fin 6, Star (percolator6 rules₀ auth₀ cap i).step s s')
+    (fun c c' s hR ⟨i, hCi⟩ => (hRef i c c' s hR hCi).imp fun _ h => ⟨h.1, i, h.2⟩) hR₀ hTr
+  refine ⟨sₙ, hRₙ, globalSafe_iff.mpr (AbstractTrace.preserves_inv
+    (I := fun s => ∀ i, (percolator6 rules₀ auth₀ cap i).inv s) ?_ (globalSafe_iff.mp hSafe) hATr)⟩
+  rintro a b hInv ⟨i, hSeg⟩
+  exact rg_n_compose (percolator6 rules₀ auth₀ cap) (percolator6_pairwise_compatible rules₀ auth₀ cap) hInv
+    (by induction hSeg with | refl => exact .refl _ | step _ st ih => exact .step ih (.step i st))
+
 /-! ## 4. Non-triviality: no identity steps, and a concrete trace through all six programs -/
 
 /-- Zero identity-collapse: no step of any of the six programs leaves the world unchanged. -/
@@ -277,19 +304,19 @@ theorem genesis_safe : GlobalSafe 7 9 2000 genesis := by
 theorem percolator6_trace_witness : ∃ sₙ, Star (MultiModuleStep (percolator6 7 9 2000)) genesis sₙ ∧
     GlobalSafe 7 9 2000 sₙ ∧ sₙ.coreVault = 205 ∧ sₙ.userCash = 130 ∧ sₙ.vNav = 40 ∧ sₙ.vShares = 40 ∧
     sₙ.insurance = 75 ∧ sₙ.iShares = 25 ∧ sₙ.rPool = 10 ∧ sₙ.rClaimed = 4 ∧ sₙ.gVault = 10 ∧ sₙ.gEscrow = 10 ∧
-    sₙ.gUnlockSlot = 1 ∧ sₙ.mark = 1040 := by
-  have t1 := AbstractTrace.step (.refl genesis)
-    (MultiModuleStep.step (Ms := percolator6 7 9 2000) 1 (VaultStep.deposit 40 40 (by decide) (by decide)))
-  have t2 := t1.step (.step 0 (CoreStep.chargeFee 10 (by decide) (by decide)))
-  have t3 := t2.step (.step 3 (RewardStep.sweepFees 10 (by decide) (by decide) (by decide)))
-  have t4 := t3.step (.step 3 (RewardStep.claim 4 (by decide) (by decide)))
-  have t5 := t4.step (.step 2 (InsStep.deposit 25 25 (by decide) (by decide)))
-  have t6 := t5.step (.step 4 (GovStep.lock 30 (by decide)))
-  have t7 := t6.step (.step 4 (GovStep.vote 1 (by decide) (by decide)))
-  have t8 := t7.step (.step 0 CoreStep.tick)
-  have t9 := t8.step (.step 4 (GovStep.unlock 20 (by decide) (by decide) (by decide)))
-  have t10 := t9.step (.step 5 (OracleStep.crank 1040 (by decide) (by decide) (by decide) (by decide) (by decide)))
-  exact ⟨_, t10, percolator6_global_safety genesis_safe t10, by decide⟩
+    sₙ.gUnlockSlot = 1 ∧ sₙ.mark = 1040 :=
+  let t := AbstractTrace.refl genesis
+    |>.step (.step (Ms := percolator6 7 9 2000) 1 (.deposit 40 40 (by decide) (by decide)))
+    |>.step (.step 0 (.chargeFee 10 (by decide) (by decide)))
+    |>.step (.step 3 (.sweepFees 10 (by decide) (by decide) (by decide)))
+    |>.step (.step 3 (.claim 4 (by decide) (by decide)))
+    |>.step (.step 2 (.deposit 25 25 (by decide) (by decide)))
+    |>.step (.step 4 (.lock 30 (by decide)))
+    |>.step (.step 4 (.vote 1 (by decide) (by decide)))
+    |>.step (.step 0 .tick)
+    |>.step (.step 4 (.unlock 20 (by decide) (by decide) (by decide)))
+    |>.step (.step 5 (.crank 1040 (by decide) (by decide) (by decide) (by decide) (by decide)))
+  ⟨_, t, percolator6_global_safety genesis_safe t, by decide⟩
 
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCrossProgram6."
 
