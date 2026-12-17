@@ -10,7 +10,7 @@
   scratch, so an inequality checked before a later IM check is carried to `post` under that check's 320 bytes.
 -/
 import Percolator.Verify.PromiseCoreLiqAndAdl
-import Percolator.Verify.AbstractTradeAndLiqSpecsNetted
+import Percolator.Verify.AbstractTradeAndLiqSpecs
 
 namespace Percolator.Verify.PromiseCoreBackwardSafety
 

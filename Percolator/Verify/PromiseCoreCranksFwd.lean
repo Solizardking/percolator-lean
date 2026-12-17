@@ -41,7 +41,7 @@
   * `refresh_witness`, `clear_witness`, `claim_witness`: all premises hold together on concrete chains.
 -/
 import Percolator.Verify.PromiseCoreKernelFwd
-import Percolator.Verify.PromiseCoreWindDownCranksFwd
+import Percolator.Verify.PromiseCoreWindDownFwd
 
 namespace Percolator.Verify.PromiseCoreCranksFwd
 

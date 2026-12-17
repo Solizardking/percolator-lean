@@ -25,10 +25,11 @@
   `hClose : k ≠ metas[0].key`, which excludes exactly the account being closed (so a portfolio close excludes
   no `Market`). Op 23 needs `AgaveTxBounds` only: its matcher CPI is framed for an arbitrary handler.
   NOT COVERED (`OpKeeps = False`): ALL of opcode 12 (`Liquidate`), solvent `mode = 1` included. Its fee-transfer
-  CPI needs the caller metadata carried through the settlement kernels, which no leaf proves yet. These are
-  therefore NOT 21-of-21 theorems and are not named as such. Nothing is proved about written values.
+  CPI needs the caller metadata carried through the settlement kernels. `PromiseCoreWaveHandlersLiqFee` proves
+  that (its `_rt` theorems), but no field frame for opcode 12 is built on it. These are therefore NOT 21-of-21
+  theorems and are not named as such. Nothing is proved about written values.
 -/
-import Percolator.Verify.AbstractSimpleSpecsC
+import Percolator.Verify.AbstractSimpleSpecs
 import Percolator.Verify.PromiseCoreMatcherFootprints
 
 namespace Percolator.Verify.PromiseCoreFullFrame

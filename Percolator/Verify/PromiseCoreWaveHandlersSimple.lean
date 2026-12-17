@@ -32,13 +32,13 @@
   ASSUMED: nothing beyond the premises of `HandlerPres` itself.
   NOT PROVED: `TradeOpsPres w` (ops 10, 11, 12, 13, 17, 23), so no theorem here concludes `WaveHandlers`.
   `VaultOpsPres w` (ops 6, 7, 8, 9, 21, 24, 25) is proved in `PromiseCoreWaveHandlersVault`.
-  `AbstractGovernanceSpecsPda` is imported only for its `cpi_free` tactic and `CpiHandlerFree` combinators.
-  `simplePrivate%` (from `AbstractSimpleSpecsA`) names the private `SimpleOps.checkFreshAccount`, so the engine can
+  `AbstractGovernanceSpecsCore` is imported only for its `cpi_free` tactic and `CpiHandlerFree` combinators.
+  `simplePrivate%` (from `AbstractSimpleSpecs`) names the private `SimpleOps.checkFreshAccount`, so the engine can
   step through it by definition.
 -/
 import Percolator.Verify.PromiseCoreWaveHandlers
 import Percolator.Verify.AbstractSimpleSpecs
-import Percolator.Verify.AbstractGovernanceSpecsPda
+import Percolator.Verify.AbstractGovernanceSpecsCore
 
 namespace Percolator.Verify.PromiseCoreWaveHandlersSimple
 open LeanSVM LeanSVM.Verify

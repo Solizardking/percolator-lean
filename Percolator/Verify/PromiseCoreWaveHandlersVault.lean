@@ -7,9 +7,8 @@
     21 (`ClaimReward`), 24 (`DepositBuffer`) and 25 (`WithdrawBuffer`) satisfies `HandlerPres`: from `w.Inv c`
     a successful run commits to a state with `w.Inv`, `w.Frozen` and the vault ledger inequalities of `StepFacts`.
   ASSUMED: nothing beyond the premises of `HandlerPres` itself.
-  NOT PROVED: `TradeOpsPres w` (ops 10, 11, 12, 13, 17, 23). `SimpleOpsPres w` (ops 0, 2, 4, 5, 14, 16, 19, 22) is
-  proved in `PromiseCoreWaveHandlersSimple`. `WaveHandlers w` needs all three fields, so G1 stays open and no
-  theorem here concludes `WaveHandlers`.
+  NOT PROVED here: the other two fields. `SimpleOpsPres w` is in `PromiseCoreWaveHandlersSimple`, `TradeOpsPres w`
+  and `WaveHandlers w` (`core_wave_handlers`) are in `PromiseCoreWaveHandlersLiq`.
 -/
 import Percolator.Verify.PromiseCoreWaveHandlers
 

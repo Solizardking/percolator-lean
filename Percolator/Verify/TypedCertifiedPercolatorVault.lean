@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedCertifiedElfBridge
-import Percolator.Verify.AbstractCompanionSuiteVault
+import Percolator.Verify.AbstractCompanionSuite
 
 /-!
 Certified-ELF composition leaf for `Percolator.PercolatorVault` (Issues #105, #169).

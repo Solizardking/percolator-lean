@@ -18,8 +18,7 @@ import Percolator.Verify.PromiseGovernanceAndIncentives
 import Percolator.Verify.PromiseRewardAndOracles
 import Percolator.Verify.PromiseCrossProgram6
 import Percolator.Verify.PromiseCoreBackwardSafety
-import Percolator.Verify.PromiseCoreWindDownCranksFwd
-import Percolator.Verify.PromiseCoreWindDownOpsFwd
+import Percolator.Verify.PromiseCoreWindDownFwd
 import Percolator.Verify.PromiseCertifiedForward
 import Percolator.Verify.PromiseToken2022Trace
 import Percolator.Verify.PromiseLinkedCoreCpi
@@ -27,8 +26,7 @@ import Percolator.Verify.PromiseCompBackwardSafety
 import Percolator.Verify.PromiseVaultWithdrawStack
 import Percolator.Verify.PromiseGovIncRewardFwd
 import Percolator.Verify.PromiseGovIncRewardFwdKit
-import Percolator.Verify.PromiseCompanionFootprintsA
-import Percolator.Verify.PromiseCompanionFootprintsB
+import Percolator.Verify.PromiseCompanionFootprints
 import Percolator.Verify.PromiseInsuranceTxSpecs
 import Percolator.Verify.PromiseCoreKernelFootprints
 import Percolator.Verify.PromiseCoreMatcherFootprints
@@ -38,19 +36,17 @@ import Percolator.Verify.PromiseCoreTradeFwd
 import Percolator.Verify.PromiseDelayedExitFwdKit
 import Percolator.Verify.PromiseInsBufDelayedExitFwd
 import Percolator.Verify.PromiseVaultDelayedExitFwd
-import Percolator.Verify.PromiseCompanionFootprintsC
-import Percolator.Verify.PromiseCompanionFootprintsD
 import Percolator.Verify.PromiseCoreCranksFwd
 import Percolator.Verify.PromiseCoreFlatWithdrawFwd
-import Percolator.Verify.Promise6ProgRgBridge
-import Percolator.Verify.Promise6ProgRgCompiled
-import Percolator.Verify.Promise6ProgRgWitness
+import Percolator.Verify.Promise6ProgRg
 import Percolator.Verify.PromiseCoreWaveHandlers
 import Percolator.Verify.PromiseCoreWaveHandlersVault
 import Percolator.Verify.PromiseCoreWaveHandlersSimple
-import Percolator.Verify.PromiseCoreWaveHandlersTradeA
-import Percolator.Verify.PromiseCoreWaveHandlersTradeB
-import Percolator.Verify.PromiseCoreWaveHandlersTradeC
+import Percolator.Verify.PromiseCoreWaveHandlersTrade
+import Percolator.Verify.PromiseCoreWaveHandlersTradeCore
+import Percolator.Verify.PromiseCoreWaveHandlersTradeMatcher
+import Percolator.Verify.PromiseCoreWaveHandlersLiqFee
+import Percolator.Verify.PromiseCoreWaveHandlersLiq
 
 /-!
 # Executive Audit Index — High-Level User Promises (`percolator-lean`)
@@ -82,11 +78,10 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
 7. **Compiled `#200` / `#176` leaves** (partial: each file header lists what it does not prove):
    backward safety read from one successful run (`PromiseCoreBackwardSafety`, `PromiseCompBackwardSafety`
    with its stack kit `PromiseVaultWithdrawStack`), forward existence of Core Ops 14, 16 (only with
-   `totalPosPnl ≠ 0`) and 19 and of the Governance `UnlockVoteCoins` exit (`PromiseCoreWindDownCranksFwd`,
-   `PromiseCoreWindDownOpsFwd`, `PromiseGovIncRewardFwd` with `PromiseGovIncRewardFwdKit`), handler-success
-   lifts to a certified ELF (`PromiseCertifiedForward`), Token-2022 custody traces relative to
-   `Token2022HandlerPres` (`PromiseToken2022Trace`), the linked Core CPI run (`PromiseLinkedCoreCpi`), and the
-   `LimitMatcher` write footprint (`PromiseCompanionFootprintsA`, `PromiseCompanionFootprintsB`).
+   `totalPosPnl ≠ 0`) and 19 and of the Governance `UnlockVoteCoins` exit (`PromiseCoreWindDownFwd`,
+   `PromiseGovIncRewardFwd` with `PromiseGovIncRewardFwdKit`), handler-success lifts to a certified ELF
+   (`PromiseCertifiedForward`), Token-2022 custody traces relative to `Token2022HandlerPres`
+   (`PromiseToken2022Trace`), and the linked Core CPI run (`PromiseLinkedCoreCpi`).
 8. **Serialized-transaction Insurance specs, `#201`** (`PromiseInsuranceTxSpecs`): no `accCallerWritable` premise.
 9. **Core write frames, `#139` and `#178` / `#182`** (20 of 21 opcodes, `Liquidate` open): kernel, trade and
    matcher-loop walls with the commit lift (`PromiseCoreKernelFootprints`), op 23 (`PromiseCoreMatcherFootprints`),
@@ -101,23 +96,23 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
 12. **Vault exit queue, `#200` G3**: PercolatorVault request with its exit-cap snapshot on an open portfolio (legs
     behind the `Fresh` scan premise, discharged for leg-free portfolios), maturity, cancel and re-request
     (`PromiseVaultDelayedExitFwd`). The delayed `WithdrawVault` step (Core CPI payout) is open.
-13. **`OracleAmmMatcher` footprint and CPI write wall, `#176`**: all four opcodes (`PromiseCompanionFootprintsC`)
-    and `cpi_wall` / `cpi_wall_direct` for an arbitrary CPI handler (`PromiseCompanionFootprintsD`). The seven
-    CPI-bearing companions have no dispatch footprint.
+13. **Companion footprints and CPI write wall, `#176`** (`PromiseCompanionFootprints`): the footprint kit, all six
+    `LimitMatcher` and all four `OracleAmmMatcher` opcodes, and `cpi_wall` / `cpi_wall_direct` for an arbitrary CPI
+    handler. The seven CPI-bearing companions have no dispatch footprint.
 14. **Core leg cranks and flat withdraw, `#200` G3**: forward existence of Ops 10 (`RefreshLeg`, one-byte form),
     13 (`ClearDeadLeg`, zero open interest) and 17 (`ClaimResolved`, `posPnl < totalPosPnl`) with concrete
     witnesses (`PromiseCoreCranksFwd`), and of a flat Op 7 `WithdrawCollateral` on classic SPL Token
     (`PromiseCoreFlatWithdrawFwd`).
-15. **Compiled rely-guarantee assembly, `#176`**: both matchers are `AgaveExternalIxStep`s (`Promise6ProgRgBridge`),
-    interleaved traces of the eight compiled dispatches with `WaveHandlers` as a hypothesis and `CoreRely` as a
-    per-step premise of the five CPI-bearing companions (`Promise6ProgRgCompiled`), and a non-vacuity witness on
-    empty transactions (`Promise6ProgRgWitness`).
-16. **`WaveHandlers` obligations, `#200` G1** (18 of 21 `HandlerPres`; Ops 11 `Trade`, 12 `Liquidate` and
-    23 `TradeWithMatcher` open, so `WaveHandlers` itself is not concluded): commit kit and foreign-account frame
+15. **Compiled rely-guarantee assembly, `#176`** (`Promise6ProgRg`): both matchers are `AgaveExternalIxStep`s,
+    interleaved traces of the eight compiled dispatches keep Core's invariant and vault custody with no
+    `WaveHandlers` hypothesis and with `CoreRely` as a per-step PREMISE of the five CPI-bearing companions, and a
+    non-vacuity witness on empty transactions.
+16. **`WaveHandlers`, `#200` G1** (all 21 `HandlerPres`, no hypothesis): commit kit and foreign-account frame
     (`PromiseCoreWaveHandlers`), `VaultOpsPres` for ops 6, 7, 8, 9, 21, 24, 25 (`PromiseCoreWaveHandlersVault`),
-    `SimpleOpsPres` for ops 0, 2, 4, 5, 14, 16, 19, 22 (`PromiseCoreWaveHandlersSimple`), and the leg cranks
-    10, 13, 17 on the three-account kit (`PromiseCoreWaveHandlersTradeA`, `PromiseCoreWaveHandlersTradeB`,
-    `PromiseCoreWaveHandlersTradeC`).
+    `SimpleOpsPres` for ops 0, 2, 4, 5, 14, 16, 19, 22 (`PromiseCoreWaveHandlersSimple`), the leg cranks 10, 13, 17
+    (`PromiseCoreWaveHandlersTrade`), op 11 on the trade relation (`PromiseCoreWaveHandlersTradeCore`), op 23
+    (`PromiseCoreWaveHandlersTradeMatcher`), and op 12 with `core_wave_handlers : WaveHandlers w` and the
+    unconditional Core trace corollaries (`PromiseCoreWaveHandlersLiqFee`, `PromiseCoreWaveHandlersLiq`).
 -/
 
 set_option autoImplicit false

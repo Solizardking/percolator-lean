@@ -1,4 +1,4 @@
-import Percolator.Verify.AbstractInsuranceSpecsLayout
+import Percolator.Verify.AbstractInsuranceSpecsModel
 import Percolator.Verify.PromiseVaultLp
 import Percolator.Verify.PromiseVaultWithdrawStack
 

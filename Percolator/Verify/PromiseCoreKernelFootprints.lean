@@ -10,9 +10,11 @@
     inside `AcctB` (the `status` byte and offsets 176 and up) and outside the four oracle fields. The `Dex`
     record (136 bytes) and a portfolio record (976 bytes) are bounded as whole records.
   * Matcher loops. `settle_wall`: `settleMatcherOffersLoop` writes, at or above its entry stack pointer, only
-    `SettleW` account bytes and the `args` buffer. `prep_ent`: `prepMatcherOffersLoop` writes only between `req`
-    and `arr + 64`, returns the cursor of account `6 + k`, and leaves every `arr[j]`, `j < k`, holding the cursor
-    of a non-duplicate account.
+    `SettleW` account bytes and the `args` buffer. `prep_mkt`: `prepMatcherOffersLoop` writes only between
+    `req + 32` and `arr + 64`, keeps the CPI handler and every `arr[j]`, `j < i`, returns the cursor of account
+    `6 + k`, and leaves every `arr[j]`, `i ≤ j < k`, holding the cursor of account `6 + j`, a non-duplicate,
+    writable account owned by the key at `pidPtr`, of `Market` size and with the market magic (`EntM`).
+    `prep_ent` is its corollary without the ownership facts.
   * Commit lift. `slotWall_keeps`: if a run from `serializeTxWithCpi` changes account memory only inside
     `InputWall M` or an extra region `E` that misses the committed part of every slot holding the key `k`, then
     after `commitTx` an initialised 464-byte `Market` at `k` keeps owner, data size and every 8-byte
@@ -30,8 +32,7 @@
   `ValidSerializedInput`), and `AgaveTxBounds` for the commit lift.
   NOT proved here: anything about the values written, and no handler or `Core.dispatch` statement.
 -/
-import Percolator.Verify.AbstractKernelSpecs
-import Percolator.Verify.AbstractTradeAndLiqSpecsA
+import Percolator.Verify.AbstractTradeAndLiqSpecs
 
 namespace Percolator.Verify.PromiseCoreKernelFootprints
 
@@ -756,21 +757,40 @@ decreasing_by
 instance (arr mid j n : UInt64) : PureOp (checkDistinctMarketIdLoop arr mid j n) :=
   ⟨fun s _ t h => distinct_pure arr mid j n s t h⟩
 
-/-- **Prep loop.** Starting at the cursor of account `6 + i`, the loop only writes inside the interval from
-    `req` to `arr + 64` (the request buffer, the market array and any gap between them) and below its entry
-    stack pointer (`SymFrame`), returns the cursor of account `6 + k`, and leaves every `arr[j]`, `j < k`,
-    holding the cursor of a non-duplicate account. `s0` is the serialized state, `s` agrees with it on account
-    memory. -/
-theorem prep_ent {input : Ptr} {specs : List SerializedAccSpec} {ixLen arr req k : UInt64} (cur ctx i : UInt64)
+/-- The cells at offsets 8, 24, 32 and 40 of a 56-byte stack buffer do not wrap (shared by both loops). -/
+theorem ctx_cells {ctx : UInt64} (h : ctx.toNat + 56 ≤ STACK_MEM_HI.toNat) : (ctx + 8).toNat = ctx.toNat + 8 ∧
+    (ctx + 24).toNat = ctx.toNat + 24 ∧ (ctx + 32).toNat = ctx.toNat + 32 ∧ (ctx + 40).toNat = ctx.toNat + 40 := by
+  have top : STACK_MEM_HI.toNat < 2 ^ 64 := by decide
+  have ca (c : UInt64) (hc : c.toNat ≤ 48) : (ctx + c).toNat = ctx.toNat + c.toNat :=
+    u64_add_toNat_noWrap (by omega)
+  exact ⟨ca 8 (by decide), ca 24 (by decide), ca 32 (by decide), ca 40 (by decide)⟩
+/-- Array cell `arr[j]` in state `s` holds the cursor of serialized account `6 + j`, a non-duplicate account that
+    some state `u` agreeing with the serialized state `s0` on account memory showed to be writable, owned by the
+    key at `pidPtr`, of `Market` size and with the `Market` magic. -/
+def EntM (s0 s : SvmState) (input : Ptr) (specs : List SerializedAccSpec) (pidPtr arr j : UInt64) : Prop :=
+  ∃ h : 6 + j.toNat < specs.length, (specs[6 + j.toNat]).isDup = false ∧
+    s.readU64 (arr + j * 8) = accPtr input specs (6 + j.toNat) ∧
+    ∃ u : SvmState, (∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → u.mem x = s0.mem x) ∧
+      u.readU8 (accPtr input specs (6 + j.toNat) + ABI.accIsWritableOffset) ≠ 0 ∧
+      accOwner u (accPtr input specs (6 + j.toNat)) = readPubkey u pidPtr ∧
+      u.readU64 (accPtr input specs (6 + j.toNat) + ABI.accDataLenOffset) = Percolator.MktOff.size ∧
+      u.readU32 (accPtr input specs (6 + j.toNat) + ABI.accDataOffset) = Percolator.MAGIC_MARKET
+
+/-- **Prep loop with market facts.** Starting at the cursor of account `6 + i`, `prepMatcherOffersLoop` only
+    writes inside the interval from `req + 32` to `arr + 64` and below its entry stack pointer, returns the cursor of
+    account `6 + k`, and leaves every `arr[j]`, `j < k`, holding the cursor of account `6 + j` together with the
+    ownership, size, magic and writability facts the loop checked (`EntM`). The CPI handler is unchanged. -/
+theorem prep_mkt {input : Ptr} {specs : List SerializedAccSpec} {ixLen arr req k pidPtr : UInt64} (cur ctx i : UInt64)
     (s0 s t : SvmState) (r : Ptr) (hv : ValidSerializedInput s0 input specs ixLen)
     (ag : ∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → s.mem x = s0.mem x)
     (geo : ctx.toNat + 56 ≤ req.toNat ∧ req.toNat + 416 ≤ arr.toNat ∧ arr.toNat + 64 ≤ STACK_MEM_HI.toNat)
-    (sp : s.stackSp.toNat ≤ ctx.toNat) (c24 : s.readU64 (ctx + 24) = arr) (c32 : s.readU64 (ctx + 32) = req)
+    (sp : s.stackSp.toNat ≤ ctx.toNat) (c8 : s.readU64 (ctx + 8) = pidPtr) (c24 : s.readU64 (ctx + 24) = arr)
+    (c32 : s.readU64 (ctx + 32) = req)
     (c40 : s.readU64 (ctx + 40) = k) (hk : k ≤ MAX_LEGS) (hn : 6 + k.toNat ≤ specs.length)
-    (hcur : cur = accPtr input specs (6 + i.toNat)) (hi : i ≤ k) (ent : ∀ j, j < i → Ent s input specs arr j)
-    (h : prepMatcherOffersLoop cur ctx i s = .ok r t) :
-    SymFrame (fun x => req.toNat ≤ x.toNat ∧ x.toNat < arr.toNat + 64) s t ∧ t.stackSp = s.stackSp ∧
-      r = accPtr input specs (6 + k.toNat) ∧ ∀ j, j < k → Ent t input specs arr j := by
+    (hcur : cur = accPtr input specs (6 + i.toNat)) (hi : i ≤ k) (h : prepMatcherOffersLoop cur ctx i s = .ok r t) :
+    SymFrame (fun x => req.toNat + 32 ≤ x.toNat ∧ x.toNat < arr.toNat + 64) s t ∧ t.stackSp = s.stackSp ∧
+      r = accPtr input specs (6 + k.toNat) ∧ (∀ j, j < i → t.readU64 (arr + j * 8) = s.readU64 (arr + j * 8)) ∧
+      (∀ j, i ≤ j → j < k → EntM s0 t input specs pidPtr arr j) ∧ t.cpiHandler = s.cpiHandler := by
   have k8 : k.toNat ≤ 8 := UInt64.le_iff_toNat_le.mp hk
   have ik := UInt64.le_iff_toNat_le.mp hi
   rw [prepMatcherOffersLoop] at h
@@ -787,11 +807,11 @@ theorem prep_ent {input : Ptr} {specs : List SerializedAccSpec} {ixLen arr req k
     have r32 := u64_add_toNat_noWrap (a := req) (b := 32) (by omega)
     have ri := u64_add_toNat_noWrap (a := req + 32) (b := i * 48) (by omega)
     have inreq (c : UInt64) (n : Nat) (x : Ptr) (cn : c.toNat + n ≤ 48)
-        (hx : WSpan (req + 32 + i * 48 + c) n x) : inSpanNat req 416 x := by
+        (hx : WSpan (req + 32 + i * 48 + c) n x) : req.toNat + 32 ≤ x.toNat ∧ x.toNat < req.toNat + 416 := by
       have e := u64_add_toNat_noWrap (a := req + 32 + i * 48) (b := c) (by omega)
       have h := wspan_range hx (by omega)
       exact ⟨by omega, by omega⟩
-    have f19 : SymFrame (inSpanNat req 416) s₁ s₉ :=
+    have f19 : SymFrame (fun x => req.toNat + 32 ≤ x.toNat ∧ x.toNat < req.toNat + 416) s₁ s₉ :=
       (show SymFrame (fun x => WSpan (req + 32 + i * 48 + 0) 1 x ∨ WSpan (req + 32 + i * 48 + 1) 1 x ∨
         WSpan (req + 32 + i * 48 + 2) 1 x ∨ WSpan (req + 32 + i * 48 + 8) 8 x ∨ WSpan (req + 32 + i * 48 + 16) 8 x ∨
         WSpan (req + 32 + i * 48 + 24) 8 x ∨ WSpan (req + 32 + i * 48 + 32) 8 x ∨
@@ -799,7 +819,8 @@ theorem prep_ent {input : Ptr} {specs : List SerializedAccSpec} {ixLen arr req k
           rcases hx with hx | hx | hx | hx | hx | hx | hx | hx
           all_goals exact inreq _ _ x (by decide) hx
     have mi := cell_toNat (arr := arr) i8 (by omega)
-    have step : SymFrame (fun x => inSpanNat req 416 x ∨ inSpanNat (arr + i * 8) 8 x) s s₉ :=
+    have step : SymFrame (fun x => (req.toNat + 32 ≤ x.toNat ∧ x.toNat < req.toNat + 416) ∨
+        inSpanNat (arr + i * 8) 8 x) s s₉ :=
       ((SymFrame.of_eq_writeU64 hs₁).trans f19).weaken fun x hx =>
         hx.elim (fun h => .inr (wspan_range h (by omega))) .inl
     subst hcur
@@ -832,41 +853,42 @@ theorem prep_ent {input : Ptr} {specs : List SerializedAccSpec} {ixLen arr req k
         simp only [inSpan, UInt64.reduceToNat] at hx
         rcases hw with hw | hw
         · have := hw.1
-          have := hw.2
           omega
         · have := hw.1
           have := hw.2
           omega
-    have ca (c : UInt64) (hc : c.toNat ≤ 48) : (ctx + c).toNat = ctx.toNat + c.toNat :=
-      u64_add_toNat_noWrap (by omega)
-    have a24 := ca 24 (by decide)
-    have a32 := ca 32 (by decide)
-    have a40 := ca 40 (by decide)
-    simp only [UInt64.reduceToNat] at a24 a32 a40
+    obtain ⟨a8, a24, a32, a40⟩ := ctx_cells (ctx := ctx) (by omega)
     simp only [StackStep] at hstack
-    obtain ⟨f, spT, hr, entT⟩ := prep_ent nxt ctx (i + 1) s0 s₉ t r hv ag9 geo (by omega)
-      ((keep _ (by omega) (.inl (by omega))).trans c24) ((keep _ (by omega) (.inl (by omega))).trans c32)
-      ((keep _ (by omega) (.inl (by omega))).trans c40) hk hn hnx (UInt64.le_iff_toNat_le.mpr (by omega))
-      (fun j hj => by
-        have jl := UInt64.lt_iff_toNat_lt.mp hj
-        by_cases je : j = i
-        · subst je
-          refine ⟨6 + j.toNat, hlt, nd, (f19.readU64_preserved ?_ (by omega) fun x hx hw => ?_).trans
-            (hs₁ ▸ SvmState.readU64_writeU64_same ..)⟩
-          · rw [hs₁]
-            exact Nat.le_trans sp (by omega)
-          · simp only [inSpan, UInt64.reduceToNat] at hx
-            have := hw.2
-            omega
-        · have ne : j.toNat ≠ i.toNat := fun h => je (UInt64.toNat_inj.mp h)
-          obtain ⟨n', hn', nd', en'⟩ := ent j (UInt64.lt_iff_toNat_lt.mpr (by omega))
-          have mj := cell_toNat (arr := arr) (j := j) (by omega) (by omega)
-          exact ⟨n', hn', nd', (keep _ (by omega) (.inr ⟨by omega, by omega, by omega⟩)).trans en'⟩) h
-    refine ⟨(step.trans f).weaken fun x hx => ?_, spT.trans (UInt64.toNat_inj.mp (by omega)), hr, entT⟩
-    rcases hx with (⟨_, _⟩ | ⟨_, _⟩) | hx
-    · exact ⟨by omega, by omega⟩
-    · exact ⟨by omega, by omega⟩
-    · exact hx
+    have hh9 : s₉.cpiHandler = s.cpiHandler := by svm_frame_close
+    obtain ⟨f, spT, hr, oldT, entT, hhT⟩ := prep_mkt nxt ctx (i + 1) s0 s₉ t r hv ag9 geo (by omega)
+      ((keep _ (by omega) (.inl (by omega))).trans c8) ((keep _ (by omega) (.inl (by omega))).trans c24)
+      ((keep _ (by omega) (.inl (by omega))).trans c32)
+      ((keep _ (by omega) (.inl (by omega))).trans c40) hk hn hnx (UInt64.le_iff_toNat_le.mpr (by omega)) h
+    have cellI : t.readU64 (arr + i * 8) = accPtr input specs (6 + i.toNat) :=
+      (oldT i (UInt64.lt_iff_toNat_lt.mpr (by omega))).trans ((f19.readU64_preserved (by
+        rw [hs₁]
+        exact Nat.le_trans sp (by omega)) (by omega) fun x hx hw => by
+          simp only [inSpan, UInt64.reduceToNat] at hx
+          omega).trans (hs₁ ▸ SvmState.readU64_writeU64_same ..))
+    refine ⟨(step.trans f).weaken fun x hx => ?_, spT.trans (UInt64.toNat_inj.mp (by omega)), hr, fun j hj => ?_,
+      fun j ij hj => ?_, hhT.trans hh9⟩
+    · rcases hx with (hx | hx) | hx
+      · have := hx.1
+        exact ⟨by omega, by omega⟩
+      · have := hx.1
+        have := hx.2
+        exact ⟨by omega, by omega⟩
+      · exact hx
+    · have jl := UInt64.lt_iff_toNat_lt.mp hj
+      have mj := cell_toNat (arr := arr) (j := j) (by omega) (by omega)
+      exact (oldT j (UInt64.lt_iff_toNat_lt.mpr (by omega))).trans
+        (keep _ (by omega) (.inr ⟨by omega, by omega, by omega⟩))
+    · by_cases je : j = i
+      · exact je ▸ ⟨hlt, nd, cellI, s, ag, hrequireWritable, c8 ▸ howned, howned_1, howned_2⟩
+      · have := UInt64.le_iff_toNat_le.mp ij
+        exact entT j (UInt64.le_iff_toNat_le.mpr (by
+          have : j.toNat ≠ i.toNat := fun h => je (UInt64.toNat_inj.mp h)
+          omega)) hj
   all_goals
     have ie : i = k := UInt64.toNat_inj.mp (by
       first
@@ -877,10 +899,31 @@ theorem prep_ent {input : Ptr} {specs : List SerializedAccSpec} {ixLen arr req k
            omega))
     subst ie
     subst hpost
-    exact ⟨SymFrame.refl _ _, rfl, hret.trans hcur, ent⟩
+    exact ⟨SymFrame.refl _ _, rfl, hret.trans hcur, fun _ _ => rfl,
+      fun j ij hj => absurd hj (UInt64.not_lt.mpr ij), rfl⟩
 termination_by 8 - i.toNat
 decreasing_by
   all_goals omega
+/-- **Prep loop.** Starting at the cursor of account `6 + i`, the loop only writes inside the interval from
+    `req` to `arr + 64` (the request buffer, the market array and any gap between them) and below its entry
+    stack pointer (`SymFrame`), returns the cursor of account `6 + k`, and leaves every `arr[j]`, `j < k`,
+    holding the cursor of a non-duplicate account. `s0` is the serialized state, `s` agrees with it on account
+    memory. -/
+theorem prep_ent {input : Ptr} {specs : List SerializedAccSpec} {ixLen arr req k : UInt64} (cur ctx i : UInt64)
+    (s0 s t : SvmState) (r : Ptr) (hv : ValidSerializedInput s0 input specs ixLen)
+    (ag : ∀ x : Ptr, ACC_MEM_LO.toNat ≤ x.toNat → s.mem x = s0.mem x)
+    (geo : ctx.toNat + 56 ≤ req.toNat ∧ req.toNat + 416 ≤ arr.toNat ∧ arr.toNat + 64 ≤ STACK_MEM_HI.toNat)
+    (sp : s.stackSp.toNat ≤ ctx.toNat) (c24 : s.readU64 (ctx + 24) = arr) (c32 : s.readU64 (ctx + 32) = req)
+    (c40 : s.readU64 (ctx + 40) = k) (hk : k ≤ MAX_LEGS) (hn : 6 + k.toNat ≤ specs.length)
+    (hcur : cur = accPtr input specs (6 + i.toNat)) (hi : i ≤ k) (ent : ∀ j, j < i → Ent s input specs arr j)
+    (h : prepMatcherOffersLoop cur ctx i s = .ok r t) :
+    SymFrame (fun x => req.toNat ≤ x.toNat ∧ x.toNat < arr.toNat + 64) s t ∧ t.stackSp = s.stackSp ∧
+      r = accPtr input specs (6 + k.toNat) ∧ ∀ j, j < k → Ent t input specs arr j := by
+  obtain ⟨f, spT, hr, old, new, -⟩ := prep_mkt cur ctx i s0 s t r hv ag geo sp rfl c24 c32 c40 hk hn hcur hi h
+  refine ⟨f.weaken fun x hx => ⟨Nat.le_trans (Nat.le_add_right _ 32) hx.1, hx.2⟩, spT, hr, fun j hj => ?_⟩
+  by_cases ji : j < i
+  · exact (ent j ji).imp fun n x => x.imp fun hn' y => ⟨y.1, (old j ji).trans y.2⟩
+  · exact (new j (UInt64.not_lt.mp ji) hj).elim fun hn' y => ⟨_, hn', y.1, y.2.1⟩
 
 end Percolator.Verify.PromiseCoreKernelFootprints
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCoreKernelFootprints."

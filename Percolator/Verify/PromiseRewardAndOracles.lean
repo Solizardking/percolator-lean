@@ -4,7 +4,7 @@
 
   How to read this file. Each promise is one theorem whose statement is the conjunction of already proved
   compiled-handler theorems, re-exported unchanged through the shared `story_theorem` macro of
-  `AbstractGovernanceSpecsStory` (the statement of conjunct `x` is literally the statement of `x`, and the
+  `AbstractGovernanceSpecs` (the statement of conjunct `x` is literally the statement of `x`, and the
   docstring says in one line what `x` gives the user).
   The handler theorems are backward specs: a SUCCESSFUL instruction implies the listed checks and bounds, so a
   transaction violating any of them fails and changes nothing.
@@ -16,7 +16,7 @@ import Percolator.Verify.TypedEwmaAndOcoSpecs
 import Percolator.Verify.TypedMatcherSpecs
 import Percolator.Verify.TypedOracleAmmSpecs
 import Percolator.Verify.AbstractCompanionSuite
-import Percolator.Verify.AbstractGovernanceSpecsStory
+import Percolator.Verify.AbstractGovernanceSpecs
 
 namespace Percolator.Verify.PromiseRewardAndOracles
 

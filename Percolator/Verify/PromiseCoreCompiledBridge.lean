@@ -10,8 +10,8 @@
     `AgaveTxBounds`, and for deposit and withdraw also `CpiPolicyAgave` and `pid ≠ splToken2022ProgId`.
   * §5 A concrete `AccountDb` whose abstract world really contains a typed DEX record.
   ASSUMED: §3 takes `WaveHandlers tw`, the per-handler preservation interface of `TypedChainComposition`,
-  as a HYPOTHESIS. Nothing in this file proves it. The trace theorems (`compiled_trace_abstract_solvency`,
-  `compiled_trace_vault_no_delegate`) hold only relative to it.
+  as a HYPOTHESIS. This file does not prove it: `core_wave_handlers` (`PromiseCoreWaveHandlersLiq`, not imported
+  here) discharges it for every world.
 -/
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractSimpleSpecs
@@ -89,7 +89,7 @@ theorem coreStep_image_preserves_solvency {tw : TypedWorld} (H : WaveHandlers tw
 
 /-- **Compiled-to-abstract solvency.** Across any labelled trace of compiled Core transactions,
     external programs and clock ticks, the abstract world of the final `AccountDb` stays solvent.
-    `WaveHandlers tw` is a hypothesis (per-handler preservation), not something proved in this file. -/
+    `WaveHandlers tw` is a hypothesis here, dischargeable by `PromiseCoreWaveHandlersLiq.core_wave_handlers`. -/
 theorem compiled_trace_abstract_solvency {tw : TypedWorld} (H : WaveHandlers tw) {log : List StepRec}
     {c₀ cₙ : AccountDb} (tr : TypedChainTrace tw log c₀ cₙ) (h₀ : tw.Inv c₀) :
     AbsRel tw.progId cₙ (abstractOf tw.progId cₙ) ∧ AbsSolvent tw (abstractOf tw.progId cₙ) :=

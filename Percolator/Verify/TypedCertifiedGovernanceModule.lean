@@ -1,5 +1,5 @@
 import Percolator.Verify.TypedCertifiedElfBridge
-import Percolator.Verify.AbstractGovernanceSpecsStory
+import Percolator.Verify.AbstractGovernanceSpecs
 
 /-!
 Certified-ELF composition leaf for `Percolator.GovernanceModule` (Issues #105, #169).

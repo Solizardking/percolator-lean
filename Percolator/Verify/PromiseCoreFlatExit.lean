@@ -10,7 +10,8 @@
     refinement of each compiled step by a sequence of broad actions (a hypothesis, not proved here).
     The exit itself stays a model-level statement about the related model state. That refinement is
     the open gap G2 (`RefinesStep` undischarged). Two CONDITIONAL grounding lemmas relate the model to
-    compiled code: GROUNDING 1 (five-bucket backing) takes `H : WaveHandlers tw`, the open gap G1.
+    compiled code: GROUNDING 1 (five-bucket backing) takes `H : WaveHandlers tw` (dischargeable by
+    `PromiseCoreWaveHandlersLiq.core_wave_handlers`, which this file does not import).
     GROUNDING 2 (withdraw guards) requires transaction bounds, the CPI policy and program-ID
     separation. Neither one is a wire-layer or end-to-end claim.
 -/
@@ -125,8 +126,8 @@ theorem flat_exit_lifts_to_compiled (tw : TypedWorld) {R : AccountDb → CoreWor
     hR₀ genesis_inv (agaveTrace_abstract tw tr)
   exact ⟨w, hR, hI, fun u hReg hFlat hPos => flat_exit_of_inv hI hReg hFlat hPos⟩
 
-/-- GROUNDING 1 (conditional on gap G1, `H : WaveHandlers tw`): the per-handler obligations are a
-    HYPOTHESIS of this theorem, not something it proves. Given them, along any vault-scoped compiled
+/-- GROUNDING 1 (takes `H : WaveHandlers tw`): the per-handler obligations are a HYPOTHESIS of this theorem,
+    dischargeable by `PromiseCoreWaveHandlersLiq.core_wave_handlers`. Given them, along any vault-scoped compiled
     Agave trace from a database satisfying `tw.Inv`, the compiled chain invariant yields the five-bucket
     shape: the SPL vault balance covers capital + insurance + residual + rewards + buffer of the `Dex`. -/
 theorem compiled_trace_backs_five_buckets {tw : TypedWorld} (H : WaveHandlers tw) {c₀ c : AccountDb}

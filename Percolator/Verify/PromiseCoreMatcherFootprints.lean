@@ -20,7 +20,7 @@
   NOT proved here: anything about the values the trade writes or the matcher's quotes.
 -/
 import Percolator.Verify.PromiseCoreKernelFootprints
-import Percolator.Verify.AbstractTradeAndLiqSpecsB
+import Percolator.Verify.AbstractTradeAndLiqSpecs
 import Percolator.Verify.TypedChainComposition
 
 namespace Percolator.Verify.PromiseCoreMatcherFootprints

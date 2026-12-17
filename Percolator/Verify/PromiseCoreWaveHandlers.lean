@@ -1,9 +1,9 @@
 /-
   Percolator.Verify.PromiseCoreWaveHandlers
   Shared kit for the #200 G1 premise `WaveHandlers`, plus the foreign-account frame of `Core.dispatch`.
-  `WaveHandlers` itself is NOT built: on top of this file `PromiseCoreWaveHandlersSimple` proves its `simple`
-  field (8 of the 21 `HandlerPres` obligations) and `PromiseCoreWaveHandlersVault` its `vault` field (7 more).
-  The `trade` field (6 obligations) stays open.
+  `WaveHandlers` is NOT built in this file: on top of it `PromiseCoreWaveHandlersSimple` proves the `simple`
+  field (8 of the 21 `HandlerPres` obligations), `PromiseCoreWaveHandlersVault` the `vault` field (7) and
+  `PromiseCoreWaveHandlersLiq` the `trade` field (6) and `core_wave_handlers : WaveHandlers w`.
   PROVED here:
   * `dirtyOK_market`, `dirtyOK_portfolio_upd`: `DirtyOK` for a rewritten market or portfolio record.
   * `stepFacts_core`: a committed run satisfies `StepFacts` when every account outside a dirty key set keeps
