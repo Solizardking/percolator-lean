@@ -20,8 +20,9 @@ longer just staged: this branch adds the handler and a runnable harness.
   `percolator_vault` route table (keeps `dispatch_shape` exact).
 - `Op9Fixture/settle-positive.json`: digest-pinned copy of the canonical
   fixture from percolator-rattle `tools/fixtures/op9/settle-positive.json`.
-  SHA-256 `189570d89cfb8d9d2f2e7034bf1326633658a854e9ead9bfb70326c2145b44be`
-  (matches percolator-rattle `tools/fixtures/SHA256SUMS`).
+  SHA-256 `0d86e9224228d89755bd2c421283484468fc7c8752e74fd0e73e3cd3751a0ff9`
+  (matches percolator-rattle `tools/fixtures/SHA256SUMS`; byte-identical
+  copy, verified with `cmp` + `sha256sum`).
 - `Op9Fixture/Op9FixtureHarness.lean`: the runner described below.
 
 ## Running the harness
@@ -42,7 +43,7 @@ run around the installed handler), runs
 post-state bytes, and the committed CPI (program = Core, data =
 `[7] ++ u64le(1800)`) against the fixture's `expected`.
 
-## Two materializations, and what the run actually showed
+## One materialization, the bump correction, and what the run shows
 
 The AnTT `Db` is abstract where the Lean SVM runtime is concrete:
 
@@ -52,22 +53,24 @@ The AnTT `Db` is abstract where the Lean SVM runtime is concrete:
    (`loadFreshPvNav`), so the harness materializes a minimal valid portfolio:
    `PFLO` magic, `capital = 40000` (the fixture's settleNav), no legs. The
    fixture's `expected.accounts_post` does not cover account 25.
-2. The vault account's stored `pdaBump` is 254, but the fixture's own
-   `vaultAuthPda` key is the PDA derived at bump **253** — the canonical bump
-   (255 and 254 both derive on-curve addresses, which
-   `sol_create_program_address` rejects). The harness runs both:
-   - **Scenario A** (fixture bytes exactly as recorded): the handler's local
-     effects agree with the fixture byte-for-byte (vault + receipt
-     post-states match, destTok unchanged), and the CPI is blocked at PDA
-     derivation — non-zero return, no committed CPI. This is a real
-     abstraction gap in the recorded fixture, checked as a fact, not hidden.
-   - **Scenario B** (stored bump patched to the canonical 253, consistent
-     with the fixture's own PDA key): full success — return 0, exactly one
-     Core Op 7 CPI of 1800, post-states agree (vault post-state differs from
-     the recorded bytes in exactly the bump byte).
+2. The vault account's stored `pdaBump`: the fixture originally stored 254,
+   but its own `vaultAuthPda` key is the PDA derived at bump **253** — the
+   canonical bump (255 and 254 both derive on-curve addresses, which
+   `sol_create_program_address` rejects). The first harness run exposed
+   this: with the recorded 254 bytes the post-states agreed byte-for-byte
+   but the payout CPI was blocked at PDA derivation; with the bump patched
+   to 253 the run was a full success. The fixture has since been
+   **corrected at the source** in percolator-rattle (generator + fixture +
+   digests; PR `clawd/fixture-bump-253` there) and this copy updated to
+   match byte-for-byte, so the harness now runs the fixture **exactly as
+   recorded** as its single scenario: return 0, post-states byte-for-byte,
+   exactly one Core Op 7 CPI of 1800. The two-scenario characterization of
+   the old bytes was removed from the harness once the recorded fixture
+   itself was fixed.
 
-Latest run on this branch: **all 12 checks PASS** (5 in scenario A, 7 in
-scenario B), `lake build Percolator.PercolatorVault` succeeds.
+Latest run on this branch (after the correction): **all 7 checks PASS**,
+exit 0; `lake build Percolator.PercolatorVault` succeeds. (Pre-correction
+run, for the record: 12 checks PASS across the two scenarios above.)
 
 ## Note: the fork's main already has a handler
 
