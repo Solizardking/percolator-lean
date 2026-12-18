@@ -30,14 +30,14 @@ Measured on this working tree with `wc -l` over the listed files.
 | Quantity | Value | How measured |
 |---|---:|---|
 | Implementation (`Percolator/` outside `Verify/`) | `13,098` LOC, `18` files | `wc -l` |
-| Verification stack (`Percolator/Verify/`) | `38,879` LOC, `94` files | `wc -l Percolator/Verify/*.lean` |
+| Verification stack (`Percolator/Verify/`) | `39,325` LOC, `94` files | `wc -l Percolator/Verify/*.lean` |
 | Legacy byte-tower stack it replaces | `417,123` LOC, `1,970` files | `git grep -c ''` on the historical baseline commit `3cd058ee` |
-| Reduction | `10.7x` fewer proof lines | `417,123 / 38,879` |
+| Reduction | `10.6x` fewer proof lines | `417,123 / 39,325` |
 | File accounting | `1,970 − 1,925 = 45` baseline file names kept, `+ 46` new `Promise*` files, `+ 3` new `Abstract*` files (`AbstractGovernanceSpecs`, `AbstractGovernanceSpecsCore`, `AbstractInsuranceSpecsTrace`) `= 94` | `git ls-tree 3cd058ee Percolator/Verify/` against `ls Percolator/Verify/` |
-| Proof lines per implementation line | `2.97` | `38,879 / 13,098` |
-| Theorems audited by `TypedHygieneCheck` | `9,502` | verified on this tree (`lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck`, 823/823 jobs) |
-| ... under `Percolator.Verify.` | `8,973` | same |
-| ... under `Percolator.Core.Kernels.Specs.` | `529` | same |
+| Proof lines per implementation line | `3.00` | `39,325 / 13,098` |
+| Theorems audited by `TypedHygieneCheck` | `9,495` | verified on this tree (`lake build --wfail Percolator Percolator.Verify.TypedHygieneCheck`, 823/823 jobs) |
+| ... under `Percolator.Verify.` | `8,964` | same |
+| ... under `Percolator.Core.Kernels.Specs.` | `531` | same |
 | Allowed axioms | `propext`, `Classical.choice`, `Quot.sound` | same audit |
 | Lean toolchain | `leanprover/lean4:v4.36.0` | [`lean-toolchain`](lean-toolchain) |
 
@@ -71,16 +71,16 @@ A smaller stack is easier to audit. It is not a stronger result.
 
 ## 3. The four-layer architecture
 
-`94` files in `Percolator/Verify/`: four layers (`92` files, `38,587` LOC) plus the hygiene driver
+`94` files in `Percolator/Verify/`: four layers (`92` files, `39,033` LOC) plus the hygiene driver
 [`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) (`291` LOC, of which `93` are its import list) and
 its one-line alias [`HygieneCheck`](Percolator/Verify/HygieneCheck.lean) (`292` LOC together).
 
 | Layer | Files | LOC | Contents | Kind |
 |---|---:|---:|---|---|
-| **0. Compiled handler & kernel specs** | `31` | `17,189` | Specs of the Lean handlers and kernels of Core and the ten companions, plus the generic frameworks | Compiled (backward), a few forward, generic lemmas |
+| **0. Compiled handler & kernel specs** | `31` | `17,024` | Specs of the Lean handlers and kernels of Core and the ten companions, plus the generic frameworks | Compiled (backward), a few forward, generic lemmas |
 | **1. Certified ELF bridges** | `15` | `2,097` | One leaf per `--certify` ELF target, the shared bridge, the index and non-vacuity witnesses | Conditional bridge |
-| **2. Core user promises** | `25` | `12,332` | `CoreWorld` model promises, compiled Core summaries, compiled backward safety (`#200`), two write-frame files (`#139`, `#178` / `#182`), forward existence of Core Ops 7, 10, 13, 14, 16, 17, 19 and of the mode-1 reduce-only `Trade` (`#199`), the eight files that prove `WaveHandlers` (`#200` G1) and the 21-opcode field frames (`#139`, `#178` / `#182`), and `MktInsStepLaw` / `MktBufStepLaw` across all 21 opcodes (`#206` row E / G5, `#220`) | Model, conditional bridge, compiled (backward and forward), witness |
-| **3. Companion & 6-program promises** | `21` | `6,969` | LP exit games, companion promise bundles, `Percolator6World`, the compiled `#200` / `#176` / `#206` / `#220` Stage 1 files (backward safety, footprints, the eight-program rely-guarantee assembly, the compiled 6-program `OpContractAuto` per-opcode refinement with zero `coreRebalance`, exit queues, certified Core traces), and the `#201` serialized-transaction insurance file | Model, compiled (backward and forward), conditional bridge, witness |
+| **2. Core user promises** | `25` | `12,883` | `CoreWorld` model promises, compiled Core summaries, compiled backward safety (`#200`), two write-frame files (`#139`, `#178` / `#182`), forward existence of Core Ops 7, 10, 13, 14, 16, 17, 19 and of the mode-1 reduce-only `Trade` (`#199`), the eight files that prove `WaveHandlers` (`#200` G1) and the 21-opcode field frames (`#139`, `#178` / `#182`), and `MktInsStepLaw` / `MktBufStepLaw` across all 21 opcodes (`#206` row E / G5, `#220`) | Model, conditional bridge, compiled (backward and forward), witness |
+| **3. Companion & 6-program promises** | `21` | `7,029` | LP exit games, companion promise bundles, `Percolator6World`, the compiled `#200` / `#176` / `#206` / `#220` Stage 1 files (backward safety, footprints, the eight-program rely-guarantee assembly, the compiled 6-program `OpContractAuto` per-opcode refinement with zero `coreRebalance`, exit queues, certified Core traces), and the `#201` serialized-transaction insurance file | Model, compiled (backward and forward), conditional bridge, witness |
 
 Dependencies point downward across the layers (Layer 2 and 3 import Layer 0 and 1), with three upward imports and no
 cycle:
@@ -102,14 +102,14 @@ inhabited at once).
 | Group | Files | LOC | Subject |
 |---|---:|---:|---|
 | `AbstractKernelSpecs*` | `2` | `1,924` | Core kernels: settle, firewall, realize, sync, margin math, leg loops |
-| [`AbstractSimpleSpecs`](Percolator/Verify/AbstractSimpleSpecs.lean) | `1` | `980` | Core Ops 0, 2, 4, 5, 14, 16, 19, 22 |
+| [`AbstractSimpleSpecs`](Percolator/Verify/AbstractSimpleSpecs.lean) | `1` | `931` | Core Ops 0, 2, 4, 5, 14, 16, 19, 22 |
 | `AbstractVaultSpecs*` | `2` | `984` | Core Ops 6, 7, 8, 9, 21, 24, 25 |
 | [`AbstractTradeAndLiqSpecs`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean) | `1` | `856` | Core Ops 10, 11, 12, 13, 17, 23, and the netted-trade (mode 4) kit |
 | `AbstractToken2022VaultCpi*` | `2` | `1,597` | Token-2022 `TransferChecked` commit and frames |
 | [`AbstractCompanionSuite`](Percolator/Verify/AbstractCompanionSuite.lean) | `1` | `853` | Vault, LimitMatcher, OracleAmm handler checks |
 | `AbstractGovernanceSpecs*` | `2` | `1,001` | GovernanceModule |
 | `AbstractInsuranceSpecs*` | `3` | `1,865` | InsuranceModule |
-| [`AbstractIncentivesSpecs`](Percolator/Verify/AbstractIncentivesSpecs.lean) | `1` | `1,625` | IncentivesModule |
+| [`AbstractIncentivesSpecs`](Percolator/Verify/AbstractIncentivesSpecs.lean) | `1` | `1,660` | IncentivesModule |
 | [`TypedChainComposition`](Percolator/Verify/TypedChainComposition.lean) | `1` | `857` | `TypedWorld`, `WaveHandlers`, chain theorems over `WaveHandlers` |
 | [`TypedRewardModuleSpecs`](Percolator/Verify/TypedRewardModuleSpecs.lean) | `1` | `456` | RewardModule |
 | [`TypedToken2022Guard`](Percolator/Verify/TypedToken2022Guard.lean) | `1` | `438` | Token-2022 CPI guards |
@@ -127,7 +127,7 @@ inhabited at once).
 | [`TypedInsCpiForward`](Percolator/Verify/TypedInsCpiForward.lean) | `1` | `358` | Support: forward CPI marshalling for insurance withdraw |
 | [`TypedToken2022InitFixture`](Percolator/Verify/TypedToken2022InitFixture.lean) | `1` | `110` | Support: concrete KYC-mint `InitDex` fixture |
 
-The first 23 rows are the `29` named spec files (`16,721` LOC). The last two are support files imported by them.
+The first 23 rows are the `29` named spec files (`16,556` LOC). The last two are support files imported by them.
 The multi-file groups are `AbstractKernelSpecsCtx` + `AbstractKernelSpecs`, `AbstractVaultSpecsFinalize` +
 `AbstractVaultSpecsCollateral`, `AbstractToken2022VaultCpiTypes` + `AbstractToken2022VaultCpi`,
 `AbstractGovernanceSpecsCore` + `AbstractGovernanceSpecs`,
@@ -196,7 +196,7 @@ and `AbstractInsuranceSpecsModel` + `AbstractInsuranceSpecs` + `AbstractInsuranc
 | 3 | [`Promise6ProgCompiledRefinement`](Percolator/Verify/Promise6ProgCompiledRefinement.lean) | `549` |
 | 3 | [`PromiseDelayedExitFwdKit`](Percolator/Verify/PromiseDelayedExitFwdKit.lean) | `134` |
 | 3 | [`PromiseInsBufDelayedExitFwd`](Percolator/Verify/PromiseInsBufDelayedExitFwd.lean) | `471` |
-| 3 | [`PromiseVaultDelayedExitFwd`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean) | `819` |
+| 3 | [`PromiseVaultDelayedExitFwd`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean) | `692` |
 | 3 | [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean) | `161` |
 
 ## 4. Layer 0: compiled handler and kernel specs
@@ -208,10 +208,10 @@ successful run of the named Lean handler and derives guards and effects.
 
 | Op | Handler | Backward spec |
 |---:|---|---|
-| 0 | `handleInitDex` | [`handleInitDex_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L721) |
-| 2 | `handleCreateMarket` | [`handleCreateMarket_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L839) |
-| 4 | `handleUpdateOracle` | [`handleUpdateOracle_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L417), [`core_op4_oracle_auth_and_clamp`](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) |
-| 5 | `handleInitPortfolio` | [`handleInitPortfolio_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L188) |
+| 0 | `handleInitDex` | [`handleInitDex_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L703) |
+| 2 | `handleCreateMarket` | [`handleCreateMarket_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L813) |
+| 4 | `handleUpdateOracle` | [`handleUpdateOracle_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L411), [`core_op4_oracle_auth_and_clamp`](Percolator/Verify/TypedOracleAdapterSpecs.lean#L36) |
+| 5 | `handleInitPortfolio` | [`handleInitPortfolio_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L189) |
 | 6 | `handleDepositCollateral` | [`handleDepositCollateral_spec`](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L282) |
 | 7 | `handleWithdrawCollateral` | [`handleWithdrawCollateral_spec`](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L381) |
 | 8 | `handleDepositInsurance` | [`handleDepositInsurance_gen_noWrap`](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L189) |
@@ -220,12 +220,12 @@ successful run of the named Lean handler and derives guards and effects.
 | 11 | `handleTrade` | [`handleTrade_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L184) |
 | 12 | `handleLiquidate` | [`handleLiquidate_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L300) |
 | 13 | `handleClearDeadLeg` | [`handleClearDeadLeg_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L511) |
-| 14 | `handleStartWindDown` | [`handleStartWindDown_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L123) |
-| 16 | `handleResolveMarket` | [`handleResolveMarket_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L339) |
+| 14 | `handleStartWindDown` | [`handleStartWindDown_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L122) |
+| 16 | `handleResolveMarket` | [`handleResolveMarket_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L337) |
 | 17 | `handleClaimResolved` | [`handleClaimResolved_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L361) |
-| 19 | `handleCloseAccount` | [`handleCloseAccount_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L514) |
+| 19 | `handleCloseAccount` | [`handleCloseAccount_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L505) |
 | 21 | `handleClaimReward` | [`handleClaimReward_complete`](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L210) |
-| 22 | `handleSetPortfolioMatcher` | [`handleSetPortfolioMatcher_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L265) |
+| 22 | `handleSetPortfolioMatcher` | [`handleSetPortfolioMatcher_spec`](Percolator/Verify/AbstractSimpleSpecs.lean#L264) |
 | 23 | `handleTradeWithMatcher` | [`handleTradeWithMatcher_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L729), [`handleTradeWithMatcher_auth_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L789) |
 | 24 | `handleDepositBuffer` | [`handleDepositBuffer_gen`](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L198) |
 | 25 | `handleWithdrawBuffer` | [`handleWithdrawBuffer_gen`](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L207) |
@@ -326,14 +326,14 @@ under their own explicit premises. Those premises include the per-handler hypoth
 | InsuranceModule ledger | [`compiled_insDeposit_refines_insPoolStep`](Percolator/Verify/AbstractInsuranceSpecs.lean#L347), [`compiled_insWithdraw_refines_insPoolStep`](Percolator/Verify/AbstractInsuranceSpecs.lean#L853), [`combinedInsTrace_refines_insPoolTrace`](Percolator/Verify/AbstractInsuranceSpecsTrace.lean#L94) |
 | RewardModule | [`rewardModule_init_pins_authorities`](Percolator/Verify/TypedRewardModuleSpecs.lean#L131), [`rewardModule_deposit_claim_conserved`](Percolator/Verify/TypedRewardModuleSpecs.lean#L39), [`rewardModule_token2022_rejects_unsafe_extensions`](Percolator/Verify/TypedCompanionFixes.lean#L289) |
 | GovernanceModule | [`gov_lock_credits_exact_amount`](Percolator/Verify/AbstractGovernanceSpecs.lean#L313), [`gov_castVote_no_double_vote_and_locks_past_end`](Percolator/Verify/AbstractGovernanceSpecs.lean#L178), [`gov_unlock_owner_only_and_disjoint_from_voting`](Percolator/Verify/AbstractGovernanceSpecs.lean#L219), [`gov_no_mint_authority_or_treasury`](Percolator/Verify/AbstractGovernanceSpecs.lean#L558) |
-| IncentivesModule | [`incentives_claimEpoch_strictly_bounded`](Percolator/Verify/AbstractIncentivesSpecs.lean#L162), [`incentives_only_cpi_is_capped_mint`](Percolator/Verify/AbstractIncentivesSpecs.lean#L847), [`incentives_target_indexed_global_issuance`](Percolator/Verify/AbstractIncentivesSpecs.lean#L1487), [`incentives_applyGov_rejects_vetoed`](Percolator/Verify/AbstractIncentivesSpecs.lean#L1144) |
+| IncentivesModule | [`incentives_claimEpoch_strictly_bounded`](Percolator/Verify/AbstractIncentivesSpecs.lean#L162), [`incentives_only_cpi_is_capped_mint`](Percolator/Verify/AbstractIncentivesSpecs.lean#L882), [`incentives_target_indexed_global_issuance`](Percolator/Verify/AbstractIncentivesSpecs.lean#L1522), [`incentives_applyGov_rejects_vetoed`](Percolator/Verify/AbstractIncentivesSpecs.lean#L1179) |
 | OracleAdapter | [`oracleAdapter_crank_respects_pin_and_auth`](Percolator/Verify/TypedOracleAdapterSpecs.lean#L92), [`oracleAdapter_init_pins_feed_and_market`](Percolator/Verify/TypedOracleAdapterSpecs.lean#L172) |
 | EwmaOracle | [`ewmaOracle_crank_price_clamp_and_horizon`](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L187), [`ewmaOracle_terminal_monotonic`](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L280) |
 | Matcher | [`matcher_init_pins_authorities`](Percolator/Verify/TypedMatcherSpecs.lean#L63), [`matcher_match_return_header_and_bounds`](Percolator/Verify/TypedMatcherSpecs.lean#L262) |
 | LimitMatcher | [`limitMatcher_place_requires_owner_signer`](Percolator/Verify/AbstractCompanionSuite.lean#L39), [`limitMatcher_trigger_price_sound`](Percolator/Verify/AbstractCompanionSuite.lean#L101), [`limitMatcher_oco_cancel_clears_slot`](Percolator/Verify/TypedEwmaAndOcoSpecs.lean#L32) |
 | OracleAmmMatcher | [`quoteBody_risk_and_header`](Percolator/Verify/TypedOracleAmmSpecs.lean#L96), [`ammImEntryCap`](Percolator/Verify/TypedOracleAmmSpecs.lean#L84), [`oracleAmm_nonReducing_clamp_exact`](Percolator/Verify/AbstractCompanionSuite.lean#L398) |
 | Core matcher interface | [`matcherHeader_valid`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L23), [`matcherLeg_valid`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L29), [`matcherCpi_single_preserves`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L487), [`dispatch_tradeWithMatcher_auth_spec`](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L842) |
-| Token-2022 | [`handleInitDex_rejects_accounting_extensions`](Percolator/Verify/AbstractSimpleSpecs.lean#L853), [`handleInitDex_accepts_kyc_extension`](Percolator/Verify/AbstractSimpleSpecs.lean#L879), [`tokenTransferChecked_token2022_commit`](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1271), [`tokenTransferCheckedSigned_token2022_commit`](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1282) |
+| Token-2022 | [`handleInitDex_rejects_accounting_extensions`](Percolator/Verify/AbstractSimpleSpecs.lean#L827), [`handleInitDex_accepts_kyc_extension`](Percolator/Verify/AbstractSimpleSpecs.lean#L853), [`tokenTransferChecked_token2022_commit`](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1271), [`tokenTransferCheckedSigned_token2022_commit`](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1282) |
 
 **Scope notes on these specs** (carried over from before the reduction; the theorems are unchanged):
 
@@ -1470,14 +1470,14 @@ arithmetic premises).
 
 | Theorem | Statement |
 |---|---|
-| [`vault_request_withdraw_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L488) | `RequestWithdrawVault` commits for the receipt owner on an **open** vault portfolio (any legs, any `totalIm`, any trailing markets): the receipt queues the request and snapshots the exit cap `floor(req * (capital + totalLockedMm) / totalShares)` |
-| [`vault_request_matures_after_delay`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L648) | That step, then a wait of the delay, opens `WithdrawVault`'s timer gate |
-| [`vault_cancel_withdraw_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L669) | `CancelWithdrawVault` commits, clears the request and takes it off the pending total |
-| [`vault_cancel_and_rerequest_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L748) | Cancel, then a fresh request, as one `ExitTrace`. The receipt ends queuing exactly the new request |
+| [`vault_request_withdraw_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L438) | `RequestWithdrawVault` commits for the receipt owner on an **open** vault portfolio (any legs, any `totalIm`, any trailing markets): the receipt queues the request and snapshots the exit cap `floor(req * (capital + totalLockedMm) / totalShares)` |
+| [`vault_request_matures_after_delay`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L560) | That step, then a wait of the delay, opens `WithdrawVault`'s timer gate |
+| [`vault_cancel_withdraw_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L578) | `CancelWithdrawVault` commits, clears the request and takes it off the pending total |
+| [`vault_cancel_and_rerequest_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L629) | Cancel, then a fresh request, as one `ExitTrace`. The receipt ends queuing exactly the new request |
 
-- **The open-portfolio premise is [`Fresh`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L287)**: the handler's own
+- **The open-portfolio premise is [`Fresh`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L244)**: the handler's own
   leg scan (`scanPvPflPosPnlLoop`) passes on this chain at this slot. It is a premise at that helper's boundary, not a
-  proof of the per-leg margin checks. [`fresh_of_idle`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L325)
+  proof of the per-leg margin checks. [`fresh_of_idle`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L276)
   discharges it for a portfolio without active legs.
 - **No `WithdrawVault` has a forward theorem in this tree.** A positive payout needs the Core `WithdrawCollateral`
   CPI, which `defaultCpiHandler` rejects. The zero-payout, partial-burn `WithdrawVault` leg and the three-step

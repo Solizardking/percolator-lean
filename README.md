@@ -13,20 +13,20 @@ Companion programs provide quoting, pooled liquidity, oracles, incentives and vo
 
 ## What is proved, in one page
 
-The implementation is `13,098` lines of Lean. The proof stack is **`94` files and `38,879` lines** in
-[`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`10.7x` smaller). It
+The implementation is `13,098` lines of Lean. The proof stack is **`94` files and `39,325` lines** in
+[`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`10.6x` smaller). It
 is organised so that a person can audit it top-down:
 
 | Layer | Files | LOC | What it contains |
 |---|---:|---:|---|
-| **0. Compiled handler & kernel specs** | `31` | `17,189` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
+| **0. Compiled handler & kernel specs** | `31` | `17,024` | For all 21 Core handlers and most companion handlers: *a successful run passed these guards and made these writes* |
 | **1. Certified ELF bridges** | `15` | `2,097` | For each of the 12 `--certify` ELF targets: what a certified artifact would imply. Conditional |
-| **2. Core user promises** | `25` | `12,332` | A readable ledger model of Core with the user promises proved on it, compiled Core summaries, compiled backward safety (`#200`), two write-frame files (`#139`, `#178` / `#182`), forward existence of seven single Core transactions (Ops 7, 10, 13, 14, 16, 17, 19) and of the mode-1 reduce-only `Trade` (`#199`), the eight files that prove `WaveHandlers` for all 21 opcodes (`#200` G1) and the 21-opcode market-field frames (`#139`, `#178` / `#182`), and `MktInsStepLaw` / `MktBufStepLaw` across all 21 opcodes (`#206` row E / G5, `#220`) |
-| **3. Companion & 6-program promises** | `21` | `6,969` | LP exit games, companion promise bundles, a six-program composition model, the compiled `#200` / `#176` / `#206` / `#220` Stage 1 files (backward safety, matcher footprints, the eight-program rely-guarantee assembly, the compiled 6-program `OpContractAuto` per-opcode refinement with zero `coreRebalance`, exit queues), and the `#201` serialized-transaction insurance file |
+| **2. Core user promises** | `25` | `12,883` | A readable ledger model of Core with the user promises proved on it, compiled Core summaries, compiled backward safety (`#200`), two write-frame files (`#139`, `#178` / `#182`), forward existence of seven single Core transactions (Ops 7, 10, 13, 14, 16, 17, 19) and of the mode-1 reduce-only `Trade` (`#199`), the eight files that prove `WaveHandlers` for all 21 opcodes (`#200` G1) and the 21-opcode market-field frames (`#139`, `#178` / `#182`), and `MktInsStepLaw` / `MktBufStepLaw` across all 21 opcodes (`#206` row E / G5, `#220`) |
+| **3. Companion & 6-program promises** | `21` | `7,029` | LP exit games, companion promise bundles, a six-program composition model, the compiled `#200` / `#176` / `#206` / `#220` Stage 1 files (backward safety, matcher footprints, the eight-program rely-guarantee assembly, the compiled 6-program `OpContractAuto` per-opcode refinement with zero `coreRebalance`, exit queues), and the `#201` serialized-transaction insurance file |
 
 The remaining two files are the hygiene driver (`292` lines). The build-time audit in
-[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `9,502`
-theorems (`8,973` under `Percolator.Verify.` and `529` under `Percolator.Core.Kernels.Specs.`) depending only
+[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `9,495`
+theorems (`8,964` under `Percolator.Verify.` and `531` under `Percolator.Core.Kernels.Specs.`) depending only
 on `[propext, Classical.choice, Quot.sound]` (measured on this tree by `lake build --wfail Percolator
 Percolator.Verify.TypedHygieneCheck`, 823/823 jobs). Start reading at
 [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
@@ -215,7 +215,7 @@ The compiled share ledger is not shown to refine the model ledger, and five queu
 backward spec theorem; `CancelWithdrawVault` has an owner-signature theorem
 ([`pvCancel_requires_owner_signer`](Percolator/Verify/PromiseCompBackwardSafety.lean#L242)) ([`PROOFS.md` §4.5](PROOFS.md#45-companion-programs)).
 The request (on an open portfolio whose leg scan passes) and the cancel are shown to succeed
-([Exit queue (forward)](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L488)). No `WithdrawVault` is.
+([Exit queue (forward)](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L438)). No `WithdrawVault` is.
 
 ### 8. Insurance and buffer pools — `insurance_module.so`
 
@@ -258,10 +258,10 @@ mint the designated incentive token.
 collateral, vault shares, insurance capital or voting escrow.
 
 **Proof boundary (Compiled):**
-[Token CPI restricted to capped minting](Percolator/Verify/AbstractIncentivesSpecs.lean#L847) ·
-[Receipt authorization](Percolator/Verify/AbstractIncentivesSpecs.lean#L631) ·
+[Token CPI restricted to capped minting](Percolator/Verify/AbstractIncentivesSpecs.lean#L882) ·
+[Receipt authorization](Percolator/Verify/AbstractIncentivesSpecs.lean#L666) ·
 [Timelocked governance application](Percolator/Verify/AbstractIncentivesSpecs.lean#L348) ·
-[Global epoch cap (issuance model)](Percolator/Verify/AbstractIncentivesSpecs.lean#L1487).
+[Global epoch cap (issuance model)](Percolator/Verify/AbstractIncentivesSpecs.lean#L1522).
 
 ### 11. Voting escrow — `governance_module.so`
 
@@ -316,13 +316,13 @@ the portfolios. A matcher trade checked the taker's signature and the LP's deleg
 [Withdrawal](Percolator/Verify/AbstractVaultSpecsCollateral.lean#L381) ·
 [Direct trade](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L184) ·
 [Matcher authorization](Percolator/Verify/AbstractTradeAndLiqSpecs.lean#L842) ·
-[Account closure](Percolator/Verify/AbstractSimpleSpecs.lean#L514)
+[Account closure](Percolator/Verify/AbstractSimpleSpecs.lean#L505)
 
 **3. Can the market maker change my terms?** *(Model.)* Existing markets keep their fees, margin rates,
 movement and funding limits and authority keys across every model history. On compiled traces this is part of
 the conditional invariant theorem.
 [Frozen rules and authorities](Percolator/Verify/PromiseCoreConservation.lean#L208) ·
-[Market creation checks (Compiled)](Percolator/Verify/AbstractSimpleSpecs.lean#L839)
+[Market creation checks (Compiled)](Percolator/Verify/AbstractSimpleSpecs.lean#L813)
 
 **4. What price can I be charged?** *(Compiled.)* Checked matcher quotes carry the requested sequence, bounded
 quantity and a price that respects a nonzero signed limit. A zero limit sets no matcher price limit. Exact
@@ -474,7 +474,7 @@ needs a counterparty.
 per-pool cap and the only token CPI is the capped mint. Over registration and claim histories, total issuance
 fits each epoch's budget and the schedule. This is not a universal Solana mint-supply trace theorem.
 [Claim cap](Percolator/Verify/AbstractIncentivesSpecs.lean#L162) ·
-[Combined issuance](Percolator/Verify/AbstractIncentivesSpecs.lean#L1487) ·
+[Combined issuance](Percolator/Verify/AbstractIncentivesSpecs.lean#L1522) ·
 [Cumulative bound](Percolator/Verify/AbstractIncentivesSpecs.lean#L123) ·
 [Bundle](Percolator/Verify/PromiseGovernanceAndIncentives.lean#L219)
 
@@ -483,7 +483,7 @@ parameters behind a timelock while preserving epochs still accepting receipts. A
 A one-epoch delay can leave little notice; it does not guarantee time to unwind.
 [Timelock](Percolator/Verify/AbstractIncentivesSpecs.lean#L348) ·
 [Open epochs](Percolator/Verify/AbstractIncentivesSpecs.lean#L479) ·
-[Veto](Percolator/Verify/AbstractIncentivesSpecs.lean#L1144) ·
+[Veto](Percolator/Verify/AbstractIncentivesSpecs.lean#L1179) ·
 [Veto threshold](Percolator/Verify/AbstractGovernanceSpecs.lean#L137)
 
 **20. What happens to my voting tokens?** *(Compiled; Model for liveness.)* A vote keeps recorded principal and
@@ -657,10 +657,10 @@ Thirty `Promise*` files hold statements about compiled handlers that were added 
   open, given that the handler's own leg scan passes on that chain (a premise, discharged for a portfolio without active
   legs), and snapshots the exit cap. `CancelWithdrawVault` succeeds, a cancel can be followed by a fresh request, and
   waiting out the delay opens the timer gate. **No `WithdrawVault` has a forward theorem**: a positive payout needs the
-  Core CPI. [`vault_request_withdraw_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L488) ·
-  [`vault_request_matures_after_delay`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L648) ·
-  [`vault_cancel_withdraw_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L669) ·
-  [`vault_cancel_and_rerequest_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L748)
+  Core CPI. [`vault_request_withdraw_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L438) ·
+  [`vault_request_matures_after_delay`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L560) ·
+  [`vault_cancel_withdraw_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L578) ·
+  [`vault_cancel_and_rerequest_exists`](Percolator/Verify/PromiseVaultDelayedExitFwd.lean#L629)
 - **Forward certified-ELF headlines** *(Conditional)*. A handler success lifts to the checked ELF, given a
   `CheckedArtifact` and runtime obligations that nobody constructs (G6).
   [`routes_dispatch_ok`](Percolator/Verify/PromiseCertifiedForward.lean#L109) ·
@@ -704,8 +704,8 @@ seize or burn tokens. Nothing here proves withdrawal liveness while frozen or pr
 Token-2022 chain-trace theorem [`token2022_trace_custody`](Percolator/Verify/PromiseToken2022Trace.lean#L232) is
 conditional on the undischarged per-handler interface `Token2022HandlerPres`.
 
-- [Accounting-breaking extensions rejected](Percolator/Verify/AbstractSimpleSpecs.lean#L853)
-  and [KYC configuration accepted](Percolator/Verify/AbstractSimpleSpecs.lean#L879) (Compiled).
+- [Accounting-breaking extensions rejected](Percolator/Verify/AbstractSimpleSpecs.lean#L827)
+  and [KYC configuration accepted](Percolator/Verify/AbstractSimpleSpecs.lean#L853) (Compiled).
 - [Transfer syscall guard](Percolator/Verify/TypedToken2022Guard.lean#L122) and
   [Vault initialization step](Percolator/Verify/TypedToken2022Guard.lean#L365).
 - [Committed transfer](Percolator/Verify/AbstractToken2022VaultCpi.lean#L1271) and

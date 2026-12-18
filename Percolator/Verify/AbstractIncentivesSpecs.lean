@@ -515,6 +515,41 @@ theorem incentives_no_open_epoch_rewrite (input : Ptr) (s s' : SvmState) (hLo : 
       obtain ⟨current, rule⟩ :=
         graceWord_rule (x := rateOf (IncentiveConfig.read s (dataPtr cfg))) started rule2
       exact ⟨same ▸ Sched.apply_keeps_open_epoch one fits pos started current past open_ rule, fun _ => by rw [keptT]⟩
+section Apply
+variable {input : Ptr} {s s' : SvmState} {n : UInt64} {cfg prop applied target : AccountView}
+  {ix : LeanSVM.ByteSlice} {progId : Ptr} (hLo : 249 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
+  (h : handleApplyGovProposal input s = .ok () s') (hp : parseIxOnly input s = .ok (n, cfg, ix, progId) s)
+  (h1 : nextCursor cfg s = .ok prop s) (h2 : nextCursor prop s = .ok applied s)
+  (h3 : nextCursor applied s = .ok target s) (geo : ApplyGeometry cfg applied target)
+include hLo hHi h hp h1 h2 h3
+private theorem appliedGeo : Applied s s' cfg prop applied target progId := by
+  obtain ⟨-, _, _, _, _, _, _, _, hp', h1', h2', h3', res⟩ :=
+    incentives_applyGov_cpi_free_timelocked_and_schedule_immutable input s s' hLo hHi h
+  cases hp'.symm.trans hp
+  cases h1'.symm.trans h1
+  cases h2'.symm.trans h2
+  cases h3'.symm.trans h3
+  exact res
+include geo
+theorem Kit.apply_added_receiptProgram (kind : (GovProposal.read s (dataPtr prop)).actionKind = 0)
+    (validProp : SpanValid (dataPtr prop) GovProposal.size) (djCfg : spansDisjoint (dataPtr cfg)
+      IncentiveConfig.size (dataPtr prop) GovProposal.size) (djApplied : spansDisjoint (dataPtr applied)
+      AppliedProposal.size (dataPtr prop) GovProposal.size) (djTarget : spansDisjoint (dataPtr target)
+      IncentiveTarget.size (dataPtr prop) GovProposal.size) : (IncentiveTarget.read s'
+      (dataPtr target)).receiptProgram = (GovProposal.read s (dataPtr prop)).receiptProgram :=
+  ((appliedGeo hLo hHi h hp h1 h2 h3).2.2.2.2.2.2.2.2.2.2.2.2 geo).2.2.2.2.2.2.2.2.1 kind |>.2
+    validProp djCfg djApplied djTarget
+theorem Kit.apply_guard : 0 < (IncentiveConfig.read s (dataPtr cfg)).epochLenSlots.toNat ∧
+    (IncentiveConfig.read s (dataPtr cfg)).genesisSlot.toNat ≤ s.slot.toNat ∧ ((GovProposal.read s
+      (dataPtr prop)).actionKind = 0 → (IncentiveTarget.read s (dataPtr target)).magic = 0) ∧ ((GovProposal.read s
+      (dataPtr prop)).actionKind = 1 → GraceWord s cfg (IncentiveTarget.read s (dataPtr target)).pendingActivateEpoch) ∧
+    ((GovProposal.read s (dataPtr prop)).actionKind = 2 → GraceWord s cfg (IncentiveConfig.read s
+      (dataPtr cfg)).pendingMintActivateEpoch ∧ IncentiveTarget.read s' (dataPtr target) =
+      IncentiveTarget.read s (dataPtr target)) :=
+  let g := (appliedGeo hLo hHi h hp h1 h2 h3).2.2.2.2.2.2.2.2.2.2.2.2 geo
+  ⟨g.2.2.2.2.2.2.1, g.2.2.2.2.2.2.2.1, fun k => (g.2.2.2.2.2.2.2.2.1 k).1, g.2.2.2.2.2.2.2.2.2.1,
+    g.2.2.2.2.2.2.2.2.2.2⟩
+end Apply
 /-- A nonzero `forfeitPrev` needs a sixth account that signed and whose key is the receipt owner at `ownerKey`. -/
 abbrev ForfeitSigned (s : SvmState) (receipt : AccountView) (ownerKey : Ptr) (forfeitPrev : UInt8) : Prop :=
   forfeitPrev ≠ 0 → ∃ owner, nextCursor receipt s = .ok owner s ∧ s.readU8 (owner + ABI.accIsSignerOffset) ≠ 0 ∧
