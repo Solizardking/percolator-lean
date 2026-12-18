@@ -39,7 +39,7 @@ the theorems below.
 | **B. Core model and its promises** | [`PromiseCoreWorld`](Percolator/Verify/PromiseCoreWorld.lean), [`PromiseCoreConservation`](Percolator/Verify/PromiseCoreConservation.lean), [`PromiseCoreCustodyNi`](Percolator/Verify/PromiseCoreCustodyNi.lean), [`PromiseCoreFlatExit`](Percolator/Verify/PromiseCoreFlatExit.lean) | `863` | That [`CoreStep`](Percolator/Verify/PromiseCoreWorld.lean#L160) is a faithful abstraction of the handlers in A. **This is a human judgement: no refinement proof exists yet.** Then read the promise statements. |
 | **C. Compiled Core promises** | [`PromiseCoreOutageWindDown`](Percolator/Verify/PromiseCoreOutageWindDown.lean), [`PromiseCoreLiqAndAdl`](Percolator/Verify/PromiseCoreLiqAndAdl.lean), [`PromiseCoreMultiDex`](Percolator/Verify/PromiseCoreMultiDex.lean), [`PromiseCoreCompiledBridge`](Percolator/Verify/PromiseCoreCompiledBridge.lean) | `1,048` | Statements about the real handlers, each marked compiled, arithmetic or model in its docstring. |
 | **D. Handler and kernel specs** | `AbstractSimpleSpecs`, `AbstractVaultSpecs*`, `AbstractTradeAndLiqSpecs`, `AbstractKernelSpecs*` | `4,797` | Per-handler and per-kernel backward specs (§3, §4). |
-| **E. Chain composition** | [`TypedChainComposition`](Percolator/Verify/TypedChainComposition.lean), `PromiseCoreWaveHandlers*` (`8` files), [`PromiseCoreMktInsLaw`](Percolator/Verify/PromiseCoreMktInsLaw.lean) | `859` + `6,505` + `421` | [`TypedWorld`](Percolator/Verify/TypedChainComposition.lean#L276) (the assumption record), [`WaveHandlers`](Percolator/Verify/TypedChainComposition.lean#L407) (the per-handler interface), its proof [`core_wave_handlers`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1102), the 21-opcode field frames (`#139`, `#178` / `#182`), [`core_dispatch_mktInsStepLaw`](Percolator/Verify/PromiseCoreMktInsLaw.lean#L199), [`core_dispatch_mktBufStepLaw`](Percolator/Verify/PromiseCoreMktInsLaw.lean#L218), and the trace theorems. |
+| **E. Chain composition** | [`TypedChainComposition`](Percolator/Verify/TypedChainComposition.lean), `PromiseCoreWaveHandlers*` (`8` files), [`PromiseCoreMktInsLaw`](Percolator/Verify/PromiseCoreMktInsLaw.lean) | `859` + `6,450` + `421` | [`TypedWorld`](Percolator/Verify/TypedChainComposition.lean#L276) (the assumption record), [`WaveHandlers`](Percolator/Verify/TypedChainComposition.lean#L407) (the per-handler interface), its proof [`core_wave_handlers`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1054), the 21-opcode field frames (`#139`, `#178` / `#182`), [`core_dispatch_mktInsStepLaw`](Percolator/Verify/PromiseCoreMktInsLaw.lean#L199), [`core_dispatch_mktBufStepLaw`](Percolator/Verify/PromiseCoreMktInsLaw.lean#L218), and the trace theorems. |
 | **F. Certified ELF leaf** | [`TypedCertifiedCore`](Percolator/Verify/TypedCertifiedCore.lean), [`TypedCertifiedElfBridge`](Percolator/Verify/TypedCertifiedElfBridge.lean) | `502` | What a certified `percolator.so` would imply (§6). |
 | **G. Runtime model** | pinned `lean-svm` | — | Trusted. |
 
@@ -245,13 +245,13 @@ kernels in source.
   instruction data.
 - **Per-handler invariant preservation (`HandlerPres w op`): proved for all 21 opcodes** (`#200` G1).
   [`WaveHandlers`](Percolator/Verify/TypedChainComposition.lean#L407) bundles the 21 obligations and
-  [`core_wave_handlers`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1102) constructs it for every `TypedWorld`,
+  [`core_wave_handlers`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1054) constructs it for every `TypedWorld`,
   from [`simpleOpsPres`](Percolator/Verify/PromiseCoreWaveHandlersSimple.lean#L693) (ops 0, 2, 4, 5, 14, 16, 19, 22),
   [`vaultOpsPres`](Percolator/Verify/PromiseCoreWaveHandlersVault.lean#L414) (ops 6, 7, 8, 9, 21, 24, 25) and
-  [`tradeOpsPres`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1097)
+  [`tradeOpsPres`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1049)
   ([`refreshLeg_both`](Percolator/Verify/PromiseCoreWaveHandlersTrade.lean#L512),
   [`trade_both`](Percolator/Verify/PromiseCoreWaveHandlersTradeCore.lean#L1013),
-  [`liquidate_both`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1073),
+  [`liquidate_both`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1025),
   [`clearDeadLeg_both`](Percolator/Verify/PromiseCoreWaveHandlersTrade.lean#L1126),
   [`claimResolved_both`](Percolator/Verify/PromiseCoreWaveHandlersTrade.lean#L956),
   [`tradeWithMatcher_both`](Percolator/Verify/PromiseCoreWaveHandlersTradeMatcher.lean#L638), via `.pres`). Each is a backward
@@ -273,8 +273,8 @@ kernels in source.
   [`typedChainTrace_vault_never_insolvent`](Percolator/Verify/TypedChainComposition.lean#L617) and
   [`typedChainTrace_no_unauthorized_outflow`](Percolator/Verify/TypedChainComposition.lean#L622) take `WaveHandlers` and
   hold on compiled traces once it is passed
-  ([`core_compiled_trace_preserves_globalInv`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1223) and
-  [`core_compiled_trace_no_unauthorized_outflow`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1228) are the first
+  ([`core_compiled_trace_preserves_globalInv`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1168) and
+  [`core_compiled_trace_no_unauthorized_outflow`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1173) are the first
   and third without the argument); Agave traces also need
   [`VaultScopedTrace`](Percolator/Verify/TypedChainComposition.lean#L561) on outflow opcodes `7, 9, 12, 21, 25`, and on
   every matcher step `Token2022NoOwnerEscalation` for the matcher's CPI handler (the `matcherTx` case of
@@ -302,11 +302,11 @@ kernels in source.
   still a `Market` (`IsMktAcct`) — retirement is ruled out on all 20 opcodes other than 19 (`CloseAccount`) —
   keeping `markPrice`, `lastOracleSlot`, `kLong` and
   `kShort` unless the opcode is 4, including `Liquidate` in both modes
-  ([`core_dispatch_oracle_field_frame_21`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1191)), keeping
+  ([`core_dispatch_oracle_field_frame_21`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1136)), keeping
   `cumBadDebtPaid` unless it is 13 or a mode-0 `Liquidate` with `ix[1] ≠ 1`
-  ([`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_21`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1203)),
+  ([`core_dispatch_nonbankrupt_preserves_cumBadDebtPaid_21`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1148)),
   and keeping `buffer` unless it is 13, 16, 17, 24, 25 or a mode-0 `Liquidate` with `ix[1] ≠ 1`
-  ([`core_dispatch_nonbankrupt_preserves_buffer_21`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1214));
+  ([`core_dispatch_nonbankrupt_preserves_buffer_21`](Percolator/Verify/PromiseCoreWaveHandlersLiq.lean#L1159));
   mode-1 `Liquidate` takeover is covered in all three. Assumed: `AgaveTxBounds`, `w.Inv c`, `CpiPolicyAgave`,
   `Token2022NoOwnerEscalation`, `ExtendedSignerOk` and `w.TxVaultScope`.
 

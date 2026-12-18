@@ -36,8 +36,7 @@ theorem debit_dm {d m p i sub cur : UInt64} (pf : PFrame d m p) (hi : i.toNat < 
       H'.totalLockedMm.toNat + L.lockedMm.toNat = H.totalLockedMm.toNat + L'.lockedMm.toNat := by
   have f := pf.leg hi
   unfold debitLegRaw at h
-  ctx_peel_step h
-  ctx_peel_step h
+  iterate 2 ctx_peel_step h
   have e1 := storeU64_sp hk
   split at h
   case' isTrue =>
@@ -47,8 +46,7 @@ theorem debit_dm {d m p i sub cur : UInt64} (pf : PFrame d m p) (hi : i.toNat < 
     have e1 := (kSubU64At_sp hk).trans e1
   all_goals
     obtain ⟨newMm, newIm, -, -, c2, lf, -⟩ := syncLegMargins_spec pf hi cur _ _ c.rd c.rm c.rh c.rl (hSp.of_sp_eq e1) h
-    exact ⟨_, _, _, c.trans c2, ⟨rfl, id, fun ⟨a1, a2, a3, a4, a5, a6⟩ => ⟨a1, a2, a3, a4, a5, a6⟩, rfl,
-      .ofEq rfl, fun _ => .ofEq rfl, .refl _⟩, rfl, rfl, lf.2⟩
+    exact ⟨_, _, _, c.trans c2, ⟨rfl, id, id, rfl, .ofEq rfl, fun _ => .ofEq rfl, .refl _⟩, rfl, rfl, lf.2⟩
 private theorem tailK_ret {d m p slot cur pp r0 r : UInt64} {s s' : SvmState}
     (h : tailK d m p slot cur pp r0 s = .ok r s') : r = r0 := by
   unfold tailK at h
@@ -60,15 +58,14 @@ private theorem finK_ret {d m p slot cur kSide pp r0 r : UInt64} {s s' : SvmStat
   exact tailK_ret h
 private theorem zRb {x t : UInt64} : (lockRebal 0 x 0 t).2.1 = 0 ∧ (lockRebal 0 x 0 t).1 = 0 := by
   unfold lockRebal minU
-  rw [ite_eq_right (UInt64.not_lt.mpr UInt64.zero_le)]
-  split
-  all_goals simp [UInt64.not_lt.mpr UInt64.zero_le]
+  simp [UInt64.not_lt.mpr UInt64.zero_le]
 private theorem finK_zero_cap {d m p i cur kSide sf r : UInt64} (pf : PFrame d m p) (hi : i.toNat < 8)
-    {s s' : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
-    (c : Ctx s s d m p (legPtrAt p i) D M H L) (hSp : StackRoom s 40)
-    (h : finK d m p i cur kSide 0 sf s = .ok r s') (hCap : H.capital = 0) (hLk : L.lockedMm = 0) :
+    {s s' : SvmState} (hSp : StackRoom s 40) (h : finK d m p i cur kSide 0 sf s = .ok r s')
+    (hCap : (PortfolioHeader.read s p).capital = 0) (hLk : (Leg.read s (legPtrAt p i)).lockedMm = 0) :
     (PortfolioHeader.read s' p).capital = 0 ∧ (Leg.read s' (legPtrAt p i)).lockedMm = 0 := by
   have f := pf.leg hi
+  have c : Ctx s s d m p (legPtrAt p i) (Dex.read s d) (Market.read s m) (PortfolioHeader.read s p)
+      (Leg.read s (legPtrAt p i)) := Ctx.init
   unfold finK tailK at h
   ctx_peel_step h
   have sp1 := storeU64_sp (show storeU64 _ _ _ _ = .ok () _ from hk)
@@ -80,11 +77,13 @@ private theorem finK_zero_cap {d m p i cur kSide sf r : UInt64} (pf : PFrame d m
   obtain ⟨-, rfl⟩ := (pure_ok_iff ..).mp hRet
   obtain ⟨newMm, newIm, -, -, c2, -⟩ := syncLegMargins_spec pf hi cur _ _ c.rd c.rm c.rh c.rl
     (StackRoom.of_sp_eq (StackRoom.of_sp_eq hSp sp1) sp2) hSync
-  have ⟨h1, h2⟩ : (lockRebal L.lockedMm newMm H.capital H.totalLockedMm).2.1 = 0 ∧
-      (lockRebal L.lockedMm newMm H.capital H.totalLockedMm).1 = 0 := by
+  have hrb : (lockRebal (Leg.read s (legPtrAt p i)).lockedMm newMm (PortfolioHeader.read s p).capital
+      (PortfolioHeader.read s p).totalLockedMm).2.1 = 0 ∧
+      (lockRebal (Leg.read s (legPtrAt p i)).lockedMm newMm (PortfolioHeader.read s p).capital
+        (PortfolioHeader.read s p).totalLockedMm).1 = 0 := by
     rw [hLk, hCap]
     exact zRb
-  exact ⟨(congrArg PortfolioHeader.capital c2.rh).trans h1, (congrArg Leg.lockedMm c2.rl).trans h2⟩
+  exact ⟨(congrArg PortfolioHeader.capital c2.rh).trans hrb.1, (congrArg Leg.lockedMm c2.rl).trans hrb.2⟩
 private theorem settle_shortfall_zero_cap {d m p i cur sf : UInt64} {ab : Bool} (pf : PFrame d m p)
     (hi : i.toNat < 8) {s s' : SvmState} (hSp : StackRoom s 56)
     (h : settleAndRefreshLeg d m p i cur ab s = .ok sf s') (hsf : sf ≠ 0) :
@@ -120,8 +119,8 @@ private theorem settle_shortfall_zero_cap {d m p i cur sf : UInt64} {ab : Bool} 
             · simp only [minU, hlt, ↓reduceIte, UInt64.sub_self] at rx2
               exact absurd (rx2.trans (by grind)) hnz
             · simpa only [minU, hlt, ↓reduceIte, UInt64.sub_self] using rx1
-          exact finK_zero_cap pf hi ⟨cC.rd, cC.rm, cC.rh, cC.rl, MemStackOr.refl _ _⟩
-            (spC.mono (by decide)) (hx1 ▸ hF) (hH1 ▸ (hZero hnz).1) (hL1 ▸ (hZero hnz).2)
+          exact finK_zero_cap pf hi (spC.mono (by decide)) (hx1 ▸ hF) (cC.rh ▸ hH1 ▸ (hZero hnz).1)
+            (cC.rl ▸ hL1 ▸ (hZero hnz).2)
         have c1 := cA.trans cB
         by_cases hPosSf : sf' > 0
         · simp only [hPosSf, ↓reduceIte] at h
@@ -340,45 +339,47 @@ theorem liq_entry {hCpi : VerifyCpiHandler} (hB : AgaveTxBounds c metas signers 
   svm_symexec run using [ta_priv% checkDexMarketPortfolio,
     Percolator.Core.Kernels.checkDexVaultAndMint, Percolator.Core.Kernels.checkTokenProg]
   let b3 : TxSlotBundle c metas signers ix w.progId 3 := view3 hB b nd
-  have hOwnP : readPubkey (b3.sPreCpi hCpi) b3.progIdPtr = w.progId :=
-    (b3.sPreCpi_readPubkey hCpi _).trans b3.lift_progId
   have nd3 : ∀ i, b3.nonDup i = true := fun _ => rfl
   have acct (i : Fin 3) {sz : UInt64} {magic : UInt32}
       (hO : accOwner (b3.sPreCpi hCpi) (b3.slotPtr i.val) = readPubkey (b3.sPreCpi hCpi) b3.progIdPtr)
       (hLn : (b3.sPreCpi hCpi).readU64 (b3.slotPtr i.val + ABI.accDataLenOffset) = sz)
       (hMg : (b3.sPreCpi hCpi).readU32 (b3.dataPtr i.val) = magic) (h4 : 4 ≤ sz.toNat := by decide) :=
-    b3.unpack_owned_magic_slot_of_agree (s := b3.sPreCpi hCpi) (nd3 i) h4 (fun _ _ => rfl) (hO.trans hOwnP) hLn hMg
+    b3.unpack_owned_magic_slot_of_agree (s := b3.sPreCpi hCpi) (nd3 i) h4 (fun _ _ => rfl)
+      (hO.trans ((b3.sPreCpi_readPubkey hCpi _).trans b3.lift_progId)) hLn hMg
   obtain ⟨d, hd, od, sd, md, vd⟩ := acct 0 howned howned_1 howned_2
   obtain ⟨m, hm, om, sm, mm, vm⟩ := acct 1 howned_3 howned_1_1 howned_2_1
   obtain ⟨p, hp, op, sp, mp, vp⟩ := acct 2 howned_4 howned_1_2 howned_2_2
-  have wr3 (i : Fin 3) : metaIsWritable metas (b3.key i) = true :=
-    (b3.slot_info (nd3 i)).2.2.2.2.2.2.2.2.1.mp (by
-      rcases i with ⟨_ | _ | _ | n, hn⟩
-      all_goals first | assumption | omega)
-  have pf : PFrame (b3.dataPtr 0) (b3.dataPtr 1) (b3.dataPtr 2) := ⟨vd, vm, vp,
-    b3.lift_disj_data (by decide) (nd3 0) (nd3 1) (acctFit b3 hd sd) (acctFit b3 hm sm),
-    b3.lift_disj_data (by decide) (nd3 0) (nd3 2) (acctFit b3 hd sd) (acctFit b3 hp sp),
-    b3.lift_disj_data (by decide) (nd3 1) (nd3 2) (acctFit b3 hm sm) (acctFit b3 hp sp)⟩
+  have wr3 (i : Fin 3) : metaIsWritable metas (b3.key i) = true := (b3.slot_info (nd3 i)).2.2.2.2.2.2.2.2.1.mp (by
+    rcases i with ⟨_ | _ | _ | n, hn⟩
+    all_goals first | assumption | omega)
+  have dj (i j : Fin 3) (ne : i ≠ j) {a1 a2 : ChainAcct} {s1 s2 : UInt64}
+      (h1 : c.accts (b3.key i) = some a1) (h2 : c.accts (b3.key j) = some a2)
+      (e1 : a1.data.size = s1.toNat) (e2 : a2.data.size = s2.toNat) :=
+    b3.lift_disj_data ne (nd3 i) (nd3 j) (acctFit b3 h1 e1) (acctFit b3 h2 e2)
+  have pf : PFrame (b3.dataPtr 0) (b3.dataPtr 1) (b3.dataPtr 2) :=
+    ⟨vd, vm, vp, dj 0 1 (by decide) hd hm sd sm, dj 0 2 (by decide) hd hp sd sp, dj 1 2 (by decide) hm hp sm sp⟩
   have E : DmpEntry w b3 hCpi := by
     refine ⟨pf, fun x _ => congrFun (b3.sPreCpi_mem hCpi) x, fun {i x} hi hx => ?_,
       fun {R} hR => dmpStep hR hInv nd3 wr3 hd hm hp ⟨od, sd, md⟩ ⟨om, sm, mm⟩ ⟨op, sp, mp⟩⟩
-    have leg (h : inSpan (legPtrAt (b3.dataPtr 2) i) Leg.size x) : b3.inDirtyDataSlots [0, 1, 2] x :=
-      slotDirty b3 (nd3 2) (by decide) (acctFit b3 hp sp)
-        (legLayout.elemSpan_sub_totalSpan vp hi ((legLayout_ptr _ i).symm ▸ h))
+    have sdOf (j : Fin 3) (hj : j.val ∈ [0, 1, 2]) {sz : UInt64} {a : ChainAcct} (ha : c.accts (b3.key j) = some a)
+        (hs : a.data.size = sz.toNat) (h : inSpan (b3.dataPtr j.val) sz x) :=
+      slotDirty b3 (nd3 j) hj (acctFit b3 ha hs) h
+    have leg (h : inSpan (legPtrAt (b3.dataPtr 2) i) Leg.size x) :=
+      sdOf 2 (by decide) hp sp (legLayout.elemSpan_sub_totalSpan vp hi ((legLayout_ptr _ i).symm ▸ h))
     rcases hx with (h | h | h | h) | h
-    · exact slotDirty b3 (nd3 0) (by decide) (acctFit b3 hd sd) (inFieldSpans_inSpan vd (by decide) h)
-    · exact slotDirty b3 (nd3 1) (by decide) (acctFit b3 hm sm) (inFieldSpans_inSpan vm (by decide) h)
-    · exact slotDirty b3 (nd3 2) (by decide) (acctFit b3 hp sp) (inFieldSpans_inSpan vp (by decide) h)
+    · exact sdOf 0 (by decide) hd sd (inFieldSpans_inSpan vd (by decide) h)
+    · exact sdOf 1 (by decide) hm sm (inFieldSpans_inSpan vm (by decide) h)
+    · exact sdOf 2 (by decide) hp sp (inFieldSpans_inSpan vp (by decide) h)
     · exact leg (inFieldSpans_inSpan (pf.leg hi).vl (by decide) h)
     · exact leg h
   have hn : (b.sPreCpi hCpi).readU64 ACC_MEM_LO = .ofNat metas.length :=
     (b.validInputWithCpi hCpi).numAccsEq.trans (congrArg UInt64.ofNat (txAccSpecs_length ..))
   have ht := ((AbstractVaultSpecs.kernel_checkToken_iff ..).mp hcheckTokenOr2022ProgWithErr).1
-  have rd := AbstractToken2022VaultCpi.readCpi (hCpi := hCpi) Dex.read b (b.dataPtr 0)
   have key (i : Fin 7) := AbstractToken2022VaultCpi.keyAt (hCpi := hCpi) b i (nd i)
   exact ⟨⟨E, ⟨d, hd, od, sd, md⟩, ⟨m, hm, om, sm, mm⟩, ⟨p, hp, op, sp, mp⟩, fun i hi => wr3 ⟨i.val, by omega⟩,
-    ht.imp (fun h => (key 6).symm.trans h) (fun h => (key 6).symm.trans h),
-    (key 5).symm.trans (hkey_3.trans (congrArg Dex.vaultPda rd)),
+    ht.imp ((key 6).symm.trans ·) ((key 6).symm.trans ·),
+    (key 5).symm.trans (hkey_3.trans (congrArg Dex.vaultPda (AbstractToken2022VaultCpi.readCpi (hCpi := hCpi) Dex.read b
+      (b.dataPtr 0)))),
     ((b.sPreCpi_readPubkey hCpi _).trans (ConstructiveChainAuto.slotFacts b (by decide) (nd 5)).owner).symm.trans
       (hkey_5.trans (key 6))⟩, _, by
       rw [← hn, ← mode_byte hB b hCpi]
@@ -386,6 +387,28 @@ theorem liq_entry {hCpi : VerifyCpiHandler} (hB : AgaveTxBounds c metas signers 
 end Entry
 section Body
 variable {w : TypedWorld} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
+local macro "peel_step_rt " v:ident "," st:ident "," k:ident "," k0:ident "," rm:term "," rt:ident "," h:ident ","
+    sp:term "," rtf:term : tactic => `(tactic| (
+  obtain ⟨$v, $st, hk, $h⟩ := (bind_ok_iff ..).mp $h
+  have $k := ($k0).trans ($sp (stepRoom $k0 $rm _) hk)
+  have $rt := ($rt).trans ($rtf hk)))
+private theorem ctx_step {α : Type} {d m p lp : Ptr} (f : Frame d m p lp) {m0 : SolanaM α}
+    {k : α → SolanaM Unit} {s0 s sPost : SvmState} {D : Dex} {M : Market} {H : PortfolioHeader} {L : Leg}
+    {N kN : Nat} {P : α → Prop} (c : Ctx s0 s d m p lp D M H L) (room : StackRoom s N) (hle : 8 ≤ N := by decide)
+    (sp : ∀ {r s'}, StackRoom s 8 → m0 s = .ok r s' → P r ∧ StepOK s s' kN) (h : (m0 >>= k) s = .ok () sPost)
+    (hk : kN ≤ 8 := by decide) :
+    ∃ r s', P r ∧ Ctx s0 s' d m p lp D M H L ∧ StackRoom s' (N - 8) ∧ k r s' = .ok () sPost := by
+  obtain ⟨r, s', hm, hf⟩ := (bind_ok_iff ..).mp h
+  obtain ⟨hp, st⟩ := sp (room.mono hle) hm
+  exact ⟨r, s', hp, c.stackOnly f st.2.1, stepRoom st room (N - 8) (by omega), hf⟩
+set_option hygiene false in
+local macro "peel_sp " h:ident "," r:ident "," sp:term : tactic => `(tactic| (
+  ctx_peel_step $h
+  have $r := StackRoom.of_sp_eq $r ($sp hk)))
+set_option hygiene false in
+local macro "peel_sp_rt " h:ident "," r:ident "," rt:ident "," sp:term "," rtf:term : tactic => `(tactic| (
+  peel_sp $h, $r, $sp
+  have $rt := ($rt).trans ($rtf hk)))
 /-- **Opcode 12: the one symbolic execution, both modes.** A successful `handleLiquidate` gives the seven-slot
     bundle, `LiqEntry` and `LiqOut`: the typed state at the mode fork when the capped fee is zero, or at the fee
     transfer otherwise, each with what the mode fork does afterwards (`LiqTail`). -/
@@ -400,19 +423,15 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
   simp -zeta only [pure_bind] at run
   obtain ⟨En, reqQty, run⟩ := liq_entry hB hInv b nd run
   generalize byteArrayRead ix 1 = mode at run ⊢
-  have stable : ((mode == 1) || (mode == 1)) = true → (mode == 0) = false := by
-    rw [Bool.or_self, beq_iff_eq]
-    rintro rfl
-    rfl
+  have stable : ((mode == 1) || (mode == 1)) = true → (mode == 0) = false :=
+    fun h => beq_iff_eq.mp (Bool.or_self _ ▸ h) ▸ rfl
   refine ⟨b, nd, En, ?_⟩
   have E := En.dmp
   have pf := E.frame
   generalize hdP : AccountView.dataPtr (TxSlotBundle.slotPtr b 0) = dP at run
   generalize hmP : AccountView.dataPtr (TxSlotBundle.slotPtr b 1) = mP at run
   generalize hpP : AccountView.dataPtr (TxSlotBundle.slotPtr b 2) = pP at run
-  have pf' : PFrame dP mP pP := by
-    subst hdP hmP hpP
-    exact pf
+  have pf' : PFrame dP mP pP := hdP ▸ hmP ▸ hpP ▸ pf
   svm_symexec run 2
   peel run with slot clockPost hClock
   have ⟨cf, cs⟩ := getClockSlot_foot (show 40 ≤ STACK_MEM_HI.toNat by decide) hClock
@@ -430,32 +449,22 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
   generalize hL : Leg.read b.sPre (legPtrAt pP slotIdx) = L0 at c0
   have act : L0.active ≠ 0 := c0.rl ▸ FirstRes.active hfindLegLoop_1 hlt
   obtain ⟨shortfall, settled, hSettle, run⟩ := (bind_ok_iff ..).mp run
-  have ss := (settleAndRefreshLeg_foot hlt (Nat.le_trans (show 96 ≤ STACK_MEM_HI.toNat - 40 by decide) cs.1)
-    hSettle).2
-  have act0 : (Market.read b.sPre mP).status = STATUS_ACTIVE := by
-    rw [← ((Ctx.init (s := b.sPre) (d := dP) (m := mP) (p := pP) (lp := legPtrAt pP slotIdx)).stackOnly f E.still).rm]
-    exact ‹_ = STATUS_ACTIVE›
+  have spRoom : StackRoom clockPost 96 := ⟨Nat.le_trans (show 96 ≤ STACK_MEM_HI.toNat - 40 by decide) cs.1, cs.2⟩
+  have ⟨s1, s2⟩ := (settleAndRefreshLeg_foot hlt spRoom.1 hSettle).2
+  have act0 : (Market.read b.sPre mP).status = STATUS_ACTIVE :=
+    (congrArg Market.status ((Ctx.init (s := b.sPre) (d := dP) (m := mP) (p := pP)
+      (lp := legPtrAt pP slotIdx)).stackOnly f E.still).rm).symm.trans ‹_ = STATUS_ACTIVE›
   obtain ⟨D1, M1, H1, L1, c1, dm, hp1, i3, bal⟩ := settle_dm
     (ok := fun k => k = .pnl ∨ k = .loser ∨ ((mode == 1) = false ∧ k = .badDebt)) pf' hi c0 act
-    ⟨Nat.le_trans (show 56 ≤ STACK_MEM_HI.toNat - 40 by decide) cs.1, cs.2⟩ hSettle stable
-    (.inl (fun e => absurd (act0.symm.trans e) (by decide)))
-    (.inl rfl) (.inr (.inl rfl)) fun h0 => .inr (.inr ⟨by
-      rw [beq_iff_eq] at h0
-      rw [h0]
-      decide, rfl⟩)
-  have hSfZero : shortfall ≠ 0 → (PortfolioHeader.read settled pP).capital = 0 ∧
-      (Leg.read settled (legPtrAt pP slotIdx)).lockedMm = 0 :=
-    settle_shortfall_zero_cap pf' hi ⟨Nat.le_trans (show 56 ≤ STACK_MEM_HI.toNat - 40 by decide) cs.1, cs.2⟩ hSettle
+    (spRoom.mono (by decide)) hSettle stable (.inl (fun e => absurd (act0.symm.trans e) (by decide)))
+    (.inl rfl) (.inr (.inl rfl)) fun h0 => .inr (.inr ⟨beq_iff_eq.mp h0 ▸ by decide, rfl⟩)
+  have hSfZero := settle_shortfall_zero_cap pf' hi (spRoom.mono (by decide)) hSettle
   have rt := rt.trans (settleAndRefreshLeg_rt hSettle)
   have live1 : M1.status ≠ STATUS_RESOLVED := fun e => absurd (act0.symm.trans (dm.ins.st.mp e)) (by decide)
-  have hM1 : M1.status = STATUS_ACTIVE ∨ M1.status = STATUS_WINDDOWN := by
-    rcases (dm.bufRel (act0 ▸ by decide)).mono with (e | ⟨_, hw⟩) | ⟨_, hr⟩
-    · exact .inl (e.trans act0)
-    · exact .inr hw
-    · exact absurd hr live1
+  have hM1 : M1.status = STATUS_ACTIVE ∨ M1.status = STATUS_WINDDOWN :=
+    (dm.bufRel (act0 ▸ by decide)).mono.elim (Or.imp (·.trans act0) (·.2)) fun ⟨_, hr⟩ => absurd hr live1
   have big : 100000 ≤ STACK_MEM_HI.toNat := by decide
   have s0 : STACK_MEM_HI.toNat - 40 ≤ clockPost.stackSp.toNat := cs.1
-  obtain ⟨s1, s2⟩ := ss
   have s3 : clockPost.stackSp.toNat ≤ STACK_MEM_HI.toNat := cs.2
   have up : settled.stackSp.toNat ≤ STACK_MEM_HI.toNat := by omega
   svm_symexec run 5
@@ -489,13 +498,9 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
     obtain ⟨closeEff, s1, hk, run⟩ := (bind_ok_iff ..).mp run
     have k1 := (effQtyCeil_spec ⟨by omega, upL⟩ hk).2
     have rt := rt.trans (effQtyCeil_rt hk)
-    obtain ⟨notional, s2, hk, run⟩ := (bind_ok_iff ..).mp run
-    have k2 := k1.trans (mulDiv64Ceil_step (stepRoom k1 roomL 8) hk).2.2
-    have rt := rt.trans (mulDiv64Ceil_rt hk)
+    peel_step_rt notional, s2, k2, k1, roomL, rt, run, (fun r h => (mulDiv64Ceil_step r h).2.2), mulDiv64Ceil_rt
     svm_symexec run 1
-    obtain ⟨maxFee, s3, hk, run⟩ := (bind_ok_iff ..).mp run
-    have k3 := k2.trans (mulDiv64_step (stepRoom k2 roomL 8) hk).2.2
-    have rt := rt.trans (mulDiv64_rt hk)
+    peel_step_rt maxFee, s3, k3, k2, roomL, rt, run, (fun r h => (mulDiv64_step r h).2.2), mulDiv64_rt
     generalize hfee : (if maxFee < freeCap + lockV then maxFee else freeCap + lockV) = fee at run
     extract_lets isLong postAvail jpD jpM feeFree feeLock jpX jpL at run
     generalize hK : (fun __r : Unit => if fee > 0 then _ else jpM ()) = K at run
@@ -507,67 +512,53 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
             takeover b shortfall mid cur raw fc slotIdx side sC = .ok () sPost) := by
       have live : M0.status ≠ STATUS_RESOLVED := hM0.elim (· ▸ by decide) (· ▸ by decide)
       have fin {s : SvmState} {M : Market} (c : Ctx s0 s dP mP pP (legPtrAt pP slotIdx) D M Hc Lc)
-          (dm : DM (fun k => k = .pnl ∨ k = .loser ∨ k = .badDebt) false false D D M0 M) (room : StackRoom s 40)
+          (dm : DM (fun k => k = .pnl ∨ k = .loser ∨ .badDebt = k) false false D D M0 M) (room : StackRoom s 40)
           (h : (debitLegRaw mP pP slotIdx rawClose slot >>= fun _ => freeLegIfEmpty pP slotIdx) s = .ok () sPost) :
           TailOut dP mP pP slotIdx s0 D M0 Hc Lc sPost := by
         obtain ⟨_, sK, hDebit, hFree⟩ := (bind_ok_iff ..).mp h
         obtain ⟨M', H', L', cD, dmD, hpD, actD, lkD⟩ := debit_dm pf' hi c room hDebit
-        exact ⟨sK, M', H', L', cD, dm.trans dmD, hpD, actD, lkD, hFree⟩
+        exact ⟨sK, M', H', L', cD, (dm.mono fun _ hk => hk.imp_right (·.imp_right Eq.symm)).trans dmD,
+          hpD, actD, lkD, hFree⟩
       simp -zeta +zetaDelta only at h
       rcases ifRun h with ⟨m1, h⟩ | ⟨m0, h⟩
       · subst hdP hmP hpP
         exact .inr ⟨m1, _, _, _, _, _, _, h⟩
-      have m0 : (mode == 1) = false := Bool.eq_false_iff.mpr m0
-      refine .inl ⟨m0, ?_⟩
-      have dm0 : DM (fun k => k = .pnl ∨ k = .loser ∨ k = .badDebt) false false D D M0 M0 := .refl
+      refine .inl ⟨Bool.eq_false_iff.mpr m0, ?_⟩
+      have dm0 : DM (fun k => k = .pnl ∨ k = .loser ∨ .badDebt = k) false false D D M0 M0 := .refl
       ctx_peel_step h
       rcases ifRun h with ⟨-, h⟩ | ⟨hNW, h⟩
       case' inl => have room := room.mono (show 64 ≤ 128 by decide)
       case' inr =>
         have actM0 : M0.status = STATUS_ACTIVE := hM0.resolve_right fun hw => hNW (by simpa [c.rm] using hw)
+        have adl {s : SvmState} {Mx : Market} {oi raw : UInt64} {N : Nat} {k : UInt64 → SolanaM Unit}
+            (c : Ctx s0 s dP mP pP (legPtrAt pP slotIdx) D Mx Hc Lc) (rm : StackRoom s N) (hle : 8 ≤ N := by decide)
+            (h : (deriveAdlU64 oi raw >>= k) s = .ok () sPost) :=
+          ctx_step f c rm hle (fun r h => (deriveAdlU64_spec r h).2) h
         ctx_peel h
-        obtain ⟨effProp, t1, hk, h⟩ := (bind_ok_iff ..).mp h
-        have st := (proportionalOiForRawU64_spec (room.mono (by decide)) hk).2
-        have c := c.stackOnly f st.2.1
-        have room := stepRoom st room 120
+        obtain ⟨effProp, _, -, c, room, h⟩ := ctx_step f c room (by decide)
+          (fun r h => ⟨trivial, (proportionalOiForRawU64_spec r h).2⟩) h
         ctx_peel h
-        obtain ⟨a1, t2, hk, h⟩ := (bind_ok_iff ..).mp h
-        have st := (deriveAdlU64_spec (room.mono (by decide)) hk).2.2
-        have c := c.stackOnly f st.2.1
-        have room := stepRoom st room 112
-        obtain ⟨a2, t3, hk, h⟩ := (bind_ok_iff ..).mp h
-        have st := (deriveAdlU64_spec (room.mono (by decide)) hk).2.2
-        have c := c.stackOnly f st.2.1
-        have room := stepRoom st room 104
+        obtain ⟨_, _, -, c, room, h⟩ := adl c room (by decide) h
+        obtain ⟨_, _, -, c, room, h⟩ := adl c room (by decide) h
         rcases ifRun h with ⟨-, h⟩ | ⟨-, h⟩
         case' inl =>
-          ctx_peel_step h
-          have room := (StackRoom.of_sp_eq room (storeU8_sp hk)).mono (show 64 ≤ 104 by decide)
+          peel_sp h, room, storeU8_sp
+          have room := room.mono (show 64 ≤ 104 by decide)
           obtain ⟨M2, c, dm0⟩ : ∃ M2, Ctx s0 _ dP mP pP (legPtrAt pP slotIdx) D M2 Hc Lc ∧
-              DM (fun k => k = .pnl ∨ k = .loser ∨ k = .badDebt) false false D D M0 M2 :=
+              DM (fun k => k = .pnl ∨ k = .loser ∨ .badDebt = k) false false D D M0 M2 :=
             ⟨_, c, rfl, id, fun ⟨a1, a2, a3, a4, a5, _⟩ => ⟨a1, a2, a3, a4, a5, fun e => absurd e
               (show STATUS_WINDDOWN ≠ STATUS_RESOLVED by decide)⟩, rfl, .setStatus live (by decide),
               fun _ => ⟨fun h => absurd h live, .inl (.inr ⟨actM0, rfl⟩), rfl,
-                fun _ => ⟨Nat.le_refl _, ((congrArg (M0.cumBadDebtPaid + ·)
-                  (UInt64.sub_self M0.buffer)).trans (UInt64.add_zero _)).symm⟩,
+                fun _ => ⟨Nat.le_refl _, ((congrArg (M0.cumBadDebtPaid + ·) (UInt64.sub_self M0.buffer)).trans
+                  (UInt64.add_zero _)).symm⟩,
                 fun e => absurd (show STATUS_WINDDOWN = STATUS_RESOLVED from e) (by decide)⟩, .refl _⟩
         case inr =>
           ctx_peel_step h
-          iterate 4
-            ctx_peel_step h
-            have room := StackRoom.of_sp_eq room (storeU64_sp hk)
-          obtain ⟨x1, u1, hk, h⟩ := (bind_ok_iff ..).mp h
-          obtain ⟨-, le1, st⟩ := deriveAdlU64_spec (room.mono (by decide)) hk
-          have c := c.stackOnly f st.2.1
-          have room := stepRoom st room 96
-          ctx_peel_step h
-          have room := StackRoom.of_sp_eq room (storeU64_sp hk)
-          obtain ⟨x2, u2, hk, h⟩ := (bind_ok_iff ..).mp h
-          obtain ⟨-, le2, st⟩ := deriveAdlU64_spec (room.mono (by decide)) hk
-          have c := c.stackOnly f st.2.1
-          have room := stepRoom st room 88
-          ctx_peel_step h
-          have room := StackRoom.of_sp_eq room (storeU64_sp hk)
+          iterate 4 peel_sp h, room, storeU64_sp
+          obtain ⟨_, _, le1, c, room, h⟩ := adl c room (by decide) h
+          peel_sp h, room, storeU64_sp
+          obtain ⟨_, _, le2, c, room, h⟩ := adl c room (by decide) h
+          peel_sp h, room, storeU64_sp
           exact fin c ⟨rfl, id, fun ⟨_, _, a3, a4, a5, a6⟩ => ⟨UInt64.le_iff_toNat_le.mpr (c_adl_one ▸ le1),
             UInt64.le_iff_toNat_le.mpr (c_adl_one ▸ le2), a3, a4, a5, a6⟩, rfl, .ofEq rfl, fun _ => .ofEq rfl,
             .refl _⟩ (room.mono (by decide)) h
@@ -576,11 +567,11 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
         all_goals
           obtain ⟨_, s5, hClose, h⟩ := (bind_ok_iff ..).mp h
           obtain ⟨-, r1, r2⟩ := closeSingleLegSide_foot (Nat.le_trans (by decide) room.1) hClose
-          obtain ⟨M3, c, relC⟩ := close_rel f c (room.mono (by decide)) hClose (by
-            first | exact .inl rfl | exact .inr rfl)
+          obtain ⟨M3, c, relC⟩ := close_rel f c (room.mono (by decide)) hClose
+            (by first | exact .inl rfl | exact .inr rfl)
           have ⟨r3, r4⟩ := room
           exact fin c (dm0.trans (DM.ofRel relC rfl rfl (absurd · (by decide))
-            fun _ hk => hk.imp_right (·.imp_right And.left))) ⟨by omega, by omega⟩ h
+            fun _ hk => hk.imp_right (·.imp_right fun h => h.1.symm))) ⟨by omega, by omega⟩ h
     have hFee {sM : SvmState} (kM : StepOK sL sM 64) (rt : RtMeta (b.sPreCpi hCpi) sM)
         (run : K () sM = .ok () sPost) : LiqOut b (mode == 1) hCpi sPost := by
       subst hK
@@ -591,22 +582,15 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
         have lockEq : L1.lockedMm = lockV := (congrArg Leg.lockedMm c1.rl).symm.trans hll
         have flLe : feeLock.toNat ≤ lockV.toNat := feeLock_le hadd hfee
         rcases ifRun h with ⟨-, h⟩ | ⟨-, h⟩
-        case' inl =>
-          ctx_peel_step h
-          have room := StackRoom.of_sp_eq room (storeU64_sp hk)
-          have rt := rt.trans (set_capital_rt hk)
+        case' inl => peel_sp_rt h, room, rt, storeU64_sp, set_capital_rt
         all_goals
           obtain ⟨H2, c, e2⟩ : ∃ H2, Ctx b.sPre _ dP mP pP (legPtrAt pP slotIdx) D1 M1 H2 L1 ∧
             (H2.magic, H2.dex, H2.totalLockedMm) = (H1.magic, H1.dex, H1.totalLockedMm) := ⟨_, c, rfl⟩
           simp -zeta +zetaDelta only at h
           rcases ifRun h with ⟨-, h⟩ | ⟨-, h⟩
           case' inl =>
-            ctx_peel_step h
-            have room := StackRoom.of_sp_eq room (storeU64_sp hk)
-            have rt := rt.trans (set_lockedMm_rt hk)
-            ctx_peel_step h
-            have room := StackRoom.of_sp_eq room (kSubU64At_sp hk)
-            have rt := rt.trans (sub_totalLockedMm_rt hk)
+            peel_sp_rt h, room, rt, storeU64_sp, set_lockedMm_rt
+            peel_sp_rt h, room, rt, kSubU64At_sp, sub_totalLockedMm_rt
           all_goals
             obtain ⟨H3, L3, c, e3, a3, l3⟩ : ∃ H3 L3, Ctx b.sPre _ dP mP pP (legPtrAt pP slotIdx) D1 M1 H3 L3 ∧
                 (H3.magic, H3.dex) = (H1.magic, H1.dex) ∧ L3.active = L1.active ∧
@@ -620,48 +604,30 @@ theorem liq_body {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBound
                     H1.totalLockedMm.toNat + (lockV - feeLock).toNat
                   rw [t2, lockEq, u64_sub_toNat ro', u64_sub_toNat flLe]
                   omega
-            ctx_peel_step h
+            peel_sp_rt h, room, rt, kSubU64At_sp, sub_totalCapital_rt
             have capLe := ro
-            have room := StackRoom.of_sp_eq room (kSubU64At_sp hk)
-            have rt := rt.trans (sub_totalCapital_rt hk)
-            ctx_peel_step h
+            peel_sp_rt h, room, rt, kSubU64At_sp, sub_vaultBalance_rt
             have vbLe := ro
-            have room := StackRoom.of_sp_eq room (kSubU64At_sp hk)
-            have rt := rt.trans (sub_vaultBalance_rt hk)
             ctx_peel h
             obtain ⟨_, sC, hX, h⟩ := (bind_ok_iff ..).mp h
-            have lock := lock_of act1 bal a3 l3
-            have tail (roomC : StackRoom sC 128) (hStC : (Market.read sC mP).status = STATUS_ACTIVE ∨
-                (Market.read sC mP).status = STATUS_WINDDOWN) := hTail Ctx.init roomC hStC h
-            have hm1 : (mode == 1) = true := by
-              have hsf0 : shortfall = 0 := Classical.byContradiction fun hnz => by
-                obtain ⟨z1, z2⟩ := hSfZero hnz
-                have f0 : fee = 0 := by
-                  rw [← hfee, hfc.symm.trans z1, hll.symm.trans z2, UInt64.add_zero,
-                    ite_eq_right (UInt64.not_lt.mpr UInt64.zero_le)]
-                exact Nat.ne_of_gt (u64_pos_iff.mp hfPos) (congrArg UInt64.toNat f0)
-              rw [beq_iff_eq]
-              exact hModeOrSf.resolve_right (by
-                rw [hsf0]
-                decide)
+            have hm1 : (mode == 1) = true := beq_iff_eq.mpr <| hModeOrSf.resolve_right fun hPos => by
+              obtain ⟨z1, z2⟩ := hSfZero fun e => Nat.ne_of_gt (u64_pos_iff.mp hPos) (congrArg UInt64.toNat e)
+              have f0 : fee = 0 := by rw [← hfee, hfc.symm.trans z1, hll.symm.trans z2, UInt64.add_zero,
+                ite_eq_right (UInt64.not_lt.mpr UInt64.zero_le)]
+              exact Nat.ne_of_gt (u64_pos_iff.mp hfPos) (congrArg UInt64.toNat f0)
             subst hH hL hdP hmP hpP
             exact .inr ⟨slotIdx, fee, _, _, _, sC, D1, M1, H3, L3, hi, u64_pos_iff.mp hfPos, hm1, rt, room, hX, c,
-              dm, capLe, vbLe, e3.trans hp1, fun e => act1 (a3 ▸ e), lock, act0, live1, tail⟩
-      have tail := hTail c (stepRoom kM roomL 128) hM1 run
+              dm, capLe, vbLe, e3.trans hp1, fun e => act1 (a3 ▸ e), lock_of act1 bal a3 l3, act0, live1,
+              fun roomC hStC => hTail Ctx.init roomC hStC h⟩
       subst hH hL hdP hmP hpP
       exact .inl ⟨slotIdx, _, D1, M1, H1, L1, hi, c, dm, hp1, act1, bal, stepRoom kM roomL 700,
-        act0 ▸ by decide, tail⟩
+        act0 ▸ by decide, hTail c (stepRoom kM roomL 128) hM1 run⟩
     rcases ifRun run with ⟨-, run⟩ | ⟨-, run⟩
     · svm_symexec run 4
-      obtain ⟨remEff, s4, hk, run⟩ := (bind_ok_iff ..).mp run
-      have k4 := k3.trans (effQtyCeil_spec (stepRoom k3 roomL 8) hk).2
-      have rt := rt.trans (effQtyCeil_rt hk)
-      obtain ⟨remCap, s5, hk, run⟩ := (bind_ok_iff ..).mp run
-      have k5 := k4.trans (legCloseCap_spec (stepRoom k4 roomL 8) hk).2
-      have rt := rt.trans (legCloseCap_rt hk)
-      obtain ⟨remMm, s6, hk, run⟩ := (bind_ok_iff ..).mp run
-      have k6 := k5.trans (computeMarginWithAdlFloor_spec (stepRoom k5 roomL 16) hk).2
-      have rt := rt.trans (computeMarginWithAdlFloor_rt hk)
+      peel_step_rt remEff, s4, k4, k3, roomL, rt, run, (fun r h => (effQtyCeil_spec r h).2), effQtyCeil_rt
+      peel_step_rt remCap, s5, k5, k4, roomL, rt, run, (fun r h => (legCloseCap_spec r h).2), legCloseCap_rt
+      peel_step_rt remMm, s6, k6, k5, roomL, rt, run,
+        (fun r h => (computeMarginWithAdlFloor_spec r h).2), computeMarginWithAdlFloor_rt
       svm_symexec run 2
       exact hFee (k6.mono (by decide)) rt run
     · exact hFee (k3.mono (by decide)) rt run
@@ -713,22 +679,18 @@ theorem liq_mode1_body_pres {Q : Quad} {s t : SvmState} {i key mid fc cur raw : 
     | with_reducible exact TA.at (by assumption) (by ta_chain) (by assumption)
     | (refine ⟨.trans (TA.toTR (by ta_chain)) hfreeLegIfEmpty_1, ?_, by foot_done⟩
        have vd := (qf.f true).vd
-       have eAlloc : Dex.read s₁ Q.d = Dex.read s Q.d :=
-         dex_eq_of_frame vd hF₁ hH (notD_rec qf false)
-       have sp1 : s₁.stackSp.toNat ≤ STACK_MEM_HI.toNat := hfindOrAllocLegSlot_4
-       have sp2 : s₂.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hF₂.spLe sp1
+       have sp2 : s₂.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hF₂.spLe hfindOrAllocLegSlot_4
        have sp3 : s₃.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hF₃.spLe sp2
        have sp4 : s₄.stackSp.toNat ≤ STACK_MEM_HI.toNat := Nat.le_trans hF₄.spLe sp3
-       have eC : Dex.read s₃ Q.d = Dex.read s₂ Q.d :=
-         dex_eq_of_frame vd hF₃ sp2 fun x hx => hx.elim (notD_sol qf x) (notD_rec qf false x)
-       have eI : Dex.read s₄ Q.d = Dex.read s₃ Q.d :=
-         dex_eq_of_frame vd hF₄ sp3 fun _ => False.elim
-       have eD : Dex.read s₅ Q.d = Dex.read s₄ Q.d :=
-         dex_eq_of_frame vd hF₅ sp4 fun x hx => hx.elim (notD_sol qf x) (notD_rec qf true x)
-       have eF : Dex.read t Q.d = Dex.read s₅ Q.d :=
-         dex_eq_of_frame vd hF₆ (Nat.le_trans hF₅.spLe sp4) (notD_rec qf true)
+       have notD (b : Bool) x (hx : SolventW Q.m x ∨ Rec (Q.p b) 976 x) :=
+         hx.elim (notD_sol qf x) (notD_rec qf b x)
+       have e0 := dex_eq_of_frame vd hF₁ hH (notD_rec qf false)
+       have eC := dex_eq_of_frame vd hF₃ sp2 (notD false)
+       have eI := dex_eq_of_frame vd hF₄ sp3 fun _ => False.elim
+       have eD := dex_eq_of_frame vd hF₅ sp4 (notD true)
+       have eF := dex_eq_of_frame vd hF₆ (Nat.le_trans hF₅.spLe sp4) (notD_rec qf true)
        exact (congrArg Dex.totalRewards (eF.trans (eD.trans (eI.trans eC)))).trans
-         (hsettleAndRefreshLeg_2.trans (congrArg Dex.totalRewards eAlloc)))
+         (hsettleAndRefreshLeg_2.trans (congrArg Dex.totalRewards e0)))
 /-- A non-duplicate slot with its 88-byte header, data and realloc padding fits in its serialized stride. -/
 theorem slot_stride (b : TxSlotBundle c metas signers ix w.progId n) {i : Fin n} (hnd : b.nonDup i = true)
     (hk : i.val < b.specs.length) :
@@ -755,8 +717,8 @@ theorem next_clean (b : TxSlotBundle c metas signers ix w.progId n) {k : Nat} (h
   refine ⟨by omega, ?_⟩
   rintro ⟨i, -, hnd, hIn⟩
   have hi : i.val < b.specs.length := by omega
-  have st := slot_stride b hnd hi
-  have pi := b.validInput.accPtr_toNat (Nat.le_of_lt hi)
+  have := slot_stride b hnd hi
+  have := b.validInput.accPtr_toNat (Nat.le_of_lt hi)
   have mono := accOffsetNat_mono (accs := b.specs) (i := i.val + 1) (j := k) (by omega) (by omega)
   rw [accOffsetNat_succ hi] at mono
   unfold inSlotFull inSpanNat TxSlotBundle.slotPtr at hIn
@@ -781,42 +743,38 @@ structure Taken (w : TypedWorld) (b : TxSlotBundle c metas signers ix w.progId 7
   tr : TR ⟨b.dataPtr 0, b.dataPtr 1, fun x => cond x (b.dataPtr 2) (b9.dataPtr 7)⟩ s sPost
   rewardsEq : (Dex.read sPost (b.dataPtr 0)).totalRewards = (Dex.read s (b.dataPtr 0)).totalRewards
   frame : MemStackOr s sPost (b9.inDirtyDataSlots [0, 1, 2, 7])
-private theorem takeover_slot8_hdr {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    {pid : Pubkey} {hCpi : VerifyCpiHandler} (b9 : TxSlotBundle c metas signers ix pid 9)
-    {s : SvmState} {liqOwner : Ptr} (h8 : 8 < metas.length) (n7 : b9.nonDup 7 = true)
-    (keep7 : AccMemUnchanged b9.sPre s (b9.slotPtr 7) 88)
-    (hcur : AccountView.nextCursor (b9.slotPtr 7) s = .ok liqOwner s) : b9.slotPtr 8 = liqOwner := by
-  have info7 := b9.slot_info n7
-  rw [show (7 : Fin 9).val = 7 from rfl] at info7
-  have hMem : s.mem (b9.slotPtr 7) = (b9.sPreCpi hCpi).mem (b9.slotPtr 7) :=
-    (keep7 _ ⟨Nat.le_refl _, Nat.lt_add_of_pos_right (by decide)⟩).symm.trans (congrFun (b9.sPreCpi_mem hCpi) _).symm
-  have nc7 := LinkedCpiAuto.nextCursor_of_hdr_agree (s0 := b9.sPreCpi hCpi) (s1 := s) (acc := b9.slotPtr 7)
-    hMem (fun _ => (b9.slot_hdr_info_of_unchanged n7 keep7).2.2.1.trans info7.2.2.2.2.2.2.1.symm)
-    ((b9.validInputWithCpi hCpi).nextCursor_at (k := 7) (txAccSpecs_length .. ▸ Nat.lt_of_succ_lt h8))
-  exact (SvmStep.ok.inj (nc7.symm.trans hcur)).1
+private theorem next_slot_cursor {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
+    {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler} {n k : Nat}
+    (b : TxSlotBundle c metas signers ix pid n) (hk1 : k + 1 < metas.length) (hk : k < n)
+    {s : SvmState} {p : Ptr} (nd : b.nonDup ⟨k, hk⟩ = true)
+    (keep : AccMemUnchanged b.sPre s (b.slotPtr k) 88)
+    (hcur : AccountView.nextCursor (b.slotPtr k) s = .ok p s) : b.slotPtr (k + 1) = p := by
+  have info := b.slot_info nd
+  have hMem : s.mem (b.slotPtr k) = (b.sPreCpi hCpi).mem (b.slotPtr k) :=
+    (keep _ ⟨Nat.le_refl _, Nat.lt_add_of_pos_right (by decide)⟩).symm.trans (congrFun (b.sPreCpi_mem hCpi) _).symm
+  have nc := LinkedCpiAuto.nextCursor_of_hdr_agree (s0 := b.sPreCpi hCpi) (s1 := s) (acc := b.slotPtr k)
+    hMem (fun _ => (b.slot_hdr_info_of_unchanged nd keep).2.2.1.trans info.2.2.2.2.2.2.1.symm)
+    ((b.validInputWithCpi hCpi).nextCursor_at (k := k) (txAccSpecs_length .. ▸ Nat.lt_of_succ_lt hk1))
+  exact (SvmStep.ok.inj (nc.symm.trans hcur)).1
 private theorem takeover_keep8 {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey} {ix : ByteArray}
-    {w : TypedWorld} {hCpi : VerifyCpiHandler} (b : TxSlotBundle c metas signers ix w.progId 7)
-    (b9 : TxSlotBundle c metas signers ix w.progId 9) {s : SvmState} {l : ChainAcct} {liqOwner : Ptr}
-    (h8 : 8 < metas.length) (n7 : b9.nonDup 7 = true) (n8 : b9.nonDup 8 = true)
-    (up1 : ∀ {l x}, b.inDirtySlots l x → b9.inDirtySlots l x) (hl : c.accts (b9.key 7) = some l)
-    (sl : l.data.size = PflOff.size.toNat) (vl : SpanValid (b9.dataPtr 7) PflOff.size)
-    (frame : ∀ x, ACC_MEM_LO.toNat ≤ x.toNat → ¬ b.inDirtySlots [0, 1, 2, 5, 3] x → s.mem x = b.sPre.mem x)
+    {w : TypedWorld} {hCpi : VerifyCpiHandler} (b9 : TxSlotBundle c metas signers ix w.progId 9)
+    {s : SvmState} {l : ChainAcct} {liqOwner : Ptr} (h8 : 8 < metas.length) (n7 : b9.nonDup 7 = true)
+    (n8 : b9.nonDup 8 = true)
+    (fr9 : ∀ y, ACC_MEM_LO.toNat ≤ y.toNat → ¬ b9.inDirtySlots [0, 1, 2, 5, 3] y → s.mem y = b9.sPre.mem y)
+    (hl : c.accts (b9.key 7) = some l) (sl : l.data.size = PflOff.size.toNat)
+    (vl : SpanValid (b9.dataPtr 7) PflOff.size)
+    (keep7 : AccMemUnchanged b9.sPre s (b9.slotPtr 7) 88)
     (hcur1 : AccountView.nextCursor (b9.slotPtr 7) s = .ok liqOwner s)
     (hsig : s.readU8 (liqOwner + ABI.accIsSignerOffset) ≠ 0)
     (hkey : readPubkey s (b9.dataPtr 7 + PortfolioHeader.ownerOff) = readPubkey s (AccountView.keyPtr liqOwner)) :
     (pflOf l).owner = b9.key 8 ∧ b9.key 8 ∈ signers := by
-  have fr9 : ∀ y, ACC_MEM_LO.toNat ≤ y.toNat → ¬ b9.inDirtySlots [0, 1, 2, 5, 3] y → s.mem y = b9.sPre.mem y :=
-    fun y hy hn => frame y hy fun h => hn (up1 h)
-  have keep7 : AccMemUnchanged b9.sPre s (b9.slotPtr 7) 88 :=
-    clean_of_slots (b := b9) (i := 7) fr9 (SlotFrameAuto.slotPrefix (i := 7) (w := 88) n7 (by decide)) n7 (by decide)
-  obtain rfl := takeover_slot8_hdr (hCpi := hCpi) b9 h8 n7 keep7 hcur1
-  have keep8 : AccMemUnchanged b9.sPre s (b9.slotPtr 8) 88 :=
-    clean_of_slots (b := b9) (i := 8) fr9 (SlotFrameAuto.slotPrefix (i := 8) (w := 88) n8 (by decide)) n8 (by decide)
-  have agree7 : AccMemUnchanged b9.sPre s (b9.dataPtr 7) PflOff.size :=
-    clean_of_slots (b := b9) (i := 7) fr9 (FrameAuto.slot_data_span (i := 7) (w := PflOff.size) n7
-      (Nat.le_add_right_of_le (acctFit b9 hl sl))) n7 (by decide)
+  obtain rfl := next_slot_cursor (hCpi := hCpi) b9 h8 (by decide) n7 keep7 hcur1
+  have keep8 := clean_of_slots (b := b9) (i := 8) fr9 (SlotFrameAuto.slotPrefix (i := 8) (w := 88) n8 (by decide))
+    n8 (by decide)
+  have agree7 := clean_of_slots (b := b9) (i := 7) fr9 (FrameAuto.slot_data_span (i := 7) (w := PflOff.size) n7
+    (Nat.le_add_right_of_le (acctFit b9 hl sl))) n7 (by decide)
   obtain ⟨-, hHi, -, -, -, -, -, hSigIff, -⟩ := b9.slot_info n8
-  rw [show (8 : Fin 9).val = 8 from rfl] at hHi hSigIff
+  rw [show (8 : Fin 9).val = 8 from rfl] at hHi hSigIff keep8
   have ⟨hOff, h88⟩ : ABI.accIsSignerOffset.toNat = 1 ∧ (88 : UInt64).toNat = 88 := ⟨rfl, rfl⟩
   have hPt : (b9.slotPtr 8 + ABI.accIsSignerOffset).toNat = (b9.slotPtr 8).toNat + 1 := by
     rw [u64_add_toNat_noWrap (a := b9.slotPtr 8) (b := ABI.accIsSignerOffset) (by omega), hOff]
@@ -850,30 +808,29 @@ theorem liq_takeover {hCpi : VerifyCpiHandler} (hB : AgaveTxBounds c metas signe
     have le := UInt64.le_iff_toNat_le.mp hreq_1
     rw [UInt64.toNat_ofNat'] at le
     exact Nat.le_trans le (Nat.mod_le _ _)
-  have keep6 := clean_of_slots (b := b) frame (SlotFrameAuto.slotPrefix (i := 6) (w := 88) (nd 6) (by decide))
-    (nd 6) (by decide)
-  have info6 := b.slot_info (nd 6)
-  have nc := LinkedCpiAuto.nextCursor_of_hdr_agree (s0 := b.sPreCpi hCpi) (s1 := s) (acc := b.slotPtr 6)
-    (keep6 _ ⟨Nat.le_refl _, Nat.lt_add_of_pos_right (by decide)⟩).symm
-    (fun _ => (b.slot_hdr_info_of_unchanged (nd 6) keep6).2.2.1.trans info6.2.2.2.2.2.2.1.symm)
-    ((b.validInputWithCpi hCpi).nextCursor_at (k := 6) (by omega))
-  obtain rfl : b.slotPtr 7 = liqPfl := (SvmStep.ok.inj (nc.symm.trans hcursor)).1
-  have hl7 : 7 < b.specs.length := by omega
-  have cl7 := next_clean b (Nat.le_refl 7) (by omega) [0, 1, 2, 5, 3]
-  have nd7 : (b.specs[7]'hl7).isDup = false := nonDup_of_marker_on_validInput b.validInput hl7
-    ((frame _ cl7.1 cl7.2).symm.trans ((requireNonDup_ok_iff ..).mp hrequireNonDup).1)
+  have h8 : 8 < metas.length := Nat.lt_of_lt_of_le (by decide) h9
+  obtain rfl : b.slotPtr 7 = liqPfl := next_slot_cursor (hCpi := hCpi) b (by omega) (by decide) (nd 6)
+    (clean_of_slots frame (SlotFrameAuto.slotPrefix (nd 6) (by decide)) (nd 6) (by decide)) hcursor
+  have ndAt {k : Nat} (h7k : 7 ≤ k) (hk : k < metas.length) (hm : s.readU8 (b.slotPtr k) = 255) :
+      (b.specs[k]'(hl ▸ hk)).isDup = false :=
+    have cl := next_clean b (by omega) hk [0, 1, 2, 5, 3]
+    nonDup_of_marker_on_validInput b.validInput (hl ▸ hk) ((frame _ cl.1 cl.2).symm.trans hm)
+  have nd7 := ndAt (Nat.le_refl 7) (by omega) ((requireNonDup_ok_iff ..).mp hrequireNonDup).1
   let b9 : TxSlotBundle c metas signers ix w.progId 9 := ⟨hB, h9, fun j =>
-    !((txAccSpecs c metas signers)[j.val]'(txAccSpecs_length c metas signers ▸ Nat.lt_of_lt_of_le j.isLt h9)).isDup,
+    !((txAccSpecs c metas signers)[j.val]'(txAccSpecs_length c metas signers ▸
+      Nat.lt_of_lt_of_le j.isLt h9)).isDup,
     fun j h => by simpa only [Bool.not_eq_true'] using h⟩
-  have nd9 : ∀ j : Fin 9, j.val < 7 ∨ j = 7 → b9.nonDup j = true := by
-    rintro j (h | rfl)
-    · exact (congrArg (!·) (b.hNonDup ⟨j.val, h⟩ (nd _))).trans rfl
-    · exact (congrArg (!·) nd7).trans rfl
+  have nd9 : ∀ j : Fin 9, j.val < 7 ∨ j = 7 → b9.nonDup j = true := fun j hj =>
+    hj.elim (fun h => (congrArg (!·) (b.hNonDup ⟨j.val, h⟩ (nd _))).trans rfl)
+      (fun e => e ▸ (congrArg (!·) nd7).trans rfl)
   have n7 := nd9 7 (.inr rfl)
   have up := @dirty_up _ _ _ _ _ _ b b9 (by decide) (fun j h => nd9 j (.inl h))
+  have fr9 : ∀ y, ACC_MEM_LO.toNat ≤ y.toNat → ¬ b9.inDirtySlots [0, 1, 2, 5, 3] y → s.mem y = b9.sPre.mem y :=
+    fun y hy hn => frame y hy fun h => hn (up.1 h)
+  have keep7_92 := clean_of_slots (b := b9) fr9 (SlotFrameAuto.slotPrefix (i := 7) (w := 92) n7 (by decide))
+    n7 (by decide)
   have agree : ∀ x : UInt64, inSpanNat (b9.slotPtr 7) 92 x → s.mem x = b9.sPre.mem x := fun x hx =>
-    (clean_of_slots (b := b9) (fun y hy hn => frame y hy fun h => hn (up.1 h))
-      (SlotFrameAuto.slotPrefix (i := 7) (w := 92) n7 (by decide)) n7 (by decide) x hx).symm
+    (keep7_92 x hx).symm
   have info7 := b9.slot_info n7
   rw [show (7 : Fin 9).val = 7 from rfl] at info7
   have pid : readPubkey s b.progIdPtr = w.progId := by
@@ -881,9 +838,9 @@ theorem liq_takeover {hCpi : VerifyCpiHandler} (hB : AgaveTxBounds c metas signe
       b.lift_progId
     rintro ⟨j, -, hnd, hIn⟩
     have hj : j.val < b.specs.length := by omega
-    have st := slot_stride b hnd hj
-    have pj := b.validInput.accPtr_toNat (Nat.le_of_lt hj)
-    have tot := accOffsetNat_add_stride_le_total hj
+    have := slot_stride b hnd hj
+    have := b.validInput.accPtr_toNat (Nat.le_of_lt hj)
+    have := accOffsetNat_add_stride_le_total hj
     unfold inSlotFull inSpanNat TxSlotBundle.slotPtr at hIn
     omega
   obtain ⟨l, hl', ol, sl, ml, vl⟩ := b9.unpack_owned_magic_slot_of_agree (s := s) n7 (by decide) agree
@@ -892,15 +849,12 @@ theorem liq_takeover {hCpi : VerifyCpiHandler} (hB : AgaveTxBounds c metas signe
     have off : ABI.accIsWritableOffset.toNat = 2 := rfl
     have nw := u64_add_toNat_noWrap (a := b9.slotPtr 7) (b := ABI.accIsWritableOffset) (by omega)
     exact agree (b9.slotPtr 7 + ABI.accIsWritableOffset) ⟨by omega, by omega⟩ ▸ hrequireWritable)
-  have h8 : 8 < metas.length := Nat.lt_of_lt_of_le (by decide) h9
-  have keep7 := clean_of_slots (b := b9) (i := 7) (fun y hy hn => frame y hy fun h => hn (up.1 h))
-    (SlotFrameAuto.slotPrefix (i := 7) (w := 88) n7 (by decide)) n7 (by decide)
-  have hs8 := takeover_slot8_hdr (hCpi := hCpi) b9 h8 n7 keep7 hcursor_1
-  have cl8 := next_clean b (k := 8) (by decide) h8 [0, 1, 2, 5, 3]
-  have nd8 : (b.specs[8]'(txAccSpecs_length .. ▸ h8)).isDup = false :=
-    nonDup_of_marker_on_validInput b.validInput (txAccSpecs_length .. ▸ h8)
-      ((frame _ cl8.1 cl8.2).symm.trans ((requireNonDup_ok_iff ..).mp (hs8 ▸ hrequireNonDup_1)).1)
-  have owner8 := takeover_keep8 (hCpi := hCpi) b b9 h8 n7 ((congrArg (!·) nd8).trans rfl) up.1 hl' sl vl frame
+  have keep7 : AccMemUnchanged b9.sPre s (b9.slotPtr 7) 88 := fun x hx => keep7_92 x ⟨hx.1, by
+    rw [show (7 : Fin 9).val = 7 from rfl]
+    exact Nat.lt_of_lt_of_le hx.2 (Nat.add_le_add_left (by decide : (88 : UInt64).toNat ≤ (92 : UInt64).toNat) _)⟩
+  have hs8 := next_slot_cursor (hCpi := hCpi) b9 h8 (by decide) n7 keep7 hcursor_1
+  have nd8 := ndAt (by decide) h8 ((requireNonDup_ok_iff ..).mp (hs8 ▸ hrequireNonDup_1)).1
+  have owner8 := takeover_keep8 (hCpi := hCpi) b9 h8 n7 ((congrArg (!·) nd8).trans rfl) fr9 hl' sl vl keep7
     hcursor_1 hrequireSigner hkey_1
   obtain ⟨d, hd, isD⟩ := En.dex
   obtain ⟨m, hm, isM⟩ := En.mkt
@@ -951,10 +905,8 @@ theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCpi sPost}
     (keptOf true (byteArrayRead ix 1 == 1) (byteArrayRead ix 1 == 1)) .liquidate _ _ ∧ _ ∧ _
   generalize hM1 : (byteArrayRead ix 1 == 1) = m1 at out ⊢
   have ok_of_dm {k : DexOp} (hk : k = .pnl ∨ k = .loser ∨ (m1 = false ∧ k = .badDebt)) : liqDexOk ix k :=
-    hk.elim .inl (·.elim (fun e => .inr (.inl e)) fun ⟨hm, hb⟩ => by
-      have hm0 : byteArrayRead ix 1 ≠ 1 := fun e =>
-        Bool.noConfusion (((congrArg (· == 1) e).symm.trans hM1).trans hm)
-      simpa only [liqDexOk, hm0, ↓reduceIte] using Or.inr (.inr hb))
+    hk.elim .inl (·.elim (fun e => .inr (.inl e)) fun ⟨hm, hb⟩ => .inr (.inr <|
+      (ite_eq_right fun e => Bool.noConfusion (((congrArg (· == 1) e).symm.trans hM1).trans hm)).mpr hb))
   have m1_auth {b9 : TxSlotBundle c metas signers ix w.progId 9} {l : ChainAcct} {s s' : SvmState}
       (T : Taken w b b9 l s s') : LiqMode1Auth w c metas signers :=
     ⟨l, slotKey_eq b9 (i := 7) ▸ T.acct, T.isPfl,
@@ -976,9 +928,7 @@ theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCpi sPost}
     ⟨⟨j.val, by omega⟩, hj, nd _, hm⟩
   have still {t : SvmState} (fr : MemStackOr b.sPre t (b.inDirtyDataSlots [0, 1, 2])) (x : UInt64)
       (hx : ACC_MEM_LO.toNat ≤ x.toNat) (hn : ¬ b.inDirtySlots [0, 1, 2, 5, 3] x) : t.mem x = b.sPre.mem x :=
-    fr x fun h => h.elim (Nat.not_lt.mpr (Nat.le_trans (by decide) hx)) fun h =>
-      let ⟨j, hj, hd, hm⟩ := b.inDirtyDataSlots_sub_inDirtySlots h
-      hn ⟨j, List.mem_append_left [5, 3] hj, hd, hm⟩
+    slots_of_data fr x hx fun ⟨j, hj, a, e⟩ => hn ⟨j, List.mem_append_left [5, 3] hj, a, e⟩
   have sel (j : Fin 9) (hj : j.val ∈ [0, 1, 2, 7]) : j.val < 7 ∨ j = 7 := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
     exact (Nat.lt_or_ge j.val 7).imp_right fun h => Fin.ext (by omega)
@@ -996,9 +946,11 @@ theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCpi sPost}
         R.ctx.w.weaken fun _ hx => dirty R.leg (.inl hx)
       obtain ⟨b9, l, T⟩ := liq_takeover hB b nd En R.leg (still pre) (R.ctx.rl ▸ R.active) (R.room.mono (by decide)) tk
       have up := @dirty_up _ _ _ _ _ _ b b9 (by decide) (fun j h => T.nd j (.inl h))
+      have dmNoBd : DM (fun k => k = .pnl ∨ k = .loser) true true (Dex.read b.sPre (b.dataPtr 0)) D
+          (Market.read b.sPre (b.dataPtr 1)) M := R.dm.mono fun _ hk =>
+        hk.elim .inl (·.elim (fun e => .inr e) fun ⟨hf, _⟩ => absurd hf (by decide))
       have rewEq : (Dex.read sPost (b.dataPtr 0)).totalRewards = (Dex.read b.sPre (b.dataPtr 0)).totalRewards :=
-        T.rewardsEq.trans (R.ctx.rd ▸ dexTrace_rewards_eq (R.dm.dexStep.mono fun _ hk =>
-          hk.elim .inl (·.elim .inr fun ⟨hf, _⟩ => absurd hf (by decide))))
+        T.rewardsEq.trans (R.ctx.rd ▸ dexTrace_rewards_eq dmNoBd.dexStep)
       refine ⟨quadStep_of_slots hInv (b := b9) (by decide) (iL := 2) (iS := 7) (fun j hj => T.nd j (sel j hj))
         (fun j hj => wr9 T.writable j ((sel j hj).imp_left fun _ => by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
@@ -1006,9 +958,9 @@ theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCpi sPost}
         ((pre.weaken fun x hx => let ⟨j, hj, a, e⟩ := up.2 hx
           ⟨j, List.mem_append_left [7] hj, a, e⟩).trans_same T.frame)
         (fun _ hk => hk.elim .inl (·.elim (fun e => .inr (.inl e)) fun ⟨_, hne⟩ => absurd rewEq hne))
-        ((TA.ofCtx T.qf (b := true) R.leg R.ctx (R.dm.mono fun _ hk =>
-          hk.elim .inl (·.elim (fun e => .inr (.inl e)) fun ⟨hf, _⟩ => absurd hf (by decide)))
-          R.pfl R.lock (fun _ => R.active) R.room.2).toTR.trans T.tr) R.livePre, fun _ => m1_auth T, hDmp⟩
+        ((TA.ofCtx T.qf (b := true) R.leg R.ctx (dmNoBd.mono fun _ => Or.imp_right .inl) R.pfl R.lock
+          (fun _ => R.active) R.room.2).toTR.trans T.tr)
+        R.livePre, fun _ => m1_auth T, hDmp⟩
   have hi := R.leg
   have hm1Eq : byteArrayRead ix 1 = 1 := beq_iff_eq.mp (hM1.trans R.isMode1)
   have hDmp := dmpOf (R.preActive ▸ by decide)
@@ -1021,8 +973,7 @@ theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCpi sPost}
     have ⟨_, _⟩ := R.room
     have h448 : (448 : UInt64).toNat = 448 := rfl
     have le : (448 : UInt64).toNat ≤ sF.stackSp.toNat := by omega
-    have e : sC.stackSp.toNat = sF.stackSp.toNat - 448 := by
-      rw [spC, u64_sub_toNat le, h448]
+    have e : sC.stackSp.toNat = sF.stackSp.toNat - 448 := by rw [spC, u64_sub_toNat le, h448]
     exact ⟨by omega, by omega⟩
   have post1 : FeePost (liqDexOk ix) m1 m1 fee (Dex.read b.sPre (b.dataPtr 0)) (Dex.read sF (b.dataPtr 0))
       (Market.read b.sPre (b.dataPtr 1)) (Market.read sF (b.dataPtr 1)) := by
@@ -1030,8 +981,8 @@ theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCpi sPost}
     obtain ⟨e1, e2, e3, e4⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [Prod.mk.injEq] using R.dm.dex
     have cap := R.capital
     have fnd := R.funded
-    refine ⟨by rw [e1, e2, e3], e4 ▸ fnd, congrArg (· - fee) e4, fun h => ?_, R.dm.mktInv, R.dm.mkt, R.dm.ins,
-      R.dm.bufRel, (R.dm.dexStep.mono fun _ => ok_of_dm).trans (.single ⟨.liqFee,
+    refine ⟨by rw [e1, e2, e3], e4 ▸ fnd, congrArg (· - fee) e4, fun h => ?_, R.dm.mktInv, R.dm.mkt,
+      R.dm.ins, R.dm.bufRel, (R.dm.dexStep.mono fun _ => ok_of_dm).trans (.single ⟨.liqFee,
         .inr (.inr (by simp [hm1Eq])),
         DexStep.liqFee fee R.feePos (UInt64.le_iff_toNat_le.mpr cap) (UInt64.le_iff_toNat_le.mpr fnd)⟩)⟩
     have h1 := R.dm.buckets h
@@ -1041,14 +992,15 @@ theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCpi sPost}
     rw [u64_sub_toNat cap, u64_sub_toNat fnd]
     omega
   have pp1 : PP b.sPre sF (b.dataPtr 2) := ⟨R.ctx.rh ▸ R.pfl, fun h0 => R.ctx.rh ▸ ctx_locks pf hi R.ctx R.lock h0⟩
+  have agr (j : Fin 7) (clean : j.val ∉ [5, 3]) {sz : UInt64} {a : ChainAcct}
+      (ha : c.accts (b.key j) = some a) (es : a.data.size = sz.toNat) : AccMemUnchanged sF sC (b.dataPtr j.val) sz :=
+    clean_of_slots hFr (FrameAuto.slot_data_span (nd j) (Nat.le_add_right_of_le (acctFit b ha es))) (nd j) clean
   have lC : Leg.read sC (legPtrAt (b.dataPtr 2) i) = Leg.read sF (legPtrAt (b.dataPtr 2) i) :=
-    Leg.read_eq_of_mem_agree (pf.leg hi).vl fun x hx => clean_of_slots hFr (FrameAuto.slot_data_span (nd 2)
-      (Nat.le_add_right_of_le (acctFit b hp isP.2.1))) (nd 2) (by decide) x
+    Leg.read_eq_of_mem_agree (pf.leg hi).vl fun x hx => agr 2 (by decide) hp isP.2.1 x
       (Specs.legLayout.elemSpan_sub_totalSpan pf.vp hi ((legLayout_ptr _ _).symm ▸ hx))
   have actC : (Leg.read sC (legPtrAt (b.dataPtr 2) i)).active ≠ 0 := lC ▸ R.ctx.rl ▸ R.active
   have mC : Market.read sC (b.dataPtr 1) = Market.read sF (b.dataPtr 1) :=
-    Market.read_eq_of_mem_agree pf.vm fun x hx => clean_of_slots hFr (FrameAuto.slot_data_span (nd 1)
-      (Nat.le_add_right_of_le (acctFit b hm isM.2.1))) (nd 1) (by decide) x hx
+    Market.read_eq_of_mem_agree pf.vm (agr 1 (by decide) hm isM.2.1)
   have hStC : (Market.read sC (b.dataPtr 1)).status = STATUS_ACTIVE ∨
       (Market.read sC (b.dataPtr 1)).status = STATUS_WINDDOWN :=
     mC ▸ R.ctx.rm ▸ (R.dm.bufRel (R.preActive ▸ by decide)).mono.elim
@@ -1067,9 +1019,9 @@ theorem liquidate_both_and_auth (w : TypedWorld) {c metas signers ix hCpi sPost}
       R.xfer T.frame post1 pp1 ⟨dmP, T.tr.pp true, T.tr.pp false⟩ (R.preActive ▸ by decide),
       fun _ => m1_auth T, hDmp⟩
 /-- **Opcode 12.** The compiled `handleLiquidate` preserves the invariant, the frozen fields and the vault ledger
-    inequalities in both modes (0: bankruptcy close, 1: takeover by a liquidator portfolio), with or without a
-    liquidation fee, for SPL Token v1 and for Token-2022, and keeps `opKept`, `InsRel`, `BufRel` and
-    `DexBucketsRel` across every market and DEX. -/
+    inequalities in both modes (0: bankruptcy close with zero fee, 1: takeover by a liquidator portfolio with zero or
+    positive fee), for SPL Token v1 and for Token-2022, and keeps `opKept`, `InsRel`, `BufRel` and `DexBucketsRel`
+    across every market and DEX. -/
 theorem liquidate_both (w : TypedWorld) : HandlerBoth InsRel w .liquidate :=
   fun _ _ _ ix _ _ hB hInv hPol h22 hSig run hScope =>
     let hb := (liquidate_both_and_auth w hB hInv hPol h22 hSig run hScope).1
@@ -1110,23 +1062,16 @@ def opRel : LiveOp → Market → Market → Prop
 open PromiseCoreWaveHandlersSimple PromiseCoreWaveHandlersVault PromiseCoreWaveHandlersTradeMatcher in
 /-- **Shared `HandlerBoth` witness across all 14 non-vault Core opcodes (`o.code ∉ tokenOpCodes`).** -/
 theorem nonVault_handlerBoth (w : TypedWorld) (o : LiveOp) (ho : o.code ∉ tokenOpCodes) :
-    HandlerBoth (opRel o) w o := by
-  cases o
-  case initDex => exact initDex_both w
-  case createMarket => exact createMarket_both w
-  case updateOracle => exact updateOracle_both w
-  case initPortfolio => exact initPortfolio_both w
-  case startWindDown => exact startWindDown_both w
-  case resolveMarket => exact resolveMarket_both w
-  case closeAccount => exact closeAccount_both w
-  case setPortfolioMatcher => exact setPortfolioMatcher_both w
-  case refreshLeg => exact refreshLeg_both w
-  case trade => exact trade_both w
-  case liquidate => exact liquidate_both w
-  case clearDeadLeg => exact clearDeadLeg_both w
-  case claimResolved => exact claimResolved_both w
-  case tradeWithMatcher => exact tradeWithMatcher_both w
-  all_goals exact absurd (by decide : _ ∈ tokenOpCodes) ho
+    HandlerBoth (opRel o) w o := match o with
+  | .initDex => initDex_both w | .createMarket => createMarket_both w
+  | .updateOracle => updateOracle_both w | .initPortfolio => initPortfolio_both w
+  | .startWindDown => startWindDown_both w | .resolveMarket => resolveMarket_both w
+  | .closeAccount => closeAccount_both w | .setPortfolioMatcher => setPortfolioMatcher_both w
+  | .refreshLeg => refreshLeg_both w | .trade => trade_both w | .liquidate => liquidate_both w
+  | .clearDeadLeg => clearDeadLeg_both w | .claimResolved => claimResolved_both w
+  | .tradeWithMatcher => tradeWithMatcher_both w
+  | .depositCollateral | .withdrawCollateral | .depositInsurance | .withdrawInsurance
+  | .claimReward | .depositBuffer | .withdrawBuffer => absurd (by decide : _ ∈ tokenOpCodes) ho
 /-- **Every compiled Core handler satisfies `HandlerKept`**: `StepFacts`, and each `Market` keeps the fields
     `opKept ix o` or (only on `.closeAccount`) is retired. All 21 opcodes, opcode 12 (`Liquidate`) in both modes. -/
 theorem core_handler_kept (w : TypedWorld) (o : LiveOp) : HandlerKept w o :=

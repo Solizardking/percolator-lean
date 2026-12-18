@@ -118,7 +118,6 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
     `percolator6_compiled_trace_safe`, `percolator6_multiProg_*`), while `CoreRely` on the 5 CPI-bearing companions
     and linking `s.vNav`/`s.iReserved` remain `#220` Stage 2, while Op 7 (`100 → 60`) + `LimitMatcher` witness
     (`compiled_6prog_refinement_witness`) connects directly through `core_compiled_refines_opStep`.
-    connects directly through `core_compiled_refines_opStep`.
 16. **`WaveHandlers`, `#200` G1, and `MktInsStepLaw`/`MktBufStepLaw`, `#220` Stage 1** (all 21 `HandlerPres`, no
     hypothesis): commit kit and foreign-account frame (`PromiseCoreWaveHandlers`), `VaultOpsPres` and `VaultOpSpec`
     for ops 6, 7, 8, 9, 21, 24, 25 (`PromiseCoreWaveHandlersVault`), `SimpleOpsPres` and `SimpleAuth` for ops 0, 2,
