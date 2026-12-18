@@ -17,8 +17,8 @@ open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.RewardModule Percolator.Verify.TypedCertifiedElfBridge
 open Percolator.Verify.TypedRewardModuleSpecs (rewardModule_init_pins_authorities
   rewardModule_deposit_claim_conserved)
-def expectedElfSize : Nat := 38280
-def expectedSha256Hex : String := "90d26feb8c8fe1aa06a8996db790700d1595ae8a6e2c246ae9ca5804d4bfc097"
+def expectedElfSize : Nat := 38752
+def expectedSha256Hex : String := "a661b73a8ce77df98e3a20077fd57682261d83591d57ff34133efe365c827694"
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
     RewardModule.entrypoint input s = (0, post) ↔ RewardModule.dispatch input s = .ok () post :=
   runEntry_ok_iff

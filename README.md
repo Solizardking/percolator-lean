@@ -13,7 +13,7 @@ Companion programs provide quoting, pooled liquidity, oracles, incentives and vo
 
 ## What is proved, in one page
 
-The implementation is `13,098` lines of Lean. The proof stack is **`94` files and `39,325` lines** in
+The implementation is `13,112` lines of Lean. The proof stack is **`94` files and `39,363` lines** in
 [`Percolator/Verify/`](Percolator/Verify/), down from `1,970` files and `417,123` lines (`10.6x` smaller). It
 is organised so that a person can audit it top-down:
 
@@ -25,8 +25,8 @@ is organised so that a person can audit it top-down:
 | **3. Companion & 6-program promises** | `21` | `7,029` | LP exit games, companion promise bundles, a six-program composition model, the compiled `#200` / `#176` / `#206` / `#220` Stage 1 files (backward safety, matcher footprints, the eight-program rely-guarantee assembly, the compiled 6-program `OpContractAuto` per-opcode refinement with zero `coreRebalance`, exit queues), and the `#201` serialized-transaction insurance file |
 
 The remaining two files are the hygiene driver (`292` lines). The build-time audit in
-[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `9,495`
-theorems (`8,964` under `Percolator.Verify.` and `531` under `Percolator.Core.Kernels.Specs.`) depending only
+[`TypedHygieneCheck`](Percolator/Verify/TypedHygieneCheck.lean) reported `9,505`
+theorems (`8,974` under `Percolator.Verify.` and `531` under `Percolator.Core.Kernels.Specs.`) depending only
 on `[propext, Classical.choice, Quot.sound]` (measured on this tree by `lake build --wfail Percolator
 Percolator.Verify.TypedHygieneCheck`, 823/823 jobs). Start reading at
 [`PromiseMasterIndex`](Percolator/Verify/PromiseMasterIndex.lean).
@@ -244,7 +244,7 @@ plus the bound market's accrued rewards.
 not give it authority over collateral, insurance, buffers or unrelated markets' reward pots.
 
 **Proof boundary (Compiled):**
-[Bound reward authorities](Percolator/Verify/TypedRewardModuleSpecs.lean#L131) ·
+[Bound reward authorities](Percolator/Verify/TypedRewardModuleSpecs.lean#L133) ·
 [Bid/claim checks and pool arithmetic](Percolator/Verify/TypedRewardModuleSpecs.lean#L39) ·
 [Mint extension policy](Percolator/Verify/TypedCompanionFixes.lean#L289).
 Account-database trace invariants and claim liveness are not in this stack.
@@ -771,7 +771,7 @@ strong as the Layer 0 statement it carries:
 | `Core` | `percolator.so` | `113,664` | [`TypedCertifiedCore`](Percolator/Verify/TypedCertifiedCore.lean) | dispatch refinement, dead-opcode and empty-ix rejection, commit, and invariant preservation (`certified_core_chain_step_preserves_globalInv`, `certified_core_trace_*`) with no `WaveHandlers` premise (`core_wave_handlers` is supplied internally) |
 | `PercolatorVault` | `percolator_vault.so` | `69,120` | [`TypedCertifiedPercolatorVault`](Percolator/Verify/TypedCertifiedPercolatorVault.lean) | `deposit_sound`, `withdraw_sound` |
 | `InsuranceModule` | `insurance_module.so` | `28,056` | [`TypedCertifiedInsuranceModule`](Percolator/Verify/TypedCertifiedInsuranceModule.lean) | `withdraw_sound`, `requestWithdraw_sound` |
-| `RewardModule` | `reward_module.so` | `38,280` | [`TypedCertifiedRewardModule`](Percolator/Verify/TypedCertifiedRewardModule.lean) | `init_sound`, `submitBid_sound`, `claimQuote_sound` |
+| `RewardModule` | `reward_module.so` | `38,752` | [`TypedCertifiedRewardModule`](Percolator/Verify/TypedCertifiedRewardModule.lean) | `init_sound`, `submitBid_sound`, `claimQuote_sound` |
 | `GovernanceModule` | `governance_module.so` | `24,912` | [`TypedCertifiedGovernanceModule`](Percolator/Verify/TypedCertifiedGovernanceModule.lean) | `lock_sound`, `unlock_sound`, `castVote_sound` |
 | `IncentivesModule` | `incentives_module.so` | `38,760` | [`TypedCertifiedIncentivesModule`](Percolator/Verify/TypedCertifiedIncentivesModule.lean) | `claimEpoch_sound` |
 | `OracleAdapter` | `oracle_adapter.so` | `25,152` | [`TypedCertifiedOracleAdapter`](Percolator/Verify/TypedCertifiedOracleAdapter.lean) | `init_sound`, `crank_sound` |

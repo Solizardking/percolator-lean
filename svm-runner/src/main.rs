@@ -289,7 +289,7 @@ fn ix_init_oracle_amm(
     )
 }
 
-const REW_SIZE: usize = 400;
+const REW_SIZE: usize = 408;
 const EPOCH_SIZE: usize = 112;
 const BID_SIZE: usize = 120;
 const PROP_AMM_SIZE: usize = 272;

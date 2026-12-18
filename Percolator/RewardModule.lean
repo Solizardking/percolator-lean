@@ -74,10 +74,10 @@ namespace RErr
   def vaultMismatch  : UInt64 := 413
 end RErr
 
-/-! ### Exact Byte Offsets: `RewardCfg` (400B), `EpochState` (112B), `BidReceipt` (120B) -/
+/-! ### Exact Byte Offsets: `RewardCfg` (408B), `EpochState` (112B), `BidReceipt` (120B) -/
 
 namespace RewOff
-  def size              : UInt64 := 400
+  def size              : UInt64 := 408
   def magic             : UInt64 := 0   -- u32 ("REWM")
   def pdaBump           : UInt64 := 4   -- u8
   def burnMode          : UInt64 := 5   -- u8 (0 = SPL/Token-2022 Burn, 1 = Permanent wSOL Dead-Sink)
@@ -102,6 +102,7 @@ namespace RewOff
   def pendingClaims     : UInt64 := 376 -- u64
   def totalQuoteSpent   : UInt64 := 384 -- u64
   def totalTargetBurned : UInt64 := 392 -- u64
+  def marketId          : UInt64 := 400 -- u64 (Core Market.marketId bound at InitReward; reincarnation guard)
 end RewOff
 
 namespace EpochOff
@@ -131,7 +132,7 @@ namespace BidOff
 end BidOff
 
 theorem reward_layout_sizes_valid :
-    RewOff.totalTargetBurned + 8 ≤ RewOff.size ∧ RewOff.size % 8 == 0 ∧
+    RewOff.totalTargetBurned + 8 ≤ RewOff.marketId ∧ RewOff.marketId + 8 ≤ RewOff.size ∧ RewOff.size % 8 == 0 ∧
     EpochOff.claimedBids + 8 ≤ EpochOff.size ∧ EpochOff.size % 8 == 0 ∧
     BidOff.amount + 8 ≤ BidOff.size ∧ BidOff.size % 8 == 0 := by
   decide
@@ -628,7 +629,7 @@ def nextReserveRateU64 (prevRate Q B Bvirt : UInt64) : SolanaM UInt64 := do
 /-- Op 0 (`InitReward`): One-shot immutable binding of a per-market Gavel-style `xy = k` Batch
     Buy-and-Burn module.
     Accounts (12, or 13 when `burnMode == 1`):
-      0. `cfg` (W) — fresh `RewardCfg` (400B, owned by this program, `magic == 0`)
+      0. `cfg` (W) — fresh `RewardCfg` (408B, owned by this program, `magic == 0`)
       1. `mktAdmin` (S) — MUST match `mkt.marketAdmin` (prevents third-party hijack!)
       2. `percProg` — pinned `percolator` program
       3. `dex` — pinned `Dex`
@@ -714,6 +715,7 @@ def handleInitReward (input : Ptr) : SolanaM Unit := do
   LeanSVM.Token2022.requireCollateralMint quoteMint quoteTokProg quoteDec (allowFreeze == 1)
     RErr.mintMismatch Err.invalidAccountData Err.uninitializedAccount RErr.mintMismatch
   SolanaM.require (← pubkeyEq (AccountView.keyPtr rewAuthPda) (mData + MktOff.rewardRecipient)) RErr.recipientBad
+  let mktId ← loadU64 mData MktOff.marketId
 
   -- Verify dedicated empty PDA-owned quoteVault & targetEscrow (and disallow aliasing!)
   checkInitializedTokAcc quoteVault quoteTokProg quoteMint rewAuthPda
@@ -758,6 +760,7 @@ def handleInitReward (input : Ptr) : SolanaM Unit := do
   pubkeyCopy (cData + RewOff.percProg)      (AccountView.keyPtr percProg)
   pubkeyCopy (cData + RewOff.dex)           (AccountView.keyPtr dex)
   pubkeyCopy (cData + RewOff.market)        (AccountView.keyPtr mkt)
+  storeU64   cData RewOff.marketId          mktId
   pubkeyCopy (cData + RewOff.quoteMint)     (AccountView.keyPtr quoteMint)
   pubkeyCopy (cData + RewOff.quoteVault)    (AccountView.keyPtr quoteVault)
   pubkeyCopy (cData + RewOff.targetMint)    (AccountView.keyPtr effTargetMint)
@@ -821,6 +824,47 @@ def handleInitReward (input : Ptr) : SolanaM Unit := do
   storeU64 cData RewOff.rolloverQuote excessRoll
   log64 EVT_EPOCH_START newId epochPot virtBids endSlot
 
+@[inline] def startEpochPullAndTail
+    (cfg epochAcc dex mkt rewAuthPda quoteMint dexVault quoteVault quoteTokProg percProg : AccountView) :
+    SolanaM Unit := do
+  let cData := AccountView.dataPtr cfg
+  -- Pull all newly accrued rewards from `percolator` into `quoteVault` (measuring exact balance delta!).
+  -- Guard against a closed OR reincarnated `Market` (same key re-created on same/dummy Dex or wrong recipient)
+  -- so leftover `rolloverQuote` can ALWAYS keep clearing without reverting on `ClaimReward`!
+  let mktIsLive ←
+    if (← pubkeyEq (AccountView.ownerPtr mkt) (AccountView.keyPtr percProg)) &&
+       (← AccountView.dataLen mkt) == MktOff.size then
+      let mMagic ← loadU32 (AccountView.dataPtr mkt) MktOff.magic
+      let mDexOk ← pubkeyEq (AccountView.dataPtr mkt + MktOff.dex) (AccountView.keyPtr dex)
+      let mId    ← loadU64 (AccountView.dataPtr mkt) MktOff.marketId
+      let cMktId ← loadU64 cData RewOff.marketId
+      let mRecOk ← pubkeyEq (AccountView.dataPtr mkt + MktOff.rewardRecipient) (AccountView.keyPtr rewAuthPda)
+      pure (mMagic == MAGIC_MARKET && mDexOk && mId == cMktId && mRecOk)
+    else pure false
+  let availMkt ←
+    if mktIsLive then loadU64 (AccountView.dataPtr mkt) MktOff.rewardAccrued
+    else pure 0
+  let mktStatus ←
+    if mktIsLive then loadU8 (AccountView.dataPtr mkt) MktOff.status
+    else pure 0
+  let mktTerminal := !mktIsLive || mktStatus == STATUS_RESOLVED
+  let mut pulled : UInt64 := 0
+  if availMkt > 0 then
+    let preQ ← loadU64 (AccountView.dataPtr quoteVault) 64
+    let accs7 ← stackAlloc 56
+    storeU64 accs7 0  dex
+    storeU64 accs7 8  mkt
+    storeU64 accs7 16 rewAuthPda
+    storeU64 accs7 24 quoteMint
+    storeU64 accs7 32 dexVault
+    storeU64 accs7 40 quoteVault
+    storeU64 accs7 48 quoteTokProg
+    let bump ← loadU8 cData RewOff.pdaBump
+    cpiClaimReward percProg accs7 availMkt (AccountView.keyPtr cfg) bump
+    let postQ ← loadU64 (AccountView.dataPtr quoteVault) 64
+    pulled ← checkedSub64 postQ preQ Err.arithmeticOverflow
+  startEpochTail cfg epochAcc mktTerminal pulled
+
 /-- Op 1 (`StartEpoch`): Permissionlessly pull accumulated market rewards into `quoteVault` and
     open a new `epochSlots` uniform-price batch epoch once `rollover + pulled >= minBatchQuote`.
     Accounts (10):
@@ -868,39 +912,9 @@ def handleStartEpoch (input : Ptr) : SolanaM Unit := do
   LeanSVM.Token2022.checkTokenOr2022ProgWithErr quoteTokProg PErr.invalidTokenProg
   requireKeyEq (AccountView.ownerPtr quoteMint) (AccountView.keyPtr quoteTokProg) PErr.invalidTokenProg
   requireKeyEq (AccountView.ownerPtr quoteVault) (AccountView.keyPtr quoteTokProg) PErr.invalidTokenProg
-
-  -- Pull all newly accrued rewards from `percolator` into `quoteVault` (measuring exact balance delta!).
-  -- Guard against a tombstoned & closed `Market` (0-byte System account) so leftover `rolloverQuote`
-  -- can ALWAYS keep clearing without an `AccessViolation`!
-  let mktIsLive ←
-    if (← pubkeyEq (AccountView.ownerPtr mkt) (AccountView.keyPtr percProg)) &&
-       (← AccountView.dataLen mkt) == MktOff.size then
-      pure ((← loadU32 (AccountView.dataPtr mkt) MktOff.magic) == MAGIC_MARKET)
-    else pure false
-  let availMkt ←
-    if mktIsLive then loadU64 (AccountView.dataPtr mkt) MktOff.rewardAccrued
-    else pure 0
-  let mktStatus ←
-    if mktIsLive then loadU8 (AccountView.dataPtr mkt) MktOff.status
-    else pure 0
-  let mktTerminal := !mktIsLive || mktStatus == STATUS_RESOLVED
-  let mut pulled : UInt64 := 0
-  if availMkt > 0 then
-    let preQ ← loadU64 (AccountView.dataPtr quoteVault) 64
-    let accs7 ← stackAlloc 56
-    storeU64 accs7 0  dex
-    storeU64 accs7 8  mkt
-    storeU64 accs7 16 rewAuthPda
-    storeU64 accs7 24 quoteMint
-    storeU64 accs7 32 dexVault
-    storeU64 accs7 40 quoteVault
-    storeU64 accs7 48 quoteTokProg
-    let bump ← loadU8 cData RewOff.pdaBump
-    cpiClaimReward percProg accs7 availMkt (AccountView.keyPtr cfg) bump
-    let postQ ← loadU64 (AccountView.dataPtr quoteVault) 64
-    pulled ← checkedSub64 postQ preQ Err.arithmeticOverflow
-
-  startEpochTail cfg epochAcc mktTerminal pulled
+  SolanaM.require ((← AccountView.dataLen quoteVault) >= 165) RErr.vaultMismatch
+  SolanaM.require (← pubkeyEq (AccountView.dataPtr quoteVault + 32) (AccountView.keyPtr rewAuthPda)) RErr.recipientBad
+  startEpochPullAndTail cfg epochAcc dex mkt rewAuthPda quoteMint dexVault quoteVault quoteTokProg percProg
 
 /-- Op 2 (`SubmitBid`): Permissionless, IRREVOCABLE, UNLIMITED AMM-style bid into the active epoch!
     O(1) per bid. Measures exact `targetEscrow` balance delta (immune to Token-2022 TransferFee!).

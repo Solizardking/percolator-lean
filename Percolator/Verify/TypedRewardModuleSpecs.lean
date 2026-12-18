@@ -71,27 +71,28 @@ theorem rewardModule_deposit_claim_conserved (input : Ptr) (s sBid sClaim sDisp 
     first | refine ⟨bidder, v.2.1, epochAcc, bidReceipt, hcursor, hcursor_1, hcursor_2, ?_⟩
           | refine ⟨bidder, v.2.1, epochAcc, bidReceipt, quoteVault, ?_⟩
     repeat' first | assumption | apply And.intro
-private abbrev Stamp (c progKey dexKey marketKey : Ptr) (bump : UInt8) (s s' : SvmState) : Prop := s'.readU32 (c +
-    RewOff.magic) = MAGIC_REWARD ∧ s'.readU8 (c + RewOff.pdaBump) = bump ∧ readPubkey s' (c + RewOff.percProg) =
-    readPubkey s progKey ∧ readPubkey s' (c + RewOff.dex) = readPubkey s dexKey ∧ readPubkey s' (c + RewOff.market)
-    = readPubkey s marketKey ∧ s'.readU64 (c + RewOff.activeEpochId) = 0 ∧ s'.readU64 (c + RewOff.activeQuote) = 0
-    ∧ s'.readU64 (c + RewOff.rolloverQuote) = 0 ∧ s'.readU64 (c + RewOff.pendingClaims) = 0 ∧ s'.readU64 (c +
-    RewOff.totalQuoteSpent) = 0 ∧ s'.readU64 (c + RewOff.totalTargetBurned) = 0
+private abbrev Stamp (c progKey dexKey marketKey : Ptr) (bump : UInt8) (mktId : UInt64) (s s' : SvmState) : Prop :=
+    s'.readU32 (c + RewOff.magic) = MAGIC_REWARD ∧ s'.readU8 (c + RewOff.pdaBump) = bump ∧ readPubkey s'
+    (c + RewOff.percProg) = readPubkey s progKey ∧ readPubkey s' (c + RewOff.dex) = readPubkey s dexKey ∧
+    readPubkey s' (c + RewOff.market) = readPubkey s marketKey ∧ s'.readU64 (c + RewOff.activeEpochId) = 0 ∧
+    s'.readU64 (c + RewOff.activeQuote) = 0 ∧ s'.readU64 (c + RewOff.rolloverQuote) = 0 ∧ s'.readU64 (c +
+    RewOff.pendingClaims) = 0 ∧ s'.readU64 (c + RewOff.totalQuoteSpent) = 0 ∧ s'.readU64 (c +
+    RewOff.totalTargetBurned) = 0 ∧ s'.readU64 (c + RewOff.marketId) = mktId
 abbrev InitStamp (s s' : SvmState) (cfg dex mkt percProg rewAuthPda quoteMint : AccountView) (ix : LeanSVM.ByteSlice)
     : Prop := readPubkey s (ownerPtr dex) = readPubkey s (keyPtr percProg) ∧ s.readU64 (dex + ABI.accDataLenOffset) =
     DexOff.size ∧ s.readU32 (dataPtr dex + DexOff.magic) = MAGIC_DEX ∧ readPubkey s (ownerPtr mkt) = readPubkey s
     (keyPtr percProg) ∧ s.readU64 (mkt + ABI.accDataLenOffset) = MktOff.size ∧ s.readU32 (dataPtr mkt +
     MktOff.magic) = MAGIC_MARKET ∧ readPubkey s (keyPtr dex) = readPubkey s (dataPtr mkt + MktOff.dex) ∧ readPubkey
     s (keyPtr quoteMint) = readPubkey s (dataPtr dex + DexOff.quoteMint) ∧ readPubkey s (keyPtr rewAuthPda) =
-    readPubkey s (dataPtr mkt + MktOff.rewardRecipient) ∧ ((dataPtr cfg).toNat + 400 < 2 ^ 64 → spansDisjoint
-    (dataPtr cfg) 400 (keyPtr percProg) 32 → spansDisjoint (dataPtr cfg) 400 (keyPtr dex) 32 → spansDisjoint
-    (dataPtr cfg) 400 (keyPtr mkt) 32 → ACC_MEM_LO.toNat ≤ (keyPtr percProg).toNat → ACC_MEM_LO.toNat ≤ (keyPtr
+    readPubkey s (dataPtr mkt + MktOff.rewardRecipient) ∧ ((dataPtr cfg).toNat + 408 < 2 ^ 64 → spansDisjoint
+    (dataPtr cfg) 408 (keyPtr percProg) 32 → spansDisjoint (dataPtr cfg) 408 (keyPtr dex) 32 → spansDisjoint
+    (dataPtr cfg) 408 (keyPtr mkt) 32 → ACC_MEM_LO.toNat ≤ (keyPtr percProg).toNat → ACC_MEM_LO.toNat ≤ (keyPtr
     dex).toNat → ACC_MEM_LO.toNat ≤ (keyPtr mkt).toNat → (keyPtr percProg).toNat + 32 ≤ 2 ^ 64 → (keyPtr
     dex).toNat + 32 ≤ 2 ^ 64 → (keyPtr mkt).toNat + 32 ≤ 2 ^ 64 → Stamp cfg.dataPtr percProg.keyPtr dex.keyPtr
-    mkt.keyPtr (s.readU8 (ix.ptr + 1)) s s')
-private theorem stamp_ok {c progKey dexKey marketKey : Ptr} {bump mode qDec tDec : UInt8} {tail : SolanaM Unit}
-    {pre s t : SvmState} (room : c.toNat + 400 < 2 ^ 64) (dp : spansDisjoint c 400 progKey 32)
-    (dd : spansDisjoint c 400 dexKey 32) (dm : spansDisjoint c 400 marketKey 32)
+    mkt.keyPtr (s.readU8 (ix.ptr + 1)) (s.readU64 (dataPtr mkt + MktOff.marketId)) s s')
+private theorem stamp_ok {c progKey dexKey marketKey : Ptr} {bump mode qDec tDec : UInt8} {mktId : UInt64}
+    {tail : SolanaM Unit} {pre s t : SvmState} (room : c.toNat + 408 < 2 ^ 64) (dp : spansDisjoint c 408 progKey 32)
+    (dd : spansDisjoint c 408 dexKey 32) (dm : spansDisjoint c 408 marketKey 32)
     (ap : ACC_MEM_LO.toNat ≤ progKey.toNat) (ad : ACC_MEM_LO.toNat ≤ dexKey.toNat)
     (am : ACC_MEM_LO.toNat ≤ marketKey.toNat) (np : progKey.toNat + 32 ≤ 2 ^ 64) (nd : dexKey.toNat + 32 ≤ 2 ^ 64)
     (nm : marketKey.toNat + 32 ≤ 2 ^ 64) (mem : ∀ x, ACC_MEM_LO.toNat ≤ x.toNat → s.mem x = pre.mem x)
@@ -105,21 +106,22 @@ private theorem stamp_ok {c progKey dexKey marketKey : Ptr} {bump mode qDec tDec
       pubkeyCopy (c + RewOff.percProg)      progKey
       pubkeyCopy (c + RewOff.dex)           dexKey
       pubkeyCopy (c + RewOff.market)        marketKey
+      storeU64   c RewOff.marketId          mktId
       tail) s = .ok () t) (keeps : ∀ u, tail u = .ok () t →
       memEqOutside t.mem u.mem (fun x => c.toNat + 104 ≤ x.toNat ∧ x.toNat < c.toNat + 352)) :
-    Stamp c progKey dexKey marketKey bump pre t := by
+    Stamp c progKey dexKey marketKey bump mktId pre t := by
   have key {p : Ptr} (fits : p.toNat + 32 ≤ 2 ^ 64) (live : ACC_MEM_LO.toNat ≤ p.toNat) :=
     readPubkey_eq_of_memEqRange (s1 := s) (s2 := pre) fits (fun x hx => mem x (Nat.le_trans live hx.1))
   unfold Stamp
   rw [← key np ap, ← key nd ad, ← key nm am]
   svm_symexec h
   have frame := keeps _ h
-  have zeroed := (zeroWords_exact c 0 50 _ _ (show c.toNat + 0 + 50 * 8 < 2^64 by omega) hzero).2.1
+  have zeroed := (zeroWords_exact c 0 51 _ _ (show c.toNat + 0 + 51 * 8 < 2^64 by omega) hzero).2.1
   have zero (off : UInt64) (lo : 352 ≤ off.toNat) (hi : off.toNat + 8 ≤ 400) : t.readU64 (c + off) = 0 := by
     have addr := u64_add_toNat_noWrap (a := c) (b := off) (by omega)
     rw [show t.readU64 (c + off) = s₁.readU64 (c + off) by svm_frame_close]
     exact readU64_of_mem_zero _ _ (by omega) fun x hx hy =>
-      zeroed x (show c.toNat + 0 ≤ x.toNat by omega) (show x.toNat < c.toNat + 0 + 50 * 8 by omega)
+      zeroed x (show c.toNat + 0 ≤ x.toNat by omega) (show x.toNat < c.toNat + 0 + 51 * 8 by omega)
   repeat' first | apply And.intro | exact zero _ (by decide) (by decide) | svm_pres_close
 /-- A guarded read-only prefix can be discarded when both arms reach the same continuation. -/
 private theorem skipChecks {a b : SolanaM Unit} {c : Prop} [Decidable c] {s t : SvmState}
@@ -212,9 +214,9 @@ private theorem maxEpochPotU64_succeeds (r : UInt64) (s : SvmState) (hSp : Stack
 
 private theorem startEpoch_tail_writes (cfg epochAcc : AccountView)
     (curSlot endSlot newId epochPot excessRoll virtBids : UInt64) (s s' : SvmState)
-    (hC : (dataPtr cfg).toNat + 400 < 2 ^ 64)
+    (hC : (dataPtr cfg).toNat + 408 < 2 ^ 64)
     (hE : (dataPtr epochAcc).toNat + 112 < 2 ^ 64)
-    (hDisj : spansDisjoint (dataPtr cfg) 400 (dataPtr epochAcc) 112)
+    (hDisj : spansDisjoint (dataPtr cfg) 408 (dataPtr epochAcc) 112)
     (h : (do
       let eData := dataPtr epochAcc
       zeroWords eData 0 (EpochOff.size >>> 3)
@@ -244,9 +246,9 @@ private theorem startEpoch_pot_tail (cfg epochAcc : AccountView)
     (mktTerminal : Bool) (pulled : UInt64) (s0 s' : SvmState)
     (_hSp : StackRoom s0 57) (_hAccC : ACC_MEM_LO.toNat ≤ (dataPtr cfg).toNat)
     (_hAccE : ACC_MEM_LO.toNat ≤ (dataPtr epochAcc).toNat)
-    (hC : (dataPtr cfg).toNat + 400 < 2 ^ 64)
+    (hC : (dataPtr cfg).toNat + 408 < 2 ^ 64)
     (hE : (dataPtr epochAcc).toNat + 112 < 2 ^ 64)
-    (hDisj : spansDisjoint (dataPtr cfg) 400 (dataPtr epochAcc) 112)
+    (hDisj : spansDisjoint (dataPtr cfg) 408 (dataPtr epochAcc) 112)
     (h : startEpochTail cfg epochAcc mktTerminal pulled s0 = .ok () s') :
     let totalPot := s0.readU64 (dataPtr cfg + RewOff.rolloverQuote) + pulled
     let minBatch := s0.readU64 (dataPtr cfg + RewOff.minBatchQuote)
@@ -300,12 +302,12 @@ theorem startEpochTail_terminal_dust_succeeds (cfg epochAcc : AccountView) (pull
     (hSp : StackRoom s0 57) (hAlign : s0.stackSp.toNat % 8 = 0)
     (hAccC : ACC_MEM_LO.toNat ≤ (dataPtr cfg).toNat)
     (hAccE : ACC_MEM_LO.toNat ≤ (dataPtr epochAcc).toNat)
-    (hC : (dataPtr cfg).toNat + 400 < 2 ^ 64)
+    (hC : (dataPtr cfg).toNat + 408 < 2 ^ 64)
     (hE : (dataPtr epochAcc).toNat + 112 < 2 ^ 64)
     (hKC : (keyPtr cfg).toNat + 32 ≤ 2 ^ 64)
     (hKE : (keyPtr epochAcc).toNat + 32 ≤ 2 ^ 64)
-    (hDisj : spansDisjoint (dataPtr cfg) 400 (dataPtr epochAcc) 112)
-    (hKDC : spansDisjoint (dataPtr cfg) 400 (keyPtr epochAcc) 32)
+    (hDisj : spansDisjoint (dataPtr cfg) 408 (dataPtr epochAcc) 112)
+    (hKDC : spansDisjoint (dataPtr cfg) 408 (keyPtr epochAcc) 32)
     (hKDE : spansDisjoint (dataPtr epochAcc) 112 (keyPtr cfg) 32)
     (hPotNW : (s0.readU64 (dataPtr cfg + RewOff.rolloverQuote)).toNat + pulled.toNat < 2 ^ 64)
     (hPos : 0 < s0.readU64 (dataPtr cfg + RewOff.rolloverQuote) + pulled)
@@ -329,7 +331,7 @@ theorem startEpochTail_terminal_dust_succeeds (cfg epochAcc : AccountView) (pull
     simpa only [getSlot, getClockSlot, getClock, loadU64, UInt64.add_zero, bind_ok_iff, require_ok_iff] using hSlotOk
   have hB : STACK_MEM_HI.toNat ≤ ACC_MEM_LO.toNat := by decide
   have rd (st : SvmState) (hm : ∀ x : Ptr, STACK_MEM_HI.toNat ≤ x.toNat → st.mem x = s0.mem x) (off : UInt64)
-      (ho : off.toNat + 8 ≤ 400) : st.readU64 (dataPtr cfg + off) = s0.readU64 (dataPtr cfg + off) := by
+      (ho : off.toNat + 8 ≤ 408) : st.readU64 (dataPtr cfg + off) = s0.readU64 (dataPtr cfg + off) := by
     have hNw := u64_add_toNat_noWrap (a := dataPtr cfg) (b := off) (by omega)
     exact readU64_eq_of_mem_agree (by omega) fun x hx =>
       hm x (Nat.le_trans hB (Nat.le_trans hAccC (Nat.le_trans (by omega) hx.1)))
@@ -377,52 +379,49 @@ theorem rewardModule_startEpoch_resolved_submin_clears (input : Ptr) (s s' : Svm
     ∃ (n : UInt64) (cfg epochAcc dex mkt rewAuthPda quoteMint dexVault quoteVault quoteTokProg
         percProg : AccountView) (ix : LeanSVM.ByteSlice) (progId : Ptr)
       (stTail : SvmState) (pulled : UInt64),
-      let mktIsLive := decide (readPubkey s (ownerPtr mkt) = readPubkey s (keyPtr percProg)) &&
-        s.readU64 (mkt + ABI.accDataLenOffset) == MktOff.size &&
-        s.readU32 (dataPtr mkt + MktOff.magic) == MAGIC_MARKET
+      let mktIsLive := (decide (readPubkey s (ownerPtr mkt) = readPubkey s (keyPtr percProg)) &&
+          s.readU64 (mkt + ABI.accDataLenOffset) == MktOff.size) &&
+        (s.readU32 (dataPtr mkt + MktOff.magic) == MAGIC_MARKET &&
+          decide (readPubkey s (dataPtr mkt + MktOff.dex) = readPubkey s (keyPtr dex)) &&
+          s.readU64 (dataPtr mkt + MktOff.marketId) == s.readU64 (dataPtr cfg + RewOff.marketId) &&
+          decide (readPubkey s (dataPtr mkt + MktOff.rewardRecipient) = readPubkey s (keyPtr rewAuthPda)))
       let mktStatus := if mktIsLive then s.readU8 (dataPtr mkt + MktOff.status) else 0
       let mktTerminal := !mktIsLive || mktStatus == STATUS_RESOLVED
       let availMkt := if mktIsLive then s.readU64 (dataPtr mkt + MktOff.rewardAccrued) else 0
       let totalPot := stTail.readU64 (dataPtr cfg + RewOff.rolloverQuote) + pulled
       let minBatch := stTail.readU64 (dataPtr cfg + RewOff.minBatchQuote)
-      parseIxOnly input s = .ok (n, cfg, ix, progId) s ∧
-      nextCursor cfg s = .ok epochAcc s ∧ nextCursor epochAcc s = .ok dex s ∧
-      nextCursor dex s = .ok mkt s ∧ nextCursor mkt s = .ok rewAuthPda s ∧
+      parseIxOnly input s = .ok (n, cfg, ix, progId) s ∧ nextCursor cfg s = .ok epochAcc s ∧
+      nextCursor epochAcc s = .ok dex s ∧ nextCursor dex s = .ok mkt s ∧ nextCursor mkt s = .ok rewAuthPda s ∧
       nextCursor rewAuthPda s = .ok quoteMint s ∧ nextCursor quoteMint s = .ok dexVault s ∧
       nextCursor dexVault s = .ok quoteVault s ∧ nextCursor quoteVault s = .ok quoteTokProg s ∧
-      nextCursor quoteTokProg s = .ok percProg s ∧
-      (availMkt = 0 → stTail = s ∧ pulled = 0) ∧
-      (0 < availMkt →
-        pulled = stTail.readU64 (dataPtr quoteVault + 64) - s.readU64 (dataPtr quoteVault + 64)) ∧
+      nextCursor quoteTokProg s = .ok percProg s ∧ (availMkt = 0 → stTail = s ∧ pulled = 0) ∧
+      (0 < availMkt → pulled = stTail.readU64 (dataPtr quoteVault + 64) - s.readU64 (dataPtr quoteVault + 64)) ∧
       startEpochTail cfg epochAcc mktTerminal pulled stTail = .ok () s' ∧
-      (StackRoom stTail 57 →
-        ACC_MEM_LO.toNat ≤ (dataPtr cfg).toNat →
-        ACC_MEM_LO.toNat ≤ (dataPtr epochAcc).toNat →
-        (dataPtr cfg).toNat + 400 < 2 ^ 64 →
-        (dataPtr epochAcc).toNat + 112 < 2 ^ 64 →
-        spansDisjoint (dataPtr cfg) 400 (dataPtr epochAcc) 112 →
+      (StackRoom stTail 57 → ACC_MEM_LO.toNat ≤ (dataPtr cfg).toNat →
+        ACC_MEM_LO.toNat ≤ (dataPtr epochAcc).toNat → (dataPtr cfg).toNat + 408 < 2 ^ 64 →
+        (dataPtr epochAcc).toNat + 112 < 2 ^ 64 → spansDisjoint (dataPtr cfg) 408 (dataPtr epochAcc) 112 →
         (totalPot ≥ minBatch ∨ (mktTerminal = true ∧ 0 < totalPot)) ∧
         (totalPot < minBatch → mktTerminal = true ∧ 0 < totalPot) ∧
         s'.readU64 (dataPtr epochAcc + EpochOff.quotePot) = s'.readU64 (dataPtr cfg + RewOff.activeQuote) ∧
-        s'.readU64 (dataPtr cfg + RewOff.activeQuote) + s'.readU64 (dataPtr cfg + RewOff.rolloverQuote) =
-          totalPot ∧
+        s'.readU64 (dataPtr cfg + RewOff.activeQuote) + s'.readU64 (dataPtr cfg + RewOff.rolloverQuote) = totalPot ∧
         (mktTerminal = true ∧ (totalPot < minBatch ∨ totalPot = 1) →
-          0 < totalPot ∧
-          s'.readU64 (dataPtr epochAcc + EpochOff.quotePot) = totalPot ∧
+          0 < totalPot ∧ s'.readU64 (dataPtr epochAcc + EpochOff.quotePot) = totalPot ∧
           s'.readU64 (dataPtr cfg + RewOff.activeQuote) = totalPot ∧
           s'.readU64 (dataPtr cfg + RewOff.rolloverQuote) = 0 ∧
           s'.readU64 (dataPtr epochAcc + EpochOff.virtBids) = 0 ∧
-          ∀ B : Nat, 0 < B →
-            epochQuotePaidNat totalPot.toNat B 0 = totalPot.toNat ∧
+          ∀ B : Nat, 0 < B → epochQuotePaidNat totalPot.toNat B 0 = totalPot.toNat ∧
             epochRolloverNat totalPot.toNat B 0 = 0)) := by
-  unfold handleStartEpoch checkRewardCfg at h
+  unfold handleStartEpoch checkRewardCfg startEpochPullAndTail at h
   simp only [bind_assoc] at h
   svm_symexec h
   obtain ⟨n, cfg, ix, progId⟩ := v
   obtain ⟨stTail, pulled, hZ, hP, hT⟩ : ∃ (stTail : SvmState) (pulled : UInt64),
-      let mktIsLive := decide (readPubkey s (ownerPtr mkt) = readPubkey s (keyPtr percProg)) &&
-        s.readU64 (mkt + ABI.accDataLenOffset) == MktOff.size &&
-        s.readU32 (dataPtr mkt + MktOff.magic) == MAGIC_MARKET
+      let mktIsLive := (decide (readPubkey s (ownerPtr mkt) = readPubkey s (keyPtr percProg)) &&
+          s.readU64 (mkt + ABI.accDataLenOffset) == MktOff.size) &&
+        (s.readU32 (dataPtr mkt + MktOff.magic) == MAGIC_MARKET &&
+          decide (readPubkey s (dataPtr mkt + MktOff.dex) = readPubkey s (keyPtr dex)) &&
+          s.readU64 (dataPtr mkt + MktOff.marketId) == s.readU64 (dataPtr cfg + RewOff.marketId) &&
+          decide (readPubkey s (dataPtr mkt + MktOff.rewardRecipient) = readPubkey s (keyPtr rewAuthPda)))
       let mktStatus := if mktIsLive then s.readU8 (dataPtr mkt + MktOff.status) else 0
       let mktTerminal := !mktIsLive || mktStatus == STATUS_RESOLVED
       let availMkt := if mktIsLive then s.readU64 (dataPtr mkt + MktOff.rewardAccrued) else 0
@@ -452,5 +451,44 @@ theorem rewardModule_startEpoch_resolved_submin_clears (input : Ptr) (s s' : Svm
     ix, progId, stTail, pulled, hparse, hcursor, hcursor_1, hcursor_2, hcursor_3, hcursor_4, hcursor_5,
     hcursor_6, hcursor_7, hcursor_8, hZ, hP, hT, fun ha hb hc hd he hf =>
       startEpoch_pot_tail cfg epochAcc _ _ stTail s' ha hb hc hd he hf hT⟩
+
+/-- Re-created `Market` guard (`#223`): mismatched `marketId`/`dex`/`rewardRecipient` yields `mktIsLive = false`
+    (zero `ClaimReward` CPI) and clears sub-minimum `rolloverQuote` (`virtBids = 0`, `rolloverQuote' = 0`). -/
+theorem rewardModule_startEpoch_recreated_submin_clears (cfg epochAcc dex mkt rewAuthPda quoteMint dexVault quoteVault
+    quoteTokProg percProg : AccountView) (s0 : SvmState) (hMismatch : s0.readU64 (dataPtr mkt + MktOff.marketId) ≠
+      s0.readU64 (dataPtr cfg + RewOff.marketId) ∨ readPubkey s0 (dataPtr mkt + MktOff.dex) ≠ readPubkey s0
+      (keyPtr dex) ∨ readPubkey s0 (dataPtr mkt + MktOff.rewardRecipient) ≠ readPubkey s0 (keyPtr rewAuthPda))
+    (hSp : StackRoom s0 57) (hAlign : s0.stackSp.toNat % 8 = 0) (hAccC : ACC_MEM_LO.toNat ≤ (dataPtr cfg).toNat)
+    (hAccE : ACC_MEM_LO.toNat ≤ (dataPtr epochAcc).toNat) (hC : (dataPtr cfg).toNat + 408 < 2 ^ 64)
+    (hE : (dataPtr epochAcc).toNat + 112 < 2 ^ 64) (hKC : (keyPtr cfg).toNat + 32 ≤ 2 ^ 64)
+    (hKE : (keyPtr epochAcc).toNat + 32 ≤ 2 ^ 64) (hDisj : spansDisjoint (dataPtr cfg) 408 (dataPtr epochAcc) 112)
+    (hKDC : spansDisjoint (dataPtr cfg) 408 (keyPtr epochAcc) 32) (hKDE : spansDisjoint (dataPtr epochAcc) 112
+      (keyPtr cfg) 32) (hPos : 0 < s0.readU64 (dataPtr cfg + RewOff.rolloverQuote)) (hDust : s0.readU64 (dataPtr cfg +
+      RewOff.rolloverQuote) < s0.readU64 (dataPtr cfg + RewOff.minBatchQuote)) (hEpNW : (s0.readU64 (dataPtr cfg +
+      RewOff.activeEpochId)).toNat + 1 < 2 ^ 64) (hSlotNW : s0.slot.toNat +
+      (s0.readU64 (dataPtr cfg + RewOff.epochSlots)).toNat < 2 ^ 64) :
+    ∃ s', startEpochPullAndTail cfg epochAcc dex mkt rewAuthPda quoteMint dexVault quoteVault quoteTokProg percProg
+        s0 = .ok () s' ∧ s'.readU64 (dataPtr epochAcc + EpochOff.virtBids) = 0 ∧ s'.readU64 (dataPtr epochAcc +
+      EpochOff.quotePot) = s0.readU64 (dataPtr cfg + RewOff.rolloverQuote) ∧ s'.readU64 (dataPtr cfg +
+      RewOff.activeQuote) = s0.readU64 (dataPtr cfg + RewOff.rolloverQuote) ∧ s'.readU64 (dataPtr cfg +
+      RewOff.rolloverQuote) = 0 := by
+  obtain ⟨s', hTail, hV, hQ, hA, hR⟩ := startEpochTail_terminal_dust_succeeds cfg epochAcc 0 s0 hSp hAlign hAccC
+    hAccE hC hE hKC hKE hDisj hKDC hKDE (by simpa using UInt64.toNat_lt_size _) (by simpa using hPos)
+    (Or.inl (by simpa using hDust)) hEpNW hSlotNW
+  have hLive : (s0.readU32 (dataPtr mkt + MktOff.magic) == MAGIC_MARKET && decide (readPubkey s0 (dataPtr mkt +
+      MktOff.dex) = readPubkey s0 (keyPtr dex)) && s0.readU64 (dataPtr mkt + MktOff.marketId) == s0.readU64 (dataPtr
+      cfg + RewOff.marketId) && decide (readPubkey s0 (dataPtr mkt + MktOff.rewardRecipient) = readPubkey s0
+      (keyPtr rewAuthPda))) = false := by
+    rcases hMismatch with h | h | h
+    all_goals first | simp [beq_iff_eq, h] | simp [h]
+  refine ⟨s', ?_, hV, by simpa using hQ, by simpa using hA, hR⟩
+  unfold startEpochPullAndTail
+  refine (bind_ok_iff ..).mpr ⟨_, s0, (pubkeyEq_ok_iff ..).mpr ⟨rfl, rfl⟩, (bind_ok_iff ..).mpr ⟨_, s0, rfl, ?_⟩⟩
+  split
+  · exact (bind_ok_iff ..).mpr ⟨_, s0, rfl, (bind_ok_iff ..).mpr ⟨_, s0, (pubkeyEq_ok_iff ..).mpr ⟨rfl, rfl⟩,
+      (bind_ok_iff ..).mpr ⟨_, s0, rfl, (bind_ok_iff ..).mpr ⟨_, s0, rfl, (bind_ok_iff ..).mpr ⟨_, s0,
+      (pubkeyEq_ok_iff ..).mpr ⟨rfl, rfl⟩, (bind_ok_iff ..).mpr ⟨false, s0, by simpa using hLive,
+      by simpa [Bool.false_eq_true] using hTail⟩⟩⟩⟩⟩⟩
+  · exact (bind_ok_iff ..).mpr ⟨false, s0, rfl, by simpa [Bool.false_eq_true] using hTail⟩
 end Percolator.Verify.TypedRewardModuleSpecs
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.TypedRewardModuleSpecs."

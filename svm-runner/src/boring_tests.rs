@@ -19054,6 +19054,286 @@ pub fn test_91_reward_issue98_regressions(elf: &[u8], reward_elf: &[u8]) {
         e.check("t91-item1c-post-close-and-minbatch1");
     }
 
+    // -------------------------------------------------------------------------
+    // (C3) Issue #223: Re-created Market at same pubkey (same-Dex & dummy-Dex) + fake PDA guard
+    // -------------------------------------------------------------------------
+    {
+        let mut e = BoringEnv::new(elf);
+        e.svm.add_program(rew_prog, reward_elf).unwrap();
+        let t_mint = make_target_mint(&mut e.svm);
+
+        // Vector 1: Same-Dex Market close -> Agave 0-lamport reap -> re-create at SAME pubkey
+        // with fresh marketId, bogus rewardRecipient, and > 0 rewardAccrued.
+        let cfg3_kp = create_prog_acc_kp(&mut e.svm, &rew_prog, REW_SIZE);
+        let cfg3 = cfg3_kp.pubkey();
+        let (pda3, bump3) = Address::find_program_address(&[b"rewm", cfg3.as_ref()], &rew_prog);
+        let m_r = create_prog_acc(&mut e.svm, &e.prog_id, MKT_SIZE);
+        send_ok(
+            &mut e.svm,
+            ix_create_market_full_buf(
+                e.prog_id, e.dex, m_r, e.mint, e.oracle.pubkey(), e.admin.pubkey(),
+                POS_SCALE, 1000, 500, 50, 10, 50, 1_000_000 * POS_SCALE, 10, 50, 1,
+                Some(pda3), 0, None, None, None,
+            ),
+            &e.payer, &[&e.payer, &e.admin],
+        );
+        e.markets.push(m_r);
+        let qv3 = create_tok_acc(&mut e.svm, &e.mint, &pda3, 0);
+        let esc3 = create_tok_acc(&mut e.svm, &t_mint, &pda3, 0);
+        send_ok(
+            &mut e.svm,
+            ix_init_reward(
+                rew_prog, cfg3, e.payer.pubkey(), e.prog_id, e.dex, m_r, pda3,
+                e.mint, qv3, TOKEN_PROGRAM_ID, t_mint, esc3, TOKEN_PROGRAM_ID, None,
+                bump3, 0, 32, 2, 1_000_000,
+            ),
+            &e.payer, &[&e.payer, &cfg3_kp],
+        );
+        assert_eq!(read_u64(&e.svm, &cfg3, 400), read_u64(&e.svm, &m_r, 8), "InitReward binds cfg.marketId");
+        e.deposit_buffer(m_r, 2);
+        e.advance_slot(60);
+        send_ok(&mut e.svm, ix_start_wind_down(e.prog_id, m_r, e.admin.pubkey()), &e.payer, &[&e.payer, &e.admin]);
+        send_ok(&mut e.svm, ix_resolve_market(e.prog_id, e.dex, m_r), &e.payer, &[&e.payer]);
+
+        // Spoofed rewAuthPda MUST reject Custom(407) — never trick mktIsLive = false on a genuine market!
+        let ep_bad_pda = create_prog_acc(&mut e.svm, &rew_prog, EPOCH_SIZE);
+        let fake_pda = Keypair::new().pubkey();
+        send_err_custom(
+            &mut e.svm,
+            ix_start_epoch(
+                rew_prog, cfg3, ep_bad_pda, e.dex, m_r, fake_pda,
+                e.mint, e.dex_vault, qv3, TOKEN_PROGRAM_ID, e.prog_id,
+            ),
+            &e.payer, &[&e.payer], 407,
+            "Issue #223: StartEpoch rejects spoofed rewAuthPda (RErr.recipientBad = 407)",
+        );
+
+        let ep1 = create_prog_acc(&mut e.svm, &rew_prog, EPOCH_SIZE);
+        send_ok(
+            &mut e.svm,
+            ix_start_epoch(
+                rew_prog, cfg3, ep1, e.dex, m_r, pda3,
+                e.mint, e.dex_vault, qv3, TOKEN_PROGRAM_ID, e.prog_id,
+            ),
+            &e.payer, &[&e.payer],
+        );
+        assert_eq!(read_u64(&e.svm, &ep1, 48), 2);
+        send_ok(
+            &mut e.svm,
+            ix_close_account(e.prog_id, m_r, e.admin.pubkey(), e.admin.pubkey()),
+            &e.payer, &[&e.payer, &e.admin],
+        );
+        e.markets.retain(|x| *x != m_r);
+        e.svm.set_account(
+            m_r,
+            Account { lamports: 0, data: vec![], owner: SYSTEM_PROGRAM_ID, executable: false, rent_epoch: 0 },
+        ).unwrap();
+
+        // Re-create `m_r` at the SAME pubkey on `e.dex` (fresh marketId != cfg3.marketId, bogus rewardRecipient)
+        // and accrue > 0 `rewardAccrued` via real trade!
+        create_prog_acc_at(&mut e.svm, m_r, &e.prog_id, MKT_SIZE);
+        let bogus_recip = Keypair::new().pubkey();
+        send_ok(
+            &mut e.svm,
+            ix_create_market_full_buf(
+                e.prog_id, e.dex, m_r, e.mint, e.oracle.pubkey(), e.admin.pubkey(),
+                POS_SCALE, 1000, 500, 50, 10, 50, 1_000_000 * POS_SCALE, 10, 50, 1,
+                Some(bogus_recip), 0, None, None, None,
+            ),
+            &e.payer, &[&e.payer, &e.admin],
+        );
+        e.markets.push(m_r);
+        assert_ne!(read_u64(&e.svm, &m_r, 8), read_u64(&e.svm, &cfg3, 400), "re-created Market has fresh marketId");
+        let ra = e.create_trader(1_000 * POS_SCALE, 100 * POS_SCALE);
+        let rb = e.create_trader(1_000 * POS_SCALE, 100 * POS_SCALE);
+        e.trade(m_r, &ra, &rb, 0, 1_000);
+        assert_eq!(read_u64(&e.svm, &m_r, MKT_REWARD_ACCRUED), 2, "re-created Market accrued > 0 reward");
+
+        // Settle Epoch 1 leaving `rolloverQuote = 1 < minBatchQuote = 2` in `qv3`.
+        let b1 = Keypair::new();
+        e.svm.airdrop(&b1.pubkey(), 1_000_000_000).unwrap();
+        let b1_t = create_tok_acc(&mut e.svm, &t_mint, &b1.pubkey(), 100);
+        let b1_q = create_tok_acc(&mut e.svm, &e.mint, &b1.pubkey(), 0);
+        let rec1 = create_prog_acc_kp(&mut e.svm, &rew_prog, BID_SIZE);
+        send_ok(
+            &mut e.svm,
+            ix_submit_bid_fresh(rew_prog, cfg3, ep1, rec1.pubkey(), b1.pubkey(), b1_t, esc3, t_mint, TOKEN_PROGRAM_ID, 2),
+            &e.payer, &[&e.payer, &b1, &rec1],
+        );
+        let end1 = read_u64(&e.svm, &ep1, 88);
+        e.advance_slot(end1 - e.slot + 1);
+        send_ok(
+            &mut e.svm,
+            ix_settle_epoch(rew_prog, cfg3, ep1, pda3, esc3, t_mint, TOKEN_PROGRAM_ID, None),
+            &e.payer, &[&e.payer],
+        );
+        assert_eq!(read_u64(&e.svm, &cfg3, 368), 1, "rolloverQuote = 1 left in quoteVault");
+        send_ok(
+            &mut e.svm,
+            ix_claim_quote(rew_prog, cfg3, ep1, rec1.pubkey(), b1.pubkey(), pda3, qv3, b1_q, e.mint, TOKEN_PROGRAM_ID),
+            &e.payer, &[&e.payer, &b1],
+        );
+
+        // Epoch 2 StartEpoch MUST SUCCEED (no Custom(102)!), read 0 from reincarnated `m_r`, and drain rollover!
+        let ep2 = create_prog_acc(&mut e.svm, &rew_prog, EPOCH_SIZE);
+        send_ok(
+            &mut e.svm,
+            ix_start_epoch(
+                rew_prog, cfg3, ep2, e.dex, m_r, pda3,
+                e.mint, e.dex_vault, qv3, TOKEN_PROGRAM_ID, e.prog_id,
+            ),
+            &e.payer, &[&e.payer],
+        );
+        assert_eq!(read_u64(&e.svm, &ep2, 48), 1, "Epoch 2 drained leftover rolloverQuote");
+        assert_eq!(read_u64(&e.svm, &ep2, 56), 0, "re-created market triggers terminal virtBids = 0");
+        assert_eq!(read_u64(&e.svm, &cfg3, 368), 0);
+        assert_eq!(read_u64(&e.svm, &m_r, MKT_REWARD_ACCRUED), 2, "re-created market rewardAccrued untouched");
+        let rec2 = create_prog_acc_kp(&mut e.svm, &rew_prog, BID_SIZE);
+        send_ok(
+            &mut e.svm,
+            ix_submit_bid_fresh(rew_prog, cfg3, ep2, rec2.pubkey(), b1.pubkey(), b1_t, esc3, t_mint, TOKEN_PROGRAM_ID, 1),
+            &e.payer, &[&e.payer, &b1, &rec2],
+        );
+        let end2 = read_u64(&e.svm, &ep2, 88);
+        e.advance_slot(end2 - e.slot + 1);
+        send_ok(
+            &mut e.svm,
+            ix_settle_epoch(rew_prog, cfg3, ep2, pda3, esc3, t_mint, TOKEN_PROGRAM_ID, None),
+            &e.payer, &[&e.payer],
+        );
+        send_ok(
+            &mut e.svm,
+            ix_claim_quote(rew_prog, cfg3, ep2, rec2.pubkey(), b1.pubkey(), pda3, qv3, b1_q, e.mint, TOKEN_PROGRAM_ID),
+            &e.payer, &[&e.payer, &b1],
+        );
+        assert_eq!(token_amount(&e.svm, &b1_q), 2, "bidder claimed all 2 quote atoms despite reincarnated market");
+        assert_eq!(token_amount(&e.svm, &qv3), 0, "quoteVault completely drained (not frozen!)");
+
+        // Vector 2: Dummy-Dex `dex2` (`nextMarketId == 0 == cfg4.marketId` collision) + bogus rewardRecipient!
+        let dex2 = create_prog_acc(&mut e.svm, &e.prog_id, DEX_SIZE);
+        let (dex2_vault, dex2_bump) = derive_dex_vault(&e.prog_id, &dex2);
+        send_ok(
+            &mut e.svm,
+            ix_init_dex(
+                e.prog_id, dex2, e.admin.pubkey(), e.mint, dex2_vault, TOKEN_PROGRAM_ID, SYSTEM_PROGRAM_ID,
+                dex2_bump, 6, 0, SPL_TOKEN_RENT_MIN,
+            ),
+            &e.payer, &[&e.payer, &e.admin],
+        );
+        let cfg4_kp = create_prog_acc_kp(&mut e.svm, &rew_prog, REW_SIZE);
+        let cfg4 = cfg4_kp.pubkey();
+        let (pda4, bump4) = Address::find_program_address(&[b"rewm", cfg4.as_ref()], &rew_prog);
+        let m_d2 = create_prog_acc(&mut e.svm, &e.prog_id, MKT_SIZE);
+        send_ok(
+            &mut e.svm,
+            ix_create_market_full_buf(
+                e.prog_id, e.dex, m_d2, e.mint, e.oracle.pubkey(), e.admin.pubkey(),
+                POS_SCALE, 1000, 500, 50, 10, 50, 1_000_000 * POS_SCALE, 10, 50, 1,
+                Some(pda4), 0, None, None, None,
+            ),
+            &e.payer, &[&e.payer, &e.admin],
+        );
+        e.markets.push(m_d2);
+        let qv4 = create_tok_acc(&mut e.svm, &e.mint, &pda4, 0);
+        let esc4 = create_tok_acc(&mut e.svm, &t_mint, &pda4, 0);
+        send_ok(
+            &mut e.svm,
+            ix_init_reward(
+                rew_prog, cfg4, e.payer.pubkey(), e.prog_id, e.dex, m_d2, pda4,
+                e.mint, qv4, TOKEN_PROGRAM_ID, t_mint, esc4, TOKEN_PROGRAM_ID, None,
+                bump4, 0, 200, 2, 1_000_000,
+            ),
+            &e.payer, &[&e.payer, &cfg4_kp],
+        );
+        e.deposit_buffer(m_d2, 2);
+        e.advance_slot(60);
+        send_ok(&mut e.svm, ix_start_wind_down(e.prog_id, m_d2, e.admin.pubkey()), &e.payer, &[&e.payer, &e.admin]);
+        send_ok(&mut e.svm, ix_resolve_market(e.prog_id, e.dex, m_d2), &e.payer, &[&e.payer]);
+        let ep_d1 = create_prog_acc(&mut e.svm, &rew_prog, EPOCH_SIZE);
+        send_ok(
+            &mut e.svm,
+            ix_start_epoch(rew_prog, cfg4, ep_d1, e.dex, m_d2, pda4, e.mint, e.dex_vault, qv4, TOKEN_PROGRAM_ID, e.prog_id),
+            &e.payer, &[&e.payer],
+        );
+        send_ok(
+            &mut e.svm,
+            ix_close_account(e.prog_id, m_d2, e.admin.pubkey(), e.admin.pubkey()),
+            &e.payer, &[&e.payer, &e.admin],
+        );
+        e.markets.retain(|x| *x != m_d2);
+        e.svm.set_account(
+            m_d2,
+            Account { lamports: 0, data: vec![], owner: SYSTEM_PROGRAM_ID, executable: false, rent_epoch: 0 },
+        ).unwrap();
+        // Re-create `m_d2` at SAME pubkey on `dex2` (`marketId = 0`, set bogus marketId != OR == cfg4.marketId — create
+        // two dummy markets first so `dex2`'s 3rd market matches `cfg4.marketId == 2`!).
+        let dummy0 = create_prog_acc(&mut e.svm, &e.prog_id, MKT_SIZE);
+        let dummy1 = create_prog_acc(&mut e.svm, &e.prog_id, MKT_SIZE);
+        for dm in [dummy0, dummy1] {
+            send_ok(
+                &mut e.svm,
+                ix_create_market_full_buf(
+                    e.prog_id, dex2, dm, e.mint, e.oracle.pubkey(), e.admin.pubkey(),
+                    POS_SCALE, 1000, 500, 50, 10, 50, 1_000_000 * POS_SCALE, 10, 50, 1,
+                    Some(bogus_recip), 0, None, None, None,
+                ),
+                &e.payer, &[&e.payer, &e.admin],
+            );
+        }
+        create_prog_acc_at(&mut e.svm, m_d2, &e.prog_id, MKT_SIZE);
+        send_ok(
+            &mut e.svm,
+            ix_create_market_full_buf(
+                e.prog_id, dex2, m_d2, e.mint, e.oracle.pubkey(), e.admin.pubkey(),
+                POS_SCALE, 1000, 500, 50, 10, 50, 1_000_000 * POS_SCALE, 10, 50, 1,
+                Some(bogus_recip), 0, None, None, None,
+            ),
+            &e.payer, &[&e.payer, &e.admin],
+        );
+        assert_eq!(read_u64(&e.svm, &m_d2, 8), read_u64(&e.svm, &cfg4, 400), "dummy-Dex market collides on marketId!");
+        // Fund & trade on `m_d2` under `dex2`? Wait: `deposit_buffer` uses `e.dex`, so use `ix_deposit_buffer` with `dex2_vault`:
+        let dk = Keypair::new();
+        e.svm.airdrop(&dk.pubkey(), 1_000_000_000).unwrap();
+        let dtok = create_tok_acc(&mut e.svm, &e.mint, &dk.pubkey(), 2);
+        send_ok(
+            &mut e.svm,
+            ix_deposit_buffer(e.prog_id, dex2, m_d2, dk.pubkey(), dtok, e.mint, dex2_vault, TOKEN_PROGRAM_ID, 2),
+            &e.payer, &[&e.payer, &dk],
+        );
+        e.advance_slot(60);
+        send_ok(&mut e.svm, ix_start_wind_down(e.prog_id, m_d2, e.admin.pubkey()), &e.payer, &[&e.payer, &e.admin]);
+        send_ok(&mut e.svm, ix_resolve_market(e.prog_id, dex2, m_d2), &e.payer, &[&e.payer]);
+        assert_eq!(read_u64(&e.svm, &m_d2, MKT_REWARD_ACCRUED), 2, "dummy-Dex market has rewardAccrued = 2");
+
+        let rec_d1 = create_prog_acc_kp(&mut e.svm, &rew_prog, BID_SIZE);
+        send_ok(
+            &mut e.svm,
+            ix_submit_bid_fresh(rew_prog, cfg4, ep_d1, rec_d1.pubkey(), b1.pubkey(), b1_t, esc4, t_mint, TOKEN_PROGRAM_ID, 2),
+            &e.payer, &[&e.payer, &b1, &rec_d1],
+        );
+        let end_d1 = read_u64(&e.svm, &ep_d1, 88);
+        e.advance_slot(end_d1 - e.slot + 1);
+        send_ok(
+            &mut e.svm,
+            ix_settle_epoch(rew_prog, cfg4, ep_d1, pda4, esc4, t_mint, TOKEN_PROGRAM_ID, None),
+            &e.payer, &[&e.payer],
+        );
+        send_ok(
+            &mut e.svm,
+            ix_claim_quote(rew_prog, cfg4, ep_d1, rec_d1.pubkey(), b1.pubkey(), pda4, qv4, b1_q, e.mint, TOKEN_PROGRAM_ID),
+            &e.payer, &[&e.payer, &b1],
+        );
+        let ep_d2 = create_prog_acc(&mut e.svm, &rew_prog, EPOCH_SIZE);
+        send_ok(
+            &mut e.svm,
+            ix_start_epoch(rew_prog, cfg4, ep_d2, e.dex, m_d2, pda4, e.mint, e.dex_vault, qv4, TOKEN_PROGRAM_ID, e.prog_id),
+            &e.payer, &[&e.payer],
+        );
+        assert_eq!(read_u64(&e.svm, &ep_d2, 48), 1, "dummy-Dex collision: StartEpoch drained rollover = 1");
+        assert_eq!(read_u64(&e.svm, &ep_d2, 56), 0, "dummy-Dex collision: virtBids == 0");
+        e.check("t91-item1d-recreated-market-issue223");
+    }
+
     println!("  [t91] Issue #98 (resolved/closed terminal drain + minBatch=1 + dust sweep) PASSED!");
 }
 
