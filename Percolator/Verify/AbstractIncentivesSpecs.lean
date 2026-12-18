@@ -536,19 +536,20 @@ theorem Kit.apply_added_receiptProgram (kind : (GovProposal.read s (dataPtr prop
       IncentiveConfig.size (dataPtr prop) GovProposal.size) (djApplied : spansDisjoint (dataPtr applied)
       AppliedProposal.size (dataPtr prop) GovProposal.size) (djTarget : spansDisjoint (dataPtr target)
       IncentiveTarget.size (dataPtr prop) GovProposal.size) : (IncentiveTarget.read s'
-      (dataPtr target)).receiptProgram = (GovProposal.read s (dataPtr prop)).receiptProgram :=
-  ((appliedGeo hLo hHi h hp h1 h2 h3).2.2.2.2.2.2.2.2.2.2.2.2 geo).2.2.2.2.2.2.2.2.1 kind |>.2
-    validProp djCfg djApplied djTarget
+      (dataPtr target)).receiptProgram = (GovProposal.read s (dataPtr prop)).receiptProgram := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, body⟩ := appliedGeo hLo hHi h hp h1 h2 h3
+  obtain ⟨-, -, -, -, -, -, -, -, add, -⟩ := body geo
+  exact (add kind).2 validProp djCfg djApplied djTarget
 theorem Kit.apply_guard : 0 < (IncentiveConfig.read s (dataPtr cfg)).epochLenSlots.toNat ∧
     (IncentiveConfig.read s (dataPtr cfg)).genesisSlot.toNat ≤ s.slot.toNat ∧ ((GovProposal.read s
       (dataPtr prop)).actionKind = 0 → (IncentiveTarget.read s (dataPtr target)).magic = 0) ∧ ((GovProposal.read s
       (dataPtr prop)).actionKind = 1 → GraceWord s cfg (IncentiveTarget.read s (dataPtr target)).pendingActivateEpoch) ∧
     ((GovProposal.read s (dataPtr prop)).actionKind = 2 → GraceWord s cfg (IncentiveConfig.read s
       (dataPtr cfg)).pendingMintActivateEpoch ∧ IncentiveTarget.read s' (dataPtr target) =
-      IncentiveTarget.read s (dataPtr target)) :=
-  let g := (appliedGeo hLo hHi h hp h1 h2 h3).2.2.2.2.2.2.2.2.2.2.2.2 geo
-  ⟨g.2.2.2.2.2.2.1, g.2.2.2.2.2.2.2.1, fun k => (g.2.2.2.2.2.2.2.2.1 k).1, g.2.2.2.2.2.2.2.2.2.1,
-    g.2.2.2.2.2.2.2.2.2.2⟩
+      IncentiveTarget.read s (dataPtr target)) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, body⟩ := appliedGeo hLo hHi h hp h1 h2 h3
+  obtain ⟨-, -, -, -, -, -, posE, started, add, g1, g2⟩ := body geo
+  exact ⟨posE, started, fun k => (add k).1, g1, g2⟩
 end Apply
 /-- A nonzero `forfeitPrev` needs a sixth account that signed and whose key is the receipt owner at `ownerKey`. -/
 abbrev ForfeitSigned (s : SvmState) (receipt : AccountView) (ownerKey : Ptr) (forfeitPrev : UInt8) : Prop :=

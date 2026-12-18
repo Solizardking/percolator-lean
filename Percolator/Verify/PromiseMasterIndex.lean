@@ -113,10 +113,11 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
     `isTrackedDex`, `TradeAuth`, `MatcherAuth`, `LiqMode1Auth`, `DmpAuth`) and opcode-indexed concrete `CoreStep`
     refinement (zero `coreRebalance`, zero `lowerVNav`, `s.vNav = 0` & `s.iReserved = 0`, `SweepTrace` for Op 16,
     residual-only `ClaimResolvedCoreStep` with `fromIns = 0` for Op 17, `CoreOpTrace (opDexOk ix o)` for Ops
-    10/11/12/13/23), via `core_committed_opStep` and `core_compiled_refines_opStep` (with
-    `core_compiled_refines_star`, `core_txTrace_refines_star`, `percolator6_compiled_trace_safe`,
-    `percolator6_multiProg_*`), while `CoreRely` on the 5 CPI-bearing companions and linking `s.vNav`/`s.iReserved`
-    remain `#220` Stage 2, while Op 7 (`100 → 60`) + `LimitMatcher` witness (`compiled_6prog_refinement_witness`)
+    10/11/13/23 and mode-separated `CoreOpTrace (liqDexOk ix)` for Op 12), via `core_committed_opStep` and
+    `core_compiled_refines_opStep` (with `core_compiled_refines_star`, `core_txTrace_refines_star`,
+    `percolator6_compiled_trace_safe`, `percolator6_multiProg_*`), while `CoreRely` on the 5 CPI-bearing companions
+    and linking `s.vNav`/`s.iReserved` remain `#220` Stage 2, while Op 7 (`100 → 60`) + `LimitMatcher` witness
+    (`compiled_6prog_refinement_witness`) connects directly through `core_compiled_refines_opStep`.
     connects directly through `core_compiled_refines_opStep`.
 16. **`WaveHandlers`, `#200` G1, and `MktInsStepLaw`/`MktBufStepLaw`, `#220` Stage 1** (all 21 `HandlerPres`, no
     hypothesis): commit kit and foreign-account frame (`PromiseCoreWaveHandlers`), `VaultOpsPres` and `VaultOpSpec`

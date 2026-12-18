@@ -154,12 +154,10 @@ theorem initPortfolio_effect {c metas signers ix p t} (bounds : AgaveTxBounds c 
     simp (discharger := decide) only [z8, z32, z64, zKey]
     rfl
   obtain ⟨m1, w1⟩ := PortfolioHeader.read_after_set_magic _ _ _ _ hh magic
-  obtain ⟨m2, w2⟩ := PortfolioHeader.read_after_copy_dex _ _ _ _ hh
-    (b.tx.data_disj_keyPtr (nd f) (nd 0) (off := PortfolioHeader.dexOff) (Nat.le_trans (by decide) hs)).1
-    (b.tx.data_disj_keyPtr (nd f) (nd 0) (off := PortfolioHeader.dexOff) (Nat.le_trans (by decide) hs)).2 dex
-  obtain ⟨m3, w3⟩ := PortfolioHeader.read_after_copy_owner _ _ _ _ hh
-    (b.tx.data_disj_keyPtr (nd f) (nd 2) (off := PortfolioHeader.ownerOff) (Nat.le_trans (by decide) hs)).1
-    (b.tx.data_disj_keyPtr (nd f) (nd 2) (off := PortfolioHeader.ownerOff) (Nat.le_trans (by decide) hs)).2 run
+  let d0 := b.tx.data_disj_keyPtr (nd f) (nd 0) (off := PortfolioHeader.dexOff) (Nat.le_trans (by decide) hs)
+  obtain ⟨m2, w2⟩ := PortfolioHeader.read_after_copy_dex _ _ _ _ hh d0.1 d0.2 dex
+  let d2 := b.tx.data_disj_keyPtr (nd f) (nd 2) (off := PortfolioHeader.ownerOff) (Nat.le_trans (by decide) hs)
+  obtain ⟨m3, w3⟩ := PortfolioHeader.read_after_copy_owner _ _ _ _ hh d2.1 d2.2 run
   have a1 := (zeroWords_memStackOr_span hv (by decide) zero).trans_same (fieldWithin hv (by decide) w1)
   have a2 := a1.trans_same (fieldWithin hv (by decide) w2)
   have fH := a2.trans_same (fieldWithin hv (by decide) w3)

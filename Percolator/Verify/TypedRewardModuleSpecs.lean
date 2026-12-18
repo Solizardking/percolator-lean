@@ -290,10 +290,9 @@ private theorem maxEpochPotU64_succeeds (r : UInt64) (s : SvmState) (hSp : Stack
     have := Nat.le_trans (Nat.mul_le_mul_left _ hr250) hProd
     rw [hV] at this ⊢
     omega
+  have hM : MAX_VIRT_BIDS.toNat / r.toNat * 1_000_000 < 2 ^ 64 :=
+    Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ hQ) (by decide)
   have hFit : ((MAX_VIRT_BIDS / r) * POS_SCALE).toNat + frac.toNat < 2 ^ 64 := by
-    have hQ' : MAX_VIRT_BIDS.toNat / r.toNat ≤ 18_446_744_073_709 := hQ
-    have hM : MAX_VIRT_BIDS.toNat / r.toNat * 1_000_000 < 2 ^ 64 :=
-      Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ hQ') (by decide)
     rw [UInt64.toNat_mul, UInt64.toNat_div, hPos, Nat.mod_eq_of_lt hM]
     exact hBound
   have hc1 : s1.cpiTrace = s.cpiTrace := by
@@ -305,8 +304,6 @@ private theorem maxEpochPotU64_succeeds (r : UInt64) (s : SvmState) (hSp : Stack
     hsp.imp (congrArg _) fun h => (congrArg _ h).trans (u64_sub_toNat_noWrap (b := 8) hSp.1), fun _ hMax => ?_⟩
   have hMp : ((MAX_VIRT_BIDS / r) * POS_SCALE + frac).toNat =
       MAX_VIRT_BIDS.toNat / r.toNat * 1_000_000 + frac.toNat := by
-    have hM : MAX_VIRT_BIDS.toNat / r.toNat * 1_000_000 < 2 ^ 64 :=
-      Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ hQ) (by decide)
     rw [u64_add_toNat_noWrap hFit, UInt64.toNat_mul, UInt64.toNat_div, hPos, Nat.mod_eq_of_lt hM]
   have hMaxN : r.toNat ≤ 1_000_000_000_000 := UInt64.le_iff_toNat_le.mp hMax
   have hQPos : 1 ≤ MAX_VIRT_BIDS.toNat / r.toNat :=
@@ -493,8 +490,9 @@ structure StartEpochFrame (cfg epochAcc : AccountView) (s : SvmState) : Prop whe
 
 /-- Constructive terminal liveness for `startEpochTail` (`mktTerminal = true`, `0 < totalPot`):
     covers BOTH terminal dust (`totalPot < minBatch ∨ totalPot = 1`, with `virtBids = 0`, full clear) AND
-    normal epochs (`minBatch ≤ totalPot ∧ totalPot ≠ 1`, with capped `epochPot > 0`, strict `rolloverQuote`
-    decrease, valid `computeVirtBidsU64`), always with zero CPIs (`s'.cpiTrace = s0.cpiTrace`). -/
+    normal epochs (`minBatch ≤ totalPot ∧ totalPot ≠ 1`, with capped `epochPot > 0`, remaining rollover
+    `< totalPot` and strictly below original rollover when `pulled = 0`, valid `computeVirtBidsU64`), always
+    with zero CPIs (`s'.cpiTrace = s0.cpiTrace`). -/
 theorem startEpochTail_terminal_succeeds (cfg epochAcc : AccountView) (pulled : UInt64) (s0 : SvmState)
     (hF : StartEpochFrame cfg epochAcc s0)
     (hPotNW : (s0.readU64 (dataPtr cfg + RewOff.rolloverQuote)).toNat + pulled.toNat < 2 ^ 64)
