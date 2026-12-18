@@ -33,7 +33,7 @@
           `StartWindDown → ForceClosePair → ResolveMarket` settles all positions at `settledPrice`
           after `mkt.maxStaleness + 1` slots.
 -/
-import LeanSVM
+import LeanSVM.Math
 import Percolator.Layout
 import Percolator.OracleAdapter
 

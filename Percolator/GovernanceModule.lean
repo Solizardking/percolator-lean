@@ -33,7 +33,8 @@
   `GovRealm.escrowVault`, whose mint has no freeze authority, so the sum of all `VoteEscrow.amount` of a realm is
   backed by a single vault that nobody can freeze.
 -/
-import LeanSVM
+import LeanSVM.Math
+import LeanSVM.Token2022
 import LeanSVM.Verify.TypedStruct
 import LeanSVM.Verify.TypedMath
 

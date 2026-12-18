@@ -2,7 +2,7 @@
   Percolator.Verify.AbstractKernelSpecsCtx
   Joint typed-record context (`Dex`, `Market`, `PortfolioHeader`, `Leg`), step macros, leg-slot frames.
 -/
-import LeanSVM
+import LeanSVM.Verify.SymExec
 import LeanSVM.Verify.PeelFrameAuto
 import LeanSVM.Verify.UInt64ArithAuto
 import LeanSVM.Verify.TypedArrayAuto

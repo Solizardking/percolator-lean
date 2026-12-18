@@ -40,7 +40,7 @@
 
   Zero `sorry`, zero custom axioms, zero external dependencies.
 -/
-import LeanSVM
+import LeanSVM.Math
 import Percolator.Layout
 import Percolator.OracleAdapter
 

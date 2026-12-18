@@ -17,6 +17,7 @@
 import Percolator.Verify.AbstractToken2022VaultCpi
 import Percolator.Verify.TypedChainComposition
 import LeanSVM.Verify.Token2022Specs
+import LeanSVM.Verify.WitnessAuto
 import LeanSVM.Verify.Hygiene
 namespace Percolator.Verify.PromiseToken2022Trace
 open LeanSVM LeanSVM.Verify LeanSVM.Token2022 LeanSVM.Token2022.ExtensionType LeanSVM.Verify.Token2022Specs

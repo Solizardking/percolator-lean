@@ -1,4 +1,4 @@
-import LeanSVM.Verify
+import LeanSVM.Verify.UInt64ArithAuto
 import Percolator.EwmaOracle
 import Percolator.LimitMatcher
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)

@@ -2,7 +2,11 @@
   Percolator.Verify.TypedToken2022Guard
   Canonical Solana runtime isolation guard for Token-2022 (`splToken2022ProgId`).
 -/
-import LeanSVM.Verify
+import LeanSVM.Verify.Token2022Cpi
+import LeanSVM.Verify.ConstructiveCpiFwd
+import LeanSVM.Verify.CalleeLink
+import LeanSVM.Verify.MathSpecs
+import LeanSVM.Verify.TypedCpiExt
 
 namespace Percolator.Verify.TypedToken2022Guard
 

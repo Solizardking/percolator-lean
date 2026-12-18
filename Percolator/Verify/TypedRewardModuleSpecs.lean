@@ -1,4 +1,6 @@
-import LeanSVM.Verify
+import LeanSVM.Verify.UInt64ArithAuto
+import LeanSVM.Verify.SlotFrameAuto
+import LeanSVM.Verify.ExecAuto
 import LeanSVM.Verify.Token2022Specs
 import Percolator.RewardModule
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)

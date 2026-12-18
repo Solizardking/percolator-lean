@@ -41,7 +41,7 @@
   - **Zero Rent Leak**: Full `WithdrawVault` (`receipt.shares == 0`) auto-closes `VaultReceipt`
     (`zeroWords` + `MAGIC_CLOSED` + full rent lamport refund to `owner`).
 -/
-import LeanSVM
+import LeanSVM.Math
 import LeanSVM.Token2022
 import Percolator.Layout
 import Percolator.OracleAdapter

@@ -1,3 +1,8 @@
+import LeanSVM.Verify.TxBuilderAuto
+import LeanSVM.Verify.CpiInvokeAuto
+import LeanSVM.Verify.TxCpiFrameAuto
+import LeanSVM.Verify.CpiStageTactic
+import LeanSVM.Verify.SymExec
 import Percolator.InsuranceModule
 /-! Constructive forward building blocks for `InsuranceModule.handleWithdrawK`: the 10-account
     parse chain and the PDA-signed 7-account `cpiWithdrawInsurance` CPI

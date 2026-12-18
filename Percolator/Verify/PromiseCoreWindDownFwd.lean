@@ -21,6 +21,8 @@
     a concrete `witChain` each, real successful runs.
   `Op 10`, `Op 13`, `Op 17` (`PromiseCoreCranksFwd`) and the crank chain are NOT proved in this file.
 -/
+import LeanSVM.Verify.WitnessAuto
+import LeanSVM.Verify.ConstructiveExitAuto
 import Percolator.Verify.AbstractSimpleSpecs
 namespace Percolator.Verify.PromiseCoreWindDownCranksFwd
 

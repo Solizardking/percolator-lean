@@ -26,7 +26,7 @@
 
   Zero `sorry`, zero custom axioms, zero external dependencies.
 -/
-import LeanSVM
+import LeanSVM.Math
 import Percolator.Layout
 
 namespace Percolator.LimitMatcher

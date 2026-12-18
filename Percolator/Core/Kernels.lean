@@ -12,7 +12,7 @@
   `UInt8..64`, `Ptr`, `AccountView` and inline accessors (the lone closure is the inline
   predicate handed to `findFirstSlotEarly`).
 -/
-import LeanSVM
+import LeanSVM.Math
 import LeanSVM.Token2022
 import Percolator.Layout
 

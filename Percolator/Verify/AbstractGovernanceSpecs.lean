@@ -1,3 +1,6 @@
+import LeanSVM.Verify.AgaveAuto
+import LeanSVM.Verify.DispatchAuto
+import LeanSVM.Verify.TxEnv
 import Percolator.Verify.AbstractGovernanceSpecsCore
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr nextCursor)
 open LeanSVM LeanSVM.Input LeanSVM.CPI LeanSVM.Verify LeanSVM.Verify.DoStep LeanSVM.Verify.SvmPeel

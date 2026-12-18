@@ -1,4 +1,3 @@
-import LeanSVM.Verify
 import LeanSVM.Verify.LinkedCpiAuto
 import LeanSVM.Verify.StructFrameAuto
 import Percolator.GovernanceModule

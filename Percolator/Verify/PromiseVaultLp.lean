@@ -1,3 +1,5 @@
+import LeanSVM.Verify.SharePool
+import LeanSVM.Verify.SharePoolAuto
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.AbstractCompanionSuite
 import Percolator.Verify.PromiseLpExitGame

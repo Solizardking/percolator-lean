@@ -4,7 +4,7 @@ import Percolator.PercolatorVault
 import Percolator.Core.Dispatch
 import Percolator.Verify.TypedChainComposition
 import Percolator.Verify.TypedEwmaAndOcoSpecs
-import LeanSVM.Verify
+import LeanSVM.Verify.SymExec
 import LeanSVM.Verify.PeelFrameAuto
 import LeanSVM.Verify.MathAuto
 import LeanSVM.Verify.UInt64ArithAuto

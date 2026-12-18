@@ -19,6 +19,7 @@
   Nothing here proves that `destTok` is owned by `owner`: the handler does not check it. Only the five listed
   words are pinned. The other bytes of the four dirty accounts are not described.
 -/
+import LeanSVM.Verify.ConstructivePdaTransferAuto
 import Percolator.Verify.PromiseGovIncRewardFwdKit
 import Percolator.Verify.PromiseCoreWindDownFwd
 

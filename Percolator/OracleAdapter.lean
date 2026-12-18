@@ -23,7 +23,7 @@
   - Auto-clamps the price step to `±mkt.maxMoveBps`, computes on-chain premium funding strictly
     within the remaining clamp budget, and CPIs `percolator::UpdateOracle` via PDA `["orac", adp, bump]`.
 -/
-import LeanSVM
+import LeanSVM.Math
 import Percolator.Layout
 
 namespace Percolator.OracleAdapter

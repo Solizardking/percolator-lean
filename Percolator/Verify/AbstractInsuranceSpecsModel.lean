@@ -1,4 +1,7 @@
 /- Compiled insurance-handler contracts and their refinement into insurance pool traces. -/
+import LeanSVM.Verify.SharePool
+import LeanSVM.Verify.SharePoolAuto
+import LeanSVM.Verify.UInt64ArithAuto
 import Percolator.Verify.TypedInsCpiForward
 import Percolator.Verify.TypedToken2022Guard
 open LeanSVM hiding addU64At subU64At requireNonDup requireSigner requireWritable requireKeyEq requireKeyNe getClockSlot

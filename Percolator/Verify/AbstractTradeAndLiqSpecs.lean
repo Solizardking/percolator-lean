@@ -1,4 +1,4 @@
-import LeanSVM.Verify
+import LeanSVM.Verify.SymExec
 import LeanSVM.Verify.StructFrameAuto
 import Percolator.Core.TradeAndLiqOps
 import Percolator.Verify.AbstractKernelSpecs

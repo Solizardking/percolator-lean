@@ -6,7 +6,8 @@
 
   Single unified codebase: zero engine/program separation.
 -/
-import LeanSVM
+import LeanSVM.Verify.TypedStruct
+import LeanSVM.Verify.TypedProgram
 
 namespace Percolator
 

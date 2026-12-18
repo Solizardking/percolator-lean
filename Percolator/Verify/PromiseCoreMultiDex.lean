@@ -18,6 +18,7 @@
   is not verified loader code. Assumed per step: writable metas stay inside the DEX domain.
   Operational: checking that the deployed ProgramData really has authority `none`.
 -/
+import LeanSVM.Verify.WitnessAuto
 import Percolator.Verify.AbstractRelyGuarantee
 import Percolator.Verify.PromiseCoreWaveHandlersLiq
 

@@ -11,6 +11,7 @@
   * §5 A concrete `AccountDb` whose abstract world really contains a typed DEX record.
   §3 has no handler hypothesis: `WaveHandlers tw` is `core_wave_handlers` of `PromiseCoreWaveHandlersLiq`.
 -/
+import LeanSVM.Verify.WitnessAuto
 import Percolator.Verify.AbstractWorld
 import Percolator.Verify.PromiseCoreWaveHandlersLiq
 

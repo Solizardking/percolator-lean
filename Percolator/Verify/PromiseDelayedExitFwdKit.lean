@@ -5,7 +5,10 @@
   `fwd_payout`), the typed-view write equations (`view_write`) and the `LocalTxSetup` / `ExitStep` readbacks through
   typed account views (`pre_view`, `post_view`).
 -/
-import LeanSVM
+import LeanSVM.Compiler.SourceSimulation
+import LeanSVM.Verify.ConstructiveExitAuto
+import LeanSVM.Verify.TxForward
+import LeanSVM.Verify.MathSpecs
 
 namespace Percolator.Verify.PromiseDelayedExitFwdKit
 

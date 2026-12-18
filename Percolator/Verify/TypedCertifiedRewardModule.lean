@@ -1,3 +1,4 @@
+import LeanSVM.Verify.SplTransport
 import Percolator.Verify.TypedCertifiedElfBridge
 import Percolator.Verify.TypedRewardModuleSpecs
 
