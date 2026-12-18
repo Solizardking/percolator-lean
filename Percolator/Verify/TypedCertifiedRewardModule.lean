@@ -17,7 +17,7 @@ open LeanSVM.Compiler LeanSVM.Compiler.LowerObservation LeanSVM.Compiler.Program
 open LeanSVM.Compiler.CertifiedAdmissibility LeanSVM.Compiler.CertificateSHA256
 open Percolator Percolator.RewardModule Percolator.Verify.TypedCertifiedElfBridge
 open Percolator.Verify.TypedRewardModuleSpecs (rewardModule_init_pins_authorities
-  rewardModule_deposit_claim_conserved)
+  rewardModule_deposit_claim_conserved rewardModule_startEpoch_requires_vault_owner)
 def expectedElfSize : Nat := 38752
 def expectedSha256Hex : String := "a661b73a8ce77df98e3a20077fd57682261d83591d57ff34133efe365c827694"
 theorem entry_ok_iff {input : Ptr} {s post : SvmState} :
@@ -47,6 +47,25 @@ theorem certified_rewardModule_init_sound
       type_of% (rewardModule_init_pins_authorities x.ptr s post hLo hHi hRun) :=
   cursor_sound art obs ((dispatch_eq_of_opcode hOp).trans hRun)
     (rewardModule_init_pins_authorities x.ptr s post hLo hHi hRun)
+
+/-- Certified-ELF `StartEpoch` (Op 1): binds all 5 `RewardCfg` pubkeys and verifies `quoteVault`
+    length (`≥ 165`) and owner (`rewAuthPda.key`) (`rewardModule_startEpoch_requires_vault_owner`, `#224`). -/
+theorem certified_rewardModule_startEpoch_sound
+    (obs : CheckedCursorRuntimeObligations art RewardModule.dispatch lowerPriv x s) (hOp : OpcodeInput 1 x.ptr s)
+    (hRun : handleStartEpoch x.ptr s = .ok () post) :
+    RewardModule.entrypoint x.ptr s = (0, post) ∧ CheckedCursorMachineOutcome art x 0 post ∧
+      type_of% (rewardModule_startEpoch_requires_vault_owner x.ptr s post hRun) :=
+  cursor_sound art obs ((dispatch_eq_of_opcode hOp).trans hRun)
+    (rewardModule_startEpoch_requires_vault_owner x.ptr s post hRun)
+
+/-- Entrypoint-level `StartEpoch` (Op 1) anti-spoof authorization via `entry_ok_iff` and
+    `dispatch_eq_of_opcode` (`#224`). -/
+theorem rewardModule_entrypoint_startEpoch_requires_vault_owner {input : Ptr} {s post : SvmState}
+    (hOp : OpcodeInput 1 input s) (hEntry : RewardModule.entrypoint input s = (0, post)) :
+    type_of% (rewardModule_startEpoch_requires_vault_owner input s post
+      ((dispatch_eq_of_opcode hOp).symm.trans (entry_ok_iff.mp hEntry))) :=
+  rewardModule_startEpoch_requires_vault_owner input s post
+    ((dispatch_eq_of_opcode hOp).symm.trans (entry_ok_iff.mp hEntry))
 
 /-- Certified-ELF `SubmitBid` (Op 2): a succeeding bid is bidder-signed against the live, unsettled active
     epoch (`rewardModule_deposit_claim_conserved`). -/

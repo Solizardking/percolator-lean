@@ -19209,7 +19209,7 @@ pub fn test_91_reward_issue98_regressions(elf: &[u8], reward_elf: &[u8]) {
         assert_eq!(token_amount(&e.svm, &b1_q), 2, "bidder claimed all 2 quote atoms despite reincarnated market");
         assert_eq!(token_amount(&e.svm, &qv3), 0, "quoteVault completely drained (not frozen!)");
 
-        // Vector 2: Dummy-Dex `dex2` (`nextMarketId == 0 == cfg4.marketId` collision) + bogus rewardRecipient!
+        // Vector 2: Dummy-Dex `dex2` colliding on `cfg4.marketId == 2` + bogus rewardRecipient!
         let dex2 = create_prog_acc(&mut e.svm, &e.prog_id, DEX_SIZE);
         let (dex2_vault, dex2_bump) = derive_dex_vault(&e.prog_id, &dex2);
         send_ok(
@@ -19265,8 +19265,7 @@ pub fn test_91_reward_issue98_regressions(elf: &[u8], reward_elf: &[u8]) {
             m_d2,
             Account { lamports: 0, data: vec![], owner: SYSTEM_PROGRAM_ID, executable: false, rent_epoch: 0 },
         ).unwrap();
-        // Re-create `m_d2` at SAME pubkey on `dex2` (`marketId = 0`, set bogus marketId != OR == cfg4.marketId — create
-        // two dummy markets first so `dex2`'s 3rd market matches `cfg4.marketId == 2`!).
+        // Re-create `m_d2` at the SAME pubkey on `dex2` after two dummy markets so `m_d2.marketId` matches `cfg4.marketId == 2`.
         let dummy0 = create_prog_acc(&mut e.svm, &e.prog_id, MKT_SIZE);
         let dummy1 = create_prog_acc(&mut e.svm, &e.prog_id, MKT_SIZE);
         for dm in [dummy0, dummy1] {
@@ -19291,7 +19290,7 @@ pub fn test_91_reward_issue98_regressions(elf: &[u8], reward_elf: &[u8]) {
             &e.payer, &[&e.payer, &e.admin],
         );
         assert_eq!(read_u64(&e.svm, &m_d2, 8), read_u64(&e.svm, &cfg4, 400), "dummy-Dex market collides on marketId!");
-        // Fund & trade on `m_d2` under `dex2`? Wait: `deposit_buffer` uses `e.dex`, so use `ix_deposit_buffer` with `dex2_vault`:
+        // Fund `m_d2` under `dex2` directly via `ix_deposit_buffer` (`e.deposit_buffer` targets `e.dex`):
         let dk = Keypair::new();
         e.svm.airdrop(&dk.pubkey(), 1_000_000_000).unwrap();
         let dtok = create_tok_acc(&mut e.svm, &e.mint, &dk.pubkey(), 2);

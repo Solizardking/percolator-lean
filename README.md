@@ -245,9 +245,12 @@ not give it authority over collateral, insurance, buffers or unrelated markets' 
 
 **Proof boundary (Compiled):**
 [Bound reward authorities](Percolator/Verify/TypedRewardModuleSpecs.lean#L135) ·
+[StartEpoch anti-spoof](Percolator/Verify/TypedRewardModuleSpecs.lean#L829) ·
+[Mismatched-market StartEpoch drain (< and ≥ minBatchQuote)](Percolator/Verify/TypedRewardModuleSpecs.lean#L884) ·
 [Bid/claim checks and pool arithmetic](Percolator/Verify/TypedRewardModuleSpecs.lean#L41) ·
 [Mint extension policy](Percolator/Verify/TypedCompanionFixes.lean#L290).
 Account-database trace invariants and claim liveness are not in this stack.
+A re-created market at a closed pubkey must name a fresh `RewardCfg` (an existing cfg treats it as non-live due to `marketId` mismatch, so any fees accrued to the old PDA on the re-created market cannot be claimed).
 
 ### 10. Emissions — `incentives_module.so`
 
@@ -771,7 +774,7 @@ strong as the Layer 0 statement it carries:
 | `Core` | `percolator.so` | `113,664` | [`TypedCertifiedCore`](Percolator/Verify/TypedCertifiedCore.lean) | dispatch refinement, dead-opcode and empty-ix rejection, commit, and invariant preservation (`certified_core_chain_step_preserves_globalInv`, `certified_core_trace_*`) with no `WaveHandlers` premise (`core_wave_handlers` is supplied internally) |
 | `PercolatorVault` | `percolator_vault.so` | `69,120` | [`TypedCertifiedPercolatorVault`](Percolator/Verify/TypedCertifiedPercolatorVault.lean) | `deposit_sound`, `withdraw_sound` |
 | `InsuranceModule` | `insurance_module.so` | `28,056` | [`TypedCertifiedInsuranceModule`](Percolator/Verify/TypedCertifiedInsuranceModule.lean) | `withdraw_sound`, `requestWithdraw_sound` |
-| `RewardModule` | `reward_module.so` | `38,752` | [`TypedCertifiedRewardModule`](Percolator/Verify/TypedCertifiedRewardModule.lean) | `init_sound`, `submitBid_sound`, `claimQuote_sound` |
+| `RewardModule` | `reward_module.so` | `38,752` | [`TypedCertifiedRewardModule`](Percolator/Verify/TypedCertifiedRewardModule.lean) | `init_sound`, `startEpoch_sound`, `submitBid_sound`, `claimQuote_sound` |
 | `GovernanceModule` | `governance_module.so` | `24,912` | [`TypedCertifiedGovernanceModule`](Percolator/Verify/TypedCertifiedGovernanceModule.lean) | `lock_sound`, `unlock_sound`, `castVote_sound` |
 | `IncentivesModule` | `incentives_module.so` | `38,760` | [`TypedCertifiedIncentivesModule`](Percolator/Verify/TypedCertifiedIncentivesModule.lean) | `claimEpoch_sound` |
 | `OracleAdapter` | `oracle_adapter.so` | `25,152` | [`TypedCertifiedOracleAdapter`](Percolator/Verify/TypedCertifiedOracleAdapter.lean) | `init_sound`, `crank_sound` |
