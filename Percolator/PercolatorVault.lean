@@ -1765,6 +1765,123 @@ def handleCancelVaultAmmExit (input : Ptr) : SolanaM Unit := do
   cpiVaultAmmExit matcherProg ammCtx vaultPfl vaultAuthPda
     (AccountView.keyPtr vault) bump 4
 
+/-- Op 9 (`SettleMaturedWithdrawVault`): PERMISSIONLESS settlement of a MATURED queued withdrawal,
+    the Lean counterpart of the AnTT model `settle` (`percolator-rattle` `src/Vault/Module.antt`,
+    theorem `settle-promise` in `src/Vault/Promises.antt`). Any caller may settle a departed LP's
+    matured request: the burn amount is NOT caller-chosen (`burnSh = receipt.pendingWithdrawShares`,
+    the full queue, so the queue clears and no double claim is possible), and the queue gate
+    `pvExitCapLimit` runs UNCONDITIONALLY, so the payout is `min(livePayout, floor(burnSh *
+    exitCapPayout / pendingWithdrawShares))` priced at fresh realized NAV (`totCap`, as in Op 3).
+    - No signature is needed and nothing is paid to the caller: `destTok` must be an initialized SPL
+      token account whose `owner` field equals `receipt.owner` and whose `mint` equals the pinned
+      `dex.quoteMint` (the AnTT `settleChecks1` destTok pinning).
+    - `owner` (account 2) must be the receipt owner's wallet and writable (an emptied receipt
+      auto-closes and refunds rent there, via `pvApplyWithdrawReceipt`), but need NOT sign.
+    - On a `withdrawDelaySlots == 0` vault this is stricter than Op 3, which pays `livePayout`
+      uncapped when no queue gate applies; here the request-time cap always binds.
+    Accounts (11+): identical to Op 3 (`WithdrawVault`): `0. vault (W)`, `1. receipt (W)`,
+    `2. owner (W)`, `3. destTok (W)`, `4. dex (W)`, `5. vaultPfl (W)`, `6. vaultAuthPda`,
+    `7. mint`, `8. dexVault (W)`, `9. tokProg`, `10. percProg`, followed by trailing readonly
+    `Market` accounts for open legs. Ix data (1 B): `[9]`. -/
+def handleSettleMaturedWithdrawVault (input : Ptr) : SolanaM Unit := do
+  let (n, vault, ix, progId) ← parseIxOnly input
+  SolanaM.require (n >= 11 && ix.len >= 1) Err.invalidInstructionData
+  let receipt      ← AccountView.nextCursor vault
+  let owner        ← AccountView.nextCursor receipt
+  let destTok      ← AccountView.nextCursor owner
+  let dex          ← AccountView.nextCursor destTok
+  let vaultPfl     ← AccountView.nextCursor dex
+  let vaultAuthPda ← AccountView.nextCursor vaultPfl
+  let mint         ← AccountView.nextCursor vaultAuthPda
+  let dexVault     ← AccountView.nextCursor mint
+  let tokProg      ← AccountView.nextCursor dexVault
+  let percProg     ← AccountView.nextCursor tokProg
+
+  requireNonDup vault; requireNonDup receipt; requireNonDup owner; requireNonDup destTok
+  requireNonDup dex; requireNonDup vaultPfl; requireNonDup vaultAuthPda
+  requireNonDup mint; requireNonDup dexVault; requireNonDup tokProg; requireNonDup percProg
+  -- Permissionless: NO owner signature is required (contrast Ops 3/5/6); the caller gains nothing.
+  SolanaM.require (← AccountView.isWritable vault) Err.invalidAccountData
+  SolanaM.require (← AccountView.isWritable receipt) Err.invalidAccountData
+  SolanaM.require (← AccountView.isWritable owner) Err.invalidAccountData
+  SolanaM.require (!(← pubkeyEq (AccountView.keyPtr receipt) (AccountView.keyPtr owner))) PErr.aliasedAccounts
+  checkPvVault vault progId
+  let vData := AccountView.dataPtr vault
+  SolanaM.require (← pubkeyEq (AccountView.keyPtr percProg) (vData + PvOff.percProg)) VErr.progMismatch
+  SolanaM.require (← pubkeyEq (AccountView.keyPtr dex)      (vData + PvOff.dex))      PErr.dexMismatch
+  checkSplTokenProg tokProg
+
+  SolanaM.require (← pubkeyEq (AccountView.ownerPtr receipt) progId) Err.illegalOwner
+  SolanaM.require ((← AccountView.dataLen receipt) == PvRecOff.size) Err.invalidAccountData
+  let rData := AccountView.dataPtr receipt
+  SolanaM.require ((← loadU32 rData PvRecOff.magic) == MAGIC_PVREC) PErr.invalidMagic
+  SolanaM.require (← pubkeyEq (rData + PvRecOff.vault) (AccountView.keyPtr vault)) VErr.vaultMismatch
+  SolanaM.require (← pubkeyEq (rData + PvRecOff.owner) (AccountView.keyPtr owner)) PErr.ownerMismatch
+
+  -- The payout account is pinned to the RECEIPT OWNER (never the caller) and to the vault's
+  -- collateral mint (`dex.quoteMint`, with `dex` itself pinned by `vault.dex` above):
+  checkSplTokenOwnerPtr (AccountView.ownerPtr destTok)
+  SolanaM.require ((← AccountView.dataLen destTok) >= 165) VErr.feeTokBad
+  let tData := AccountView.dataPtr destTok
+  SolanaM.require ((← loadU8 tData 108) == 1) VErr.feeTokBad
+  SolanaM.require (← pubkeyEq (tData + 32) (rData + PvRecOff.owner)) PErr.ownerMismatch
+  SolanaM.require (← pubkeyEq tData (AccountView.dataPtr dex + DexOff.quoteMint)) PErr.mintMismatch
+
+  let curSlot ← getClockSlot
+  -- Deposit lockup (as in Op 3, checked against the summed slot to catch overflow):
+  let lockupEnd ← checkedAdd64 (← loadU64 rData PvRecOff.lastDepositSlot) (← loadU64 vData PvOff.lockupSlots)
+  SolanaM.require (curSlot >= lockupEnd) VErr.lockupActive
+  -- Issue #52 #1 (F12a), as in Op 3: with an open position, forbid same-slot deposit -> settle NAV arbitrage.
+  let preIm ← loadU64 (AccountView.dataPtr vaultPfl) PflOff.totalIm
+  SolanaM.require (preIm == 0 || curSlot > (← loadU64 rData PvRecOff.lastDepositSlot)) VErr.lockupActive
+
+  -- The whole matured request is settled: a present request (`> 0`, `VErr.withdrawNotRequested`)
+  -- past its unlock slot (`VErr.withdrawTimerActive`); `burnSh` is the full pending amount.
+  let burnSh ← loadU64 rData PvRecOff.pendingWithdrawShares
+  SolanaM.require (burnSh > 0) VErr.withdrawNotRequested
+  SolanaM.require (curSlot >= (← loadU64 rData PvRecOff.withdrawUnlockSlot)) VErr.withdrawTimerActive
+
+  let nMkts := n - 11
+  let mktStart ← if nMkts > 0 then AccountView.nextCursor percProg else pure 0
+  let mCtx ← stackAlloc 24
+  storeU64 mCtx 0  mktStart
+  storeU64 mCtx 8  (AccountView.keyPtr percProg)
+  storeU64 mCtx 16 nMkts
+  let (cap, _) ← loadFreshPvNav vData vaultPfl percProg mCtx curSlot
+  let curSh  ← loadU64 rData PvRecOff.shares
+  let totSh  ← loadU64 vData PvOff.totalShares
+  SolanaM.require (burnSh <= curSh && curSh <= totSh &&
+                   totSh - burnSh >= DEAD_PV_SHARES) PErr.insufficientFunds
+
+  let livePayout ← if cap == 0 then pure 0 else mulDiv64 burnSh cap totSh
+  -- The queue gate/cap runs UNCONDITIONALLY (unlike Op 3's `pvQueuedPayout`, which skips it
+  -- when `withdrawDelaySlots == 0`): payout = min(livePayout, floor(burnSh * exitCap / pending)).
+  let payout ← pvExitCapLimit rData burnSh livePayout curSlot
+
+  -- Effects, in the AnTT `settleEffects` order: vault pending counter, receipt accrual,
+  -- share burn + receipt bookkeeping (queue cleared by `pvCommitExitQueue`, since
+  -- `burnSh == pendingWithdrawShares`; an emptied receipt auto-closes with rent refund).
+  let curPend ← loadU64 vData PvOff.totalPendingShares
+  let newPend ← checkedSub64 curPend burnSh
+  storeU64 vData PvOff.totalPendingShares newPend
+  accruePvReceipt rData curSlot
+  storeU64 vData PvOff.totalShares (totSh - burnSh)
+  pvApplyWithdrawReceipt receipt owner (curSh - burnSh) burnSh
+
+  if payout > 0 then
+    let accs7 ← stackAlloc 56
+    storeU64 accs7 0  dex
+    storeU64 accs7 8  vaultPfl
+    storeU64 accs7 16 vaultAuthPda
+    storeU64 accs7 24 destTok
+    storeU64 accs7 32 mint
+    storeU64 accs7 40 dexVault
+    storeU64 accs7 48 tokProg
+    let bump ← loadU8 vData PvOff.pdaBump
+    cpiVaultTransfer7 percProg accs7 IxOp.withdrawCollateral payout (AccountView.keyPtr vault) bump 1 mktStart nMkts
+
+  pvRequireExitGate (AccountView.dataPtr vaultPfl) payout
+
 def dispatch (input : Ptr) : SolanaM Unit := do
   let (_, _, ix, _) ← parseIxOnly input
   SolanaM.require (ix.len >= 1) Err.invalidInstructionData
@@ -1778,6 +1895,7 @@ def dispatch (input : Ptr) : SolanaM Unit := do
   else if op == 6 then handleCancelWithdrawVault input
   else if op == 7 then handleRequestVaultAmmExit input
   else if op == 8 then handleCancelVaultAmmExit input
+  else if op == 9 then handleSettleMaturedWithdrawVault input
   else SolanaM.fail PErr.invalidInstruction
 
 def entrypoint (input : Ptr) (s : SvmState) : UInt64 × SvmState :=
