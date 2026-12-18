@@ -198,10 +198,14 @@ private theorem transferStep {hCpi : VerifyCpiHandler} (hInv : w.Inv c)
 end Transfer
 end Commit
 
-private abbrev depDex (d' d : Dex) (amt : UInt64) (u : Dex) :=
-  d' = d ∨ (d.vaultBalance.toNat + amt.toNat < 2 ^ 64 ∧ d' = u)
-private abbrev wdrDex (d' d : Dex) (amt b : UInt64) (u : Dex) :=
-  d' = d ∨ (amt.toNat ≤ d.vaultBalance.toNat ∧ amt.toNat ≤ b.toNat ∧ d' = u)
+/-- Whether tx slot 0 is the tracked DEX key `w.dexKey`. -/
+def isTrackedDex (w : TypedWorld) (ms : List TxAccMeta) : Prop :=
+  ms[0]?.map TxAccMeta.key = some w.dexKey
+private abbrev depDex (w : TypedWorld) (ms : List TxAccMeta) (d' d : Dex) (amt : UInt64) (u : Dex) :=
+  (¬ isTrackedDex w ms ∧ d' = d) ∨ (isTrackedDex w ms ∧ d.vaultBalance.toNat + amt.toNat < 2 ^ 64 ∧ d' = u)
+private abbrev wdrDex (w : TypedWorld) (ms : List TxAccMeta) (d' d : Dex) (amt b : UInt64) (u : Dex) :=
+  (¬ isTrackedDex w ms ∧ d' = d) ∨
+    (isTrackedDex w ms ∧ amt.toNat ≤ d.vaultBalance.toNat ∧ amt.toNat ≤ b.toNat ∧ d' = u)
 private abbrev mktAuth (w : TypedWorld) (c : AccountDb) (ms : List TxAccMeta) (sg : List Pubkey)
     (f : Market → Pubkey) :=
   ∃ m, c.accts (slotKey ms 1) = some m ∧ IsMktAcct w.progId m ∧ f (mktOf m) ≠ Pubkey.zero ∧
@@ -215,25 +219,26 @@ def VaultOpSpec (w : TypedWorld) (o : LiveOp) (c : AccountDb) (ms : List TxAccMe
   let d' := dexOf (c'.acctOrEmpty w.dexKey)
   match o with
   | .depositCollateral => slotKey ms 2 ∈ sg ∧ 0 < amt.toNat ∧
-      depDex d' d amt { d with vaultBalance := d.vaultBalance + amt, totalCapital := d.totalCapital + amt }
+      depDex w ms d' d amt { d with vaultBalance := d.vaultBalance + amt, totalCapital := d.totalCapital + amt }
   | .withdrawCollateral => (∃ p, c.accts (slotKey ms 1) = some p ∧ IsPflAcct w.progId p ∧
         (pflOf p).owner = slotKey ms 2 ∧ slotKey ms 2 ∈ sg) ∧ 0 < amt.toNat ∧
-      wdrDex d' d amt d.totalCapital
+      wdrDex w ms d' d amt d.totalCapital
         { d with vaultBalance := d.vaultBalance - amt, totalCapital := d.totalCapital - amt }
   | .depositInsurance => slotKey ms 2 ∈ sg ∧ 0 < amt.toNat ∧
-      depDex d' d amt { d with vaultBalance := d.vaultBalance + amt, totalInsurance := d.totalInsurance + amt }
+      depDex w ms d' d amt { d with vaultBalance := d.vaultBalance + amt, totalInsurance := d.totalInsurance + amt }
   | .withdrawInsurance => mktAuth w c ms sg Market.insuranceAuth ∧ 0 < amt.toNat ∧
-      wdrDex d' d amt d.totalInsurance
+      wdrDex w ms d' d amt d.totalInsurance
         { d with vaultBalance := d.vaultBalance - amt, totalInsurance := d.totalInsurance - amt }
   | .depositBuffer => slotKey ms 2 ∈ sg ∧ 0 < amt.toNat ∧
-      depDex d' d amt { d with vaultBalance := d.vaultBalance + amt, totalBuffer := d.totalBuffer + amt }
+      depDex w ms d' d amt { d with vaultBalance := d.vaultBalance + amt, totalBuffer := d.totalBuffer + amt }
   | .withdrawBuffer => mktAuth w c ms sg Market.bufferAuth ∧ 0 < amt.toNat ∧
-      wdrDex d' d amt d.totalBuffer { d with vaultBalance := d.vaultBalance - amt, totalBuffer := d.totalBuffer - amt }
+      wdrDex w ms d' d amt d.totalBuffer
+        { d with vaultBalance := d.vaultBalance - amt, totalBuffer := d.totalBuffer - amt }
   | .claimReward => ∃ claimAmt : UInt64, 0 < claimAmt.toNat ∧
       (∃ m, c.accts (slotKey ms 1) = some m ∧ IsMktAcct w.progId m ∧ (mktOf m).rewardRecipient ≠ Pubkey.zero ∧
         (mktOf m).rewardRecipient = slotKey ms 2 ∧ slotKey ms 2 ∈ sg ∧
         claimAmt = if amt == 0 then (mktOf m).rewardAccrued else amt) ∧
-      wdrDex d' d claimAmt d.totalRewards
+      wdrDex w ms d' d claimAmt d.totalRewards
         { d with vaultBalance := d.vaultBalance - claimAmt, totalRewards := d.totalRewards - claimAmt }
   | _ => False
 
@@ -241,30 +246,39 @@ section Ops
 variable {w : TypedWorld} {o : LiveOp} {c : AccountDb} {metas : List TxAccMeta} {signers : List Pubkey}
   {ix : ByteArray} {hCpi : VerifyCpiHandler} {sPost : SvmState}
 
+private theorem trackedDex_iff {b : TxSlotBundle c metas signers ix w.progId 7} :
+    isTrackedDex w metas ↔ b.key 0 = w.dexKey := by
+  have h0 : 0 < metas.length := Nat.lt_of_lt_of_le (by decide) b.hLen
+  have hs := slotKey_eq b (i := 0)
+  simp only [isTrackedDex, slotKey, Fin.val_zero, List.getElem?_eq_getElem h0, Option.map_some,
+    Option.getD_some, Option.some.injEq] at hs ⊢
+  rw [← hs]
+
 private theorem dm_dep {amt : UInt64} {du : Dex → Dex} {b : TxSlotBundle c metas signers ix w.progId 7}
     (hInv : w.Inv c) (dm : DexMoved w b du c (commitTx c metas signers sPost))
     (hNw : (Dex.readBytes (b.acct 0).data).vaultBalance.toNat + amt.toNat < 2 ^ 64) :
-    depDex (dexOf ((commitTx c metas signers sPost).acctOrEmpty w.dexKey)) (dexOf (c.acctOrEmpty w.dexKey)) amt
-      (du (dexOf (c.acctOrEmpty w.dexKey))) := by
+    depDex w metas (dexOf ((commitTx c metas signers sPost).acctOrEmpty w.dexKey)) (dexOf (c.acctOrEmpty w.dexKey))
+      amt (du (dexOf (c.acctOrEmpty w.dexKey))) := by
   obtain ⟨dA, -, hD, hDl, -⟩ := id hInv
   obtain ⟨d', hd', hMv⟩ := dm dA hD hDl
   rw [acctOrEmpty_eq_of_lookup hD, acctOrEmpty_eq_of_lookup hd']
-  exact hMv.imp And.right fun ⟨trk, eq, _⟩ => ⟨slot_eq_of_key trk hD ▸ hNw, eq⟩
+  exact hMv.imp (fun ⟨ntrk, eq⟩ => ⟨(not_congr trackedDex_iff).mpr ntrk, eq⟩)
+    fun ⟨trk, eq, _⟩ => ⟨trackedDex_iff.mpr trk, slot_eq_of_key trk hD ▸ hNw, eq⟩
 
 private theorem dm_wdr_bucket {amt : UInt64} {du : Dex → Dex} {b : TxSlotBundle c metas signers ix w.progId 7}
     (f : Dex → UInt64) (r : Dex → Nat) (hInv : w.Inv c) (dm : DexMoved w b du c (commitTx c metas signers sPost))
     (hLe : amt.toNat ≤ (dexOf (b.acct 0)).vaultBalance.toNat)
     (hSum : ∀ d, DexBucketsConserved d → (f d).toNat + r d = d.vaultBalance.toNat)
     (hR : ∀ d, r (du d) = r d) (hf : ∀ d, f (du d) = f d - amt) (hv : ∀ d, (du d).vaultBalance = d.vaultBalance - amt) :
-    wdrDex (dexOf ((commitTx c metas signers sPost).acctOrEmpty w.dexKey)) (dexOf (c.acctOrEmpty w.dexKey)) amt
-      (f (dexOf (c.acctOrEmpty w.dexKey))) (du (dexOf (c.acctOrEmpty w.dexKey))) := by
+    wdrDex w metas (dexOf ((commitTx c metas signers sPost).acctOrEmpty w.dexKey)) (dexOf (c.acctOrEmpty w.dexKey))
+      amt (f (dexOf (c.acctOrEmpty w.dexKey))) (du (dexOf (c.acctOrEmpty w.dexKey))) := by
   obtain ⟨dA, -, hD, hDl, -, hC1, -⟩ := id hInv
   obtain ⟨d', hd', hMv⟩ := dm dA hD hDl
   rw [acctOrEmpty_eq_of_lookup hD, acctOrEmpty_eq_of_lookup hd']
-  rcases hMv with ⟨_, eq⟩ | ⟨trk, eq, hC2⟩
-  · exact .inl eq
+  rcases hMv with ⟨ntrk, eq⟩ | ⟨trk, eq, hC2⟩
+  · exact .inl ⟨(not_congr trackedDex_iff).mpr ntrk, eq⟩
   · obtain rfl : b.acct 0 = dA := slot_eq_of_key trk hD
-    refine .inr ⟨hLe, ?_, eq⟩
+    refine .inr ⟨trackedDex_iff.mpr trk, hLe, ?_, eq⟩
     by_cases h : amt.toNat ≤ (f (dexOf (b.acct 0))).toNat
     · exact h
     · have := (f (dexOf (b.acct 0))).toNat_lt

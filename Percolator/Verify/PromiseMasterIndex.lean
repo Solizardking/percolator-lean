@@ -108,13 +108,16 @@ the Layer 0 compiled handler/kernel specs and Layer 1 certified-ELF bridges (`Ty
     witnesses (`PromiseCoreCranksFwd`), and of a flat Op 7 `WithdrawCollateral` on classic SPL Token
     (`PromiseCoreFlatWithdrawFwd`).
 15. **Compiled rely-guarantee & 6-program refinement, `#176` / `#206` G2 / `#220` Stage 1** (`Promise6ProgRg`,
-    `Promise6ProgCompiledRefinement`, `PromiseCrossProgram6`): both matchers are `AgaveExternalIxStep`s, `CoreStep`
-    uses concrete amount/signer-bounded per-opcode constructors (zero `coreRebalance`), `coreOpContract` provides
-    per-opcode `CoreOpSpec` across all 21 live opcodes with 0 `WaveHandlers` premise, and interleaved compiled traces
-    refine `Star (stepOf cap 0)` (`core_txTrace_refines_star`, `core_compiled_refines_star`,
-    `percolator6_compiled_trace_safe`, `percolator6_multiProg_refines_star`, `percolator6_multiProg_preserves_inv`)
-    with `CoreRely` remaining on the five CPI-bearing companions (`#220` Stage 2), plus Op 7 (`100 → 60`) +
-    `LimitMatcher` witness (`compiled_6prog_refinement_witness`).
+    `Promise6ProgCompiledRefinement`, `PromiseCrossProgram6`): both matchers are `AgaveExternalIxStep`s,
+    `coreOpContract` / `CoreOpStep` provide explicit per-opcode auth (`SimpleAuth`, `VaultOpSpec` non-stutter on
+    `isTrackedDex`, `TradeAuth`, `MatcherAuth`, `LiqMode1Auth`, `DmpAuth`) and opcode-indexed concrete `CoreStep`
+    refinement (zero `coreRebalance`, zero `lowerVNav`, `s.vNav = 0` & `s.iReserved = 0`, `SweepTrace` for Op 16,
+    residual-only `ClaimResolvedCoreStep` with `fromIns = 0` for Op 17, `CoreOpTrace (opDexOk ix o)` for Ops
+    10/11/12/13/23), via `core_committed_opStep` and `core_compiled_refines_opStep` (with
+    `core_compiled_refines_star`, `core_txTrace_refines_star`, `percolator6_compiled_trace_safe`,
+    `percolator6_multiProg_*`), while `CoreRely` on the 5 CPI-bearing companions and linking `s.vNav`/`s.iReserved`
+    remain `#220` Stage 2, while Op 7 (`100 → 60`) + `LimitMatcher` witness (`compiled_6prog_refinement_witness`)
+    connects directly through `core_compiled_refines_opStep`.
 16. **`WaveHandlers`, `#200` G1, and `MktInsStepLaw`/`MktBufStepLaw`, `#220` Stage 1** (all 21 `HandlerPres`, no
     hypothesis): commit kit and foreign-account frame (`PromiseCoreWaveHandlers`), `VaultOpsPres` and `VaultOpSpec`
     for ops 6, 7, 8, 9, 21, 24, 25 (`PromiseCoreWaveHandlersVault`), `SimpleOpsPres` and `SimpleAuth` for ops 0, 2,

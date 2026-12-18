@@ -67,12 +67,8 @@ theorem call_rel (g : SG d tk lp M ctx arr args) {m : Ptr} (hm : M m) {c : Prop}
     · simp only [hc, ↓reduceIte] at run
       exact run.elim (fun r => tradeCore_pres q false (by omega) hH r) fun r =>
         (tradeNettedCore_pres q.flip hr hH r).unflip
-  have hLive : (Market.read u m).status ≠ STATUS_RESOLVED := by
-    by_cases hc : c
-    · simp only [hc, ↓reduceIte] at run
-      exact run.elim (fun r => tradeCore_live r) fun r => tradeNettedCore_live (q.f true).vm (by omega) hH r
-    · simp only [hc, ↓reduceIte] at run
-      exact run.elim (fun r => tradeCore_live r) fun r => tradeNettedCore_live (q.f true).vm (by omega) hH r
+  have hLive : (Market.read u m).status ≠ STATUS_RESOLVED :=
+    run.elim (fun r => tradeCore_live r) fun r => tradeNettedCore_live (q.f true).vm (by omega) hH r
   have eqOther {m'} (hm' : M m') (ne : m' ≠ m) : Market.read v m' = Market.read u m' := by
     have q' := g.qf m' hm'
     refine Market.read_eq_of_memStackOr (q'.f true).vm (fr.mem.to_memStackOr hH) fun x hx hw => ?_

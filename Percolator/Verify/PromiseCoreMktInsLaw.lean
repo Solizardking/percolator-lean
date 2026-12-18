@@ -70,7 +70,8 @@ private theorem stepLaws_of_opRel {o : LiveOp} (hr : opRel o (mktOf a) (mktOf a'
         · exact m
         · exact absurd hR h2
       have hSum := (hi.live (mt hi.st.mpr h2)).1
-      exact ⟨hb.st, fun h => absurd h h2, .inr (.inr (.inl ⟨hBL, fun _ => hCEq, Nat.le_of_eq hSum.symm, hMono⟩))⟩
+      exact ⟨hb.st, fun h => absurd h h2,
+        .inr (.inr (.inl ⟨hBL, h2, hCEq, Nat.le_of_eq hSum.symm, hMono⟩))⟩
   cases o
   case resolveMarket =>
     exact ⟨law_of_resolveRel hr, hr.elim ib fun ⟨hSw, _⟩ _ _ =>
@@ -254,18 +255,12 @@ theorem core_dispatch_buf_drop_only_authed_or_badDebt (w : TypedWorld) (poolKey 
       (acctMktBuffer a).toNat ≤ (acctMktBuffer a').toNat := by
   obtain ⟨resMono, -, hRest⟩ := core_dispatch_mktBufStepLaw w hB hInv hPol h22 hSig hScope run ha ha' live1 live2
   refine ⟨resMono, ?_⟩
-  rcases hRest with ⟨_, sig, _⟩ | ⟨hLe, _⟩ | ⟨_, hEq, _⟩ | hSw
+  rcases hRest with ⟨_, sig, _⟩ | ⟨hLe, _⟩ | ⟨hLe, -, hEq, _⟩ | hSw
   · exact absurd (auth ▸ sig) noSig
   · exact hLe
-  · by_cases hLt : (acctMktBuffer a').toNat < (acctMktBuffer a).toNat
-    · have hMod := congrArg UInt64.toNat (noBadDebt ▸ hEq hLt)
-      rw [UInt64.toNat_add, MathAuto.toNat_sub_eq (Nat.le_of_lt hLt)] at hMod
-      have h1 := (acctMktCumBadDebtPaid a).toNat_lt
-      have h2 := (acctMktBuffer a).toNat_lt
-      have := Nat.div_add_mod ((acctMktCumBadDebtPaid a).toNat + ((acctMktBuffer a).toNat - (acctMktBuffer a').toNat))
-        (2 ^ 64)
-      grind
-    · omega
+  · have := congrArg UInt64.toNat (noBadDebt ▸ hEq)
+    rw [UInt64.toNat_add, MathAuto.toNat_sub_eq hLe] at this
+    grind
   · exact bufResolvedSweep_authed_buffer_ge hSw (auth ▸ poolNZ)
 end Ops
 

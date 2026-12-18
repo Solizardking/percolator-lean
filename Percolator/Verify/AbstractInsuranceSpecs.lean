@@ -1024,8 +1024,8 @@ def MktBufStepLaw (progId : Pubkey) (signers : List Pubkey) (a1 a2 : ChainAcct) 
       (B1 ≤ B2 ∧ (acctMktInsFronted a2).toNat ≤ (acctMktInsFronted a1).toNat ∧
         acctMktStatus a2 = acctMktStatus a1 ∧
         acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1) ∨
-      (B2 ≤ B1 ∧
-        (B2 < B1 → acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1 + (acctMktBuffer a1 - acctMktBuffer a2)) ∧
+      (B2 ≤ B1 ∧ acctMktStatus a2 ≠ STATUS_RESOLVED ∧
+        acctMktCumBadDebtPaid a2 = acctMktCumBadDebtPaid a1 + (acctMktBuffer a1 - acctMktBuffer a2) ∧
         (acctMktInsurance a1).toNat + (acctMktInsFronted a1).toNat ≤
           (acctMktInsurance a2).toNat + (acctMktInsFronted a2).toNat ∧
         BufStatusMono a1 a2) ∨

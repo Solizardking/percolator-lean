@@ -694,37 +694,51 @@ theorem simpleOpsPres (w : TypedWorld) : SimpleOpsPres w :=
   ⟨(initDex_both w).pres, (createMarket_both w).pres, (updateOracle_both w).pres, (initPortfolio_both w).pres,
     (startWindDown_both w).pres, (resolveMarket_both w).pres, (closeAccount_both w).pres,
     (setPortfolioMatcher_both w).pres⟩
-/-- Per-opcode signer and authorizing-record obligations proved by the compiled simple handlers (`0, 4, 5, 19, 22`). -/
+/-- Per-opcode state, signer, and authorizing-record obligations proved by all 8 compiled simple handlers. -/
 def SimpleAuth (w : TypedWorld) (o : LiveOp) (c : AccountDb) (ms : List TxAccMeta) (sg : List Pubkey) : Prop :=
   match o with
   | .initDex => slotKey ms 1 ∈ sg
+  | .createMarket => (∃ d, c.accts (slotKey ms 0) = some d ∧ IsDexAcct w.progId d) ∧
+      (∃ m, c.accts (slotKey ms 1) = some m ∧ m.data.size = Market.size.toNat ∧ byteArrayReadU32 m.data 0 = 0)
   | .updateOracle => ∃ m, c.accts (slotKey ms 0) = some m ∧ IsMktAcct w.progId m ∧
       (mktOf m).oracleAuth = slotKey ms 1 ∧ slotKey ms 1 ∈ sg
   | .initPortfolio => slotKey ms 2 ∈ sg
+  | .startWindDown => ∃ m, c.accts (slotKey ms 0) = some m ∧ IsMktAcct w.progId m ∧
+      (mktOf m).status = STATUS_ACTIVE ∧ (mktOf m).lastOracleSlot ≤ c.slot ∧
+      (mktOf m).maxStaleness < c.slot - (mktOf m).lastOracleSlot
+  | .resolveMarket => (∃ d, c.accts (slotKey ms 0) = some d ∧ IsDexAcct w.progId d) ∧
+      ∃ m, c.accts (slotKey ms 1) = some m ∧ IsMktAcct w.progId m ∧ (mktOf m).dex = slotKey ms 0 ∧
+      (mktOf m).status = STATUS_WINDDOWN ∧ (mktOf m).oiLong = 0 ∧ (mktOf m).oiShort = 0 ∧
+      (mktOf m).activeLegs = 0
   | .closeAccount => slotKey ms 1 ∈ sg ∧ ∃ a, c.accts (slotKey ms 0) = some a ∧ a.owner = w.progId ∧
       (a.data.size = PflOff.size.toNat ∨ a.data.size = Market.size.toNat) ∧
       (((pflOf a).magic = MAGIC_PORTFOLIO ∧ (pflOf a).owner = slotKey ms 1) ∨
        ((mktOf a).magic = MAGIC_MARKET ∧ (mktOf a).status = STATUS_RESOLVED))
   | .setPortfolioMatcher => ∃ p, c.accts (slotKey ms 0) = some p ∧ IsPflAcct w.progId p ∧
       (pflOf p).owner = slotKey ms 1 ∧ slotKey ms 1 ∈ sg
-  | _ => True
+  | _ => False
 private theorem to_default {α : Type} {m : SolanaM α} (hm : CpiHandlerFree m)
     {c : Chain} {ms : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {pid : Pubkey} {hCpi : VerifyCpiHandler}
     {a : α} {s' : SvmState} (h : m (serializeTxWithCpi c ms sg ix pid hCpi) = .ok a s') :
-    m (serializeTx c ms sg ix pid) = .ok a { s' with cpiHandler := defaultCpiHandler } := by
-  have e : { serializeTxWithCpi c ms sg ix pid hCpi with cpiHandler := defaultCpiHandler } =
-      serializeTx c ms sg ix pid := by simp [serializeTxWithCpi, serializeTx]
-  exact e ▸ hm defaultCpiHandler _ s' a h
+    m (serializeTx c ms sg ix pid) = .ok a { s' with cpiHandler := defaultCpiHandler } :=
+  (by simp [serializeTxWithCpi, serializeTx] :
+    { serializeTxWithCpi c ms sg ix pid hCpi with cpiHandler := defaultCpiHandler } = serializeTx c ms sg ix pid) ▸
+    hm defaultCpiHandler _ s' a h
 /-- Every simple handler enforces its `SimpleAuth` signer & authorizing-record check on success. -/
-theorem simple_auth_spec (w : TypedWorld) (o : LiveOp) {c : AccountDb} {ms : List TxAccMeta} {sg : List Pubkey}
-    {ix : ByteArray} {hCpi : VerifyCpiHandler} {sPost : SvmState} (hB : AgaveTxBounds c ms sg ix)
-    (hPol : CpiPolicyAgave w.progId hCpi) (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
+theorem simple_auth_spec (w : TypedWorld) (o : LiveOp) (ho : isSimpleOp o = true ∨ o = .resolveMarket)
+    {c : AccountDb} {ms : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray} {hCpi : VerifyCpiHandler}
+    {sPost : SvmState} (hB : AgaveTxBounds c ms sg ix) (hPol : CpiPolicyAgave w.progId hCpi)
+    (h22 : TypedToken2022Guard.Token2022NoOwnerEscalation w.progId hCpi)
     (hRun : o.handler ACC_MEM_LO (serializeTxWithCpi c ms sg ix w.progId hCpi) = .ok () sPost) :
     SimpleAuth w o c ms sg := by
   cases o
   case initDex =>
     obtain ⟨b, sig, -⟩ := initDex_effect hB hPol (Or.inr h22) (pre_ok (cpiFree_unpack_initDex _)) hRun
     exact show slotKey ms 1 ∈ sg from (slotKey_eq b.tx (i := 1) : slotKey ms 1 = b.adminKey).symm ▸ sig
+  case createMarket =>
+    obtain ⟨b, d, m, hd, hm, isDex, hSz, hUn, -⟩ := createMarket_effect hB
+      (to_default (by cpi_free_loops : CpiHandlerFree (handleCreateMarket ACC_MEM_LO)) hRun)
+    exact ⟨⟨d, slotKey_eq b.tx (i := 0) ▸ hd, isDex⟩, ⟨m, slotKey_eq b.tx (i := 1) ▸ hm, hSz, hUn⟩⟩
   case updateOracle =>
     have hD := to_default (by cpi_free : CpiHandlerFree (handleUpdateOracle ACC_MEM_LO)) hRun
     obtain ⟨b, old, hOld, eqK, sig, -⟩ := (oracle_effect hB hD).1
@@ -735,13 +749,31 @@ theorem simple_auth_spec (w : TypedWorld) (o : LiveOp) {c : AccountDb} {ms : Lis
     obtain ⟨b, sig, -⟩ := (initPortfolio_effect hB
       (to_default (by cpi_free_loops : CpiHandlerFree (handleInitPortfolio ACC_MEM_LO)) hRun)).1
     exact show slotKey ms 2 ∈ sg from (slotKey_eq b.tx (i := 2) : slotKey ms 2 = b.ownerKey).symm ▸ sig
+  case startWindDown =>
+    obtain ⟨b, act, stale, -⟩ := (startWindDown_effect hB
+      (to_default (by cpi_free_loops : CpiHandlerFree (handleStartWindDown ACC_MEM_LO)) hRun)).1
+    change (if c.slot ≥ (mktOf b.mktAcct).lastOracleSlot then c.slot - (mktOf b.mktAcct).lastOracleSlot else 0) >
+      (mktOf b.mktAcct).maxStaleness at stale
+    split at stale
+    · exact ⟨b.mktAcct, slotKey_eq b.tx (i := 0) ▸ b.mkt_some, ⟨b.mkt_owner, b.mkt_size, b.mkt_magic⟩,
+        act, ‹_›, stale⟩
+    · exact absurd (UInt64.lt_iff_toNat_lt.mp stale) (Nat.not_lt_zero _)
+  case resolveMarket =>
+    have hD := to_default (by cpi_free : CpiHandlerFree (handleResolveMarket ACC_MEM_LO)) hRun
+    obtain ⟨b₁, d₁, m₁, hd₁, hm₁, hDex, hWd, hOl, hOs, -, -, hLegs, -⟩ := (resolveMarket_effect hB hD).1
+    obtain ⟨b₂, d₂, m₂, _, hd₂, hm₂, hIsD, hIsM, -⟩ := (resolveMarket_effect hB hD).2
+    have e0 : b₁.dexKey = b₂.dexKey := (slotKey_eq b₁.tx (i := 0)).symm.trans (slotKey_eq b₂.tx (i := 0))
+    have e1 : b₁.mktKey = b₂.mktKey := (slotKey_eq b₁.tx (i := 1)).symm.trans (slotKey_eq b₂.tx (i := 1))
+    cases Option.some.inj (hd₁.symm.trans (e0 ▸ hd₂))
+    cases Option.some.inj (hm₁.symm.trans (e1 ▸ hm₂))
+    exact ⟨⟨d₁, slotKey_eq b₁.tx (i := 0) ▸ hd₁, hIsD⟩, m₁, slotKey_eq b₁.tx (i := 1) ▸ hm₁, hIsM,
+      slotKey_eq b₁.tx (i := 0) ▸ hDex, hWd, hOl, hOs, hLegs⟩
   case closeAccount =>
     obtain ⟨b, sig, _, guards, -, -, own, sz, kind, len, -, -⟩ :=
       closeAccount_effect hB (to_default (by cpi_free_loops : CpiHandlerFree (handleCloseAccount ACC_MEM_LO)) hRun)
     have info := AgaveAuto.readAccDataLen_of_dataFrame (b := b.tx) (i := 0) (dirty := []) (s := b.tx.sPre)
       (MemStackOr.refl _ _) b.acc_nonDup
-    change (b.tx.sPre.readU64 (b.tx.slotPtr 0 + ABI.accDataLenOffset)).toNat = _ at info
-    have hs : (b.tx.acct 0).data.size = sz.toNat := (len ▸ info).symm
+    have hs : (b.tx.acct 0).data.size = sz.toNat := info.symm.trans (congrArg UInt64.toNat len)
     have hold : c.accts b.accKey = some (b.tx.acct 0) := AbstractVaultSpecs.present_of_data_size_pos
       (hs ▸ kind.elim (· ▸ by decide) (· ▸ by decide))
     have hG : ((pflOf (b.tx.acct 0)).magic = MAGIC_PORTFOLIO ∧ (pflOf (b.tx.acct 0)).owner = slotKey ms 1) ∨
@@ -758,7 +790,7 @@ theorem simple_auth_spec (w : TypedWorld) (o : LiveOp) {c : AccountDb} {ms : Lis
     cases Option.some.inj (hOld.symm.trans hOld')
     exact ⟨old, slotKey_eq b.tx (i := 0) ▸ hOld, ⟨hOwn, hSz.trans (by decide), hMag⟩,
       slotKey_eq b.tx (i := 1) ▸ eqK, slotKey_eq b.tx (i := 1) ▸ sig⟩
-  all_goals trivial
+  all_goals exact ho.elim (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
 end
 end Percolator.Verify.PromiseCoreWaveHandlersSimple
 #eval LeanSVM.Verify.Hygiene.auditNamespace "Percolator.Verify.PromiseCoreWaveHandlersSimple."
