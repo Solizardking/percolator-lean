@@ -98,8 +98,34 @@ The AnTT `Db` is abstract where the Lean SVM runtime is concrete:
    **exactly as recorded**: return 0, post-states byte-for-byte, exactly one
    Core Op 7 CPI of 1800.
 
-Run result on this branch: TBD — filled in after the build + harness run
-against main's handler (see the PR body for the verbatim output).
+Run result on this branch: **not run on this VM — build blocked by a
+pre-existing memory wall in a `lean-svm` dependency.** `lake build
+Percolator.PercolatorVault` (v4.36.0) was attempted twice on the 8 GB /
+6.4 GB-shared-limit VM: the 594-job graph completed everything except
+`LeanSVM.Compiler.CertifiedElf`, whose `lean` process is OOM-killed
+(exit 137) even at 2-core parallelism — the same wall previously recorded
+for `TypedChainComposition` on the PR #2 branch, and for `CertifiedElf`
+independently in this project's history. (`LeanSVM.Verify.CalleeLinkDepth`
+also OOM'd in the full-parallel run and built fine on the capped retry.)
+`CertifiedElf` is in `PercolatorVault`'s import closure on `main`, so the
+vault module itself could not be built here and the harness was **not**
+run against main's handler. It was deliberately *not* run against the
+stale `PercolatorVault.olean` left over from the PR #2 branch build —
+that artifact is the old-base handler, and a green run against it would
+prove nothing about `main`.
+
+To finish the cross-check, on a host with more RAM (dev's Mac / big
+runner), from the repo root on this branch:
+
+```
+lake build Percolator.PercolatorVault
+lake env lean --run Op9Fixture/Op9FixtureHarness.lean
+```
+
+Expected, by the difference table above: main's extra guards coincide on
+this flat-vault fixture (`totalIm = 0`, 11 accounts), so the run should
+match the PR #2-branch result (7/7 checks PASS, exit 0). That is a
+prediction, not a result — the run above is the result.
 
 Claim ceiling: model/output agreement only, nothing about deployed sBPF
 bytecode. No theorem work: no `settle-promise` port.
