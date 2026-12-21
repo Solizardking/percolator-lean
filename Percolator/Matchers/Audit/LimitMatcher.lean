@@ -74,6 +74,11 @@ def LimitPlaceOrderAuthValidationAndFrame : Prop :=
       c'.percolatorProg = c0.percolatorProg ∧ c'.dex = c0.dex ∧ c'.paused = c0.paused ∧
       s'.active = 1 ∧ s'.orderType = otype ∧ (s'.flags &&& OrdFlag.triggered) = 0 ∧
       s'.marketId = mid ∧ s'.limitPrice = limP ∧ s'.remainingQty = remQ ∧
+      s'.makerIsBuy = (if byteArrayRead ix 3 ≠ 0 then 1 else 0) ∧
+      s'.flags = (byteArrayRead ix 4 &&& 0x1F) ∧
+      s'.triggerPrice = byteArrayReadU64 ix 22 ∧
+      s'.expirySlot = byteArrayReadU64 ix 38 ∧
+      s'.paramA = byteArrayReadU64 ix 46 ∧
       (∀ k, k ≠ ctx.key → (runLimitMatcher c pid ms sg ix).accts k = c.accts k)
 
 /-! ### Promise L3: `FillOrders` (Op 2) Caller Auth, Taker Limit/Fill Bounds, Return & Frame -/
@@ -137,6 +142,7 @@ def LimitFillBookInvariants (ctx0Data ctx'Data : ByteArray) (k : Nat) (slotOf : 
     (s0.active = 0 → s'.active = 0) ∧
     (0 < s0.remainingQty → s'.remainingQty = 0 → s'.active = 0) ∧
     ((s0.flags &&& OrdFlag.triggered) ≠ 0 → (s'.flags &&& OrdFlag.triggered) ≠ 0) ∧
+    (s'.flags &&& 0x1F) = (s0.flags &&& 0x1F) ∧
     slotFillSum ctx'Data k slotOf i ≤ s0.remainingQty.toNat - s'.remainingQty.toNat) ∧
   let remBefore := (List.range MAX_ORDERS.toNat).foldl
     (fun acc i => acc + (readOrderSlot ctx0Data i).remainingQty.toNat) 0
@@ -155,23 +161,56 @@ def LimitFillBookInvariants (ctx0Data ctx'Data : ByteArray) (k : Nat) (slotOf : 
       (readOrderSlot ctx0Data m).ocoLink.toNat = i ∧
       (readOrderSlot ctx0Data m).marketId = (readOrderSlot ctx0Data i).marketId)
 
+/-- Trigger condition enforced by `tryFillOrderSlot` for an unlatched SL / TP / Trailing-Stop
+    order at mark price `markP`. -/
+def orderTriggerFired (s0 : OrderSlotView) (markP : UInt64) : Prop :=
+  (s0.orderType = OrdType.stopLoss →
+    (s0.makerIsBuy ≠ 0 → s0.triggerPrice ≤ markP) ∧
+    (s0.makerIsBuy = 0 → markP ≤ s0.triggerPrice)) ∧
+  (s0.orderType = OrdType.takeProfit →
+    (s0.makerIsBuy ≠ 0 → markP ≤ s0.triggerPrice) ∧
+    (s0.makerIsBuy = 0 → s0.triggerPrice ≤ markP)) ∧
+  (s0.orderType = OrdType.trailingStop →
+    let trailDelta := (s0.triggerPrice.toNat * s0.paramA.toNat + BPS_DEN.toNat - 1) / BPS_DEN.toNat
+    0 < s0.triggerPrice ∧ 0 < s0.paramA ∧
+    (s0.makerIsBuy ≠ 0 → s0.triggerPrice + UInt64.ofNat trailDelta ≤ markP) ∧
+    (s0.makerIsBuy = 0 → UInt64.ofNat trailDelta < s0.triggerPrice ∧
+      markP ≤ s0.triggerPrice - UInt64.ofNat trailDelta))
+
+/-- Whether the pre-state order slot's trigger condition fired at leg `j` or an earlier leg
+    `j' ≤ j` of the same `FillOrders` batch (an earlier leg can trigger and latch
+    `OrdFlag.triggered` before leg `j` fills the remainder). For `j = 0` this reduces
+    definitionally to `orderTriggerFired s0 (byteArrayReadU64 ix 64)`. -/
+def anyTriggerFiredUpTo (s0 : OrderSlotView) (ix : ByteArray) : Nat → Prop
+  | 0 => orderTriggerFired s0 (byteArrayReadU64 ix (32 + 32))
+  | k + 1 =>
+      orderTriggerFired s0 (byteArrayReadU64 ix (32 + (k + 1) * 48 + 32)) ∨
+        anyTriggerFiredUpTo s0 ix k
+
 /-- Per-leg security guarantee on a passing `FillOrders` (Op 2) leg `j` attributed directly to
     matched maker slot `mSlot = slotOf j`: valid mode, positive bounded execution price, positive
     fill capped by `maxQty`, strict respect for taker's `takerLim` when non-zero, AND maker-side
     active slot `mSlot < 8` with matching market, opposite direction, `fillQ ≤ s0.remainingQty`,
-    maker `limitPrice` respected when non-zero, and `#97` stop-limit trigger latch
-    (`OrdFlag.triggered`) set on surviving partial fills of SL/TP/Trailing orders. -/
+    maker `limitPrice` respected when non-zero, `#97` stop-limit trigger latch
+    (`OrdFlag.triggered`) set on surviving partial fills of SL/TP/Trailing orders, AND all
+    `tryFillOrderSlot` fill-eligibility gates: expiry (`curSlot := ix[16..24)`), `reduceOnly`,
+    `pauseOnRamp`, `postOnly` (ALO), valid order type & per-type prerequisites, SL/TP/Trailing
+    trigger gate, mark ± `maxMove` price band (unless `allowWide`), and `fillOrKill` (FOK). -/
 def LimitFillLegBound (ctx0Data ctx'Data ix : ByteArray) (j mSlot : Nat) : Prop :=
   let o := 32 + j * 48
+  let curSlot := byteArrayReadU64 ix 16
   let mode := byteArrayRead ix o
   let side := byteArrayRead ix (o + 1)
+  let rFlags := byteArrayRead ix (o + 2)
   let mid := byteArrayReadU64 ix (o + 8)
   let maxQty := byteArrayReadU64 ix (o + 16)
   let takerLim := byteArrayReadU64 ix (o + 24)
   let markP := byteArrayReadU64 ix (o + 32)
+  let maxMove := byteArrayReadU64 ix (o + 40)
   let execP := readQuotePrice ctx'Data j
   let fillQ := readQuoteQty ctx'Data j
   let takerIsBuying := (mode != 1 && side != 0) || (mode == 1 && side == 0)
+  let allowWide := (mode == 1 || mode == 4) && takerLim != 0
   (mode = 0 ∨ mode = 1 ∨ mode = 4) ∧ 0 < maxQty ∧ 0 < markP ∧
   0 < execP ∧ execP ≤ MAX_PRICE ∧ 0 < fillQ ∧ fillQ ≤ maxQty ∧
   (takerLim ≠ 0 →
@@ -188,7 +227,27 @@ def LimitFillLegBound (ctx0Data ctx'Data ix : ByteArray) (j mSlot : Nat) : Prop 
     (s0.makerIsBuy = 0 → s0.limitPrice ≤ execP)) ∧
   ((s0.orderType = OrdType.stopLoss ∨ s0.orderType = OrdType.takeProfit ∨
     s0.orderType = OrdType.trailingStop) →
-    0 < s'.remainingQty → (s'.flags &&& OrdFlag.triggered) ≠ 0)
+    0 < s'.remainingQty → (s'.flags &&& OrdFlag.triggered) ≠ 0) ∧
+  (s0.expirySlot = 0 ∨ curSlot ≤ s0.expirySlot) ∧
+  ((s0.flags &&& OrdFlag.reduceOnly) ≠ 0 → mode = 1) ∧
+  ((s0.flags &&& OrdFlag.pauseOnRamp) ≠ 0 → (rFlags &&& 3) = 0) ∧
+  ((s0.flags &&& OrdFlag.postOnly) ≠ 0 →
+    s0.limitPrice ≠ 0 ∧
+    (s0.makerIsBuy ≠ 0 → s0.limitPrice ≤ markP) ∧
+    (s0.makerIsBuy = 0 → markP ≤ s0.limitPrice)) ∧
+  s0.orderType ≤ OrdType.twap ∧
+  (s0.orderType = OrdType.limit → s0.limitPrice ≠ 0) ∧
+  (s0.orderType = OrdType.trailingStop → 0 < s0.triggerPrice ∧ 0 < s0.paramA) ∧
+  (s0.orderType = OrdType.twap → 0 < s0.triggerPrice ∧ fillQ ≤ s0.triggerPrice) ∧
+  ((s0.orderType = OrdType.stopLoss ∨ s0.orderType = OrdType.takeProfit ∨
+    s0.orderType = OrdType.trailingStop) →
+    (s0.flags &&& OrdFlag.triggered) ≠ 0 ∨ anyTriggerFiredUpTo s0 ix j) ∧
+  (allowWide = false →
+    execP.toNat - markP.toNat ≤ markP.toNat * maxMove.toNat / BPS_DEN.toNat ∧
+    markP.toNat - execP.toNat ≤ markP.toNat * maxMove.toNat / BPS_DEN.toNat) ∧
+  ((s0.flags &&& OrdFlag.fillOrKill) ≠ 0 →
+    (s0.orderType ≠ OrdType.twap → s'.remainingQty = 0 ∧ s'.active = 0) ∧
+    (s0.orderType = OrdType.twap → fillQ = s0.triggerPrice ∨ s'.remainingQty = 0))
 
 /-- Any passing Op 2 (`FillOrders`) enforces unpaused `ctx`, full `lpPfl` ownership/DEX/binding
     authentication, canonical `Sysvar1nstructions` key and full `TradeWithMatcher` caller-auth

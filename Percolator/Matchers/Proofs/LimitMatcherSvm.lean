@@ -463,7 +463,12 @@ theorem placeOrder_svm
      (post.readU8 (op + OrdOff.flags) &&& OrdFlag.triggered) = 0 ∧
      post.readU64 (op + OrdOff.marketId) = s.readU64 (ix.ptr + 6) ∧
      post.readU64 (op + OrdOff.limitPrice) = s.readU64 (ix.ptr + 14) ∧
-     post.readU64 (op + OrdOff.remainingQty) = s.readU64 (ix.ptr + 30)) ∧
+     post.readU64 (op + OrdOff.remainingQty) = s.readU64 (ix.ptr + 30) ∧
+     post.readU8 (op + OrdOff.makerIsBuy) = (if s.readU8 (ix.ptr + 3) ≠ 0 then 1 else 0) ∧
+     post.readU8 (op + OrdOff.flags) = (s.readU8 (ix.ptr + 4) &&& 0x1F) ∧
+     post.readU64 (op + OrdOff.triggerPrice) = s.readU64 (ix.ptr + 22) ∧
+     post.readU64 (op + OrdOff.expirySlot) = s.readU64 (ix.ptr + 38) ∧
+     post.readU64 (op + OrdOff.paramA) = s.readU64 (ix.ptr + 46)) ∧
     memEqOutside post.mem s.mem (inSpanNat (dataPtr ctx + 256) 640) := by
   let d := dataPtr ctx
   have h88 : (88 : UInt64).toNat = 88 := rfl
@@ -718,7 +723,7 @@ theorem placeOrder_svm
     have hX := u64_add_ofNat_toNat_noWrap (a := op + offR) (k := k) (by omega)
     exact writeU64_mem_outside (by omega) (by omega)
   refine ⟨hreq_1, hreq_2, hreq_3, hreq_4, hreq_5, hreq_6, UInt64.le_iff_toNat_le.mp hreq,
-    hSlot8, hreq_8, hreq_9.1.1, hreq_9.1.2, hreq_9.2, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, hOutPost⟩
+    hSlot8, hreq_8, hreq_9.1.1, hreq_9.1.2, hreq_9.2, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hOutPost⟩
   · rw [hRead8 OrdOff.active (by decide)]
     dsimp only [sMid]
     rw [hW64Skip8 _ _ _ _ (by decide) (by decide), hW64Skip8 _ _ _ _ (by decide) (by decide),
@@ -765,6 +770,39 @@ theorem placeOrder_svm
     dsimp only [sMid]
     rw [hW64Skip64 _ _ _ _ (by decide) (by decide), hW64Skip64 _ _ _ _ (by decide) (by decide),
         hW64Skip64 _ _ _ _ (by decide) (by decide)]
+    exact SvmState.readU64_writeU64_same ..
+  · rw [hRead8 OrdOff.makerIsBuy (by decide)]
+    dsimp only [sMid]
+    rw [hW64Skip8 _ _ _ _ (by decide) (by decide), hW64Skip8 _ _ _ _ (by decide) (by decide),
+        hW64Skip8 _ _ _ _ (by decide) (by decide), hW64Skip8 _ _ _ _ (by decide) (by decide),
+        hW64Skip8 _ _ _ _ (by decide) (by decide), hW64Skip8 _ _ _ _ (by decide) (by decide),
+        hW64Skip8 _ _ _ _ (by decide) (by decide),
+        hW8Skip8 _ _ _ _ (by decide) (by decide) (by decide),
+        hW8Skip8 _ _ _ _ (by decide) (by decide) (by decide),
+        readU8_writeU8_same]
+    by_cases hB : s.readU8 (ix.ptr + 3) = 0
+    · simp [hB]
+    · simp [hB]
+  · rw [hRead8 OrdOff.flags (by decide)]
+    dsimp only [sMid]
+    rw [hW64Skip8 _ _ _ _ (by decide) (by decide), hW64Skip8 _ _ _ _ (by decide) (by decide),
+        hW64Skip8 _ _ _ _ (by decide) (by decide), hW64Skip8 _ _ _ _ (by decide) (by decide),
+        hW64Skip8 _ _ _ _ (by decide) (by decide), hW64Skip8 _ _ _ _ (by decide) (by decide),
+        hW64Skip8 _ _ _ _ (by decide) (by decide),
+        hW8Skip8 _ _ _ _ (by decide) (by decide) (by decide),
+        readU8_writeU8_same]
+  · rw [hRead64 OrdOff.triggerPrice (by decide)]
+    dsimp only [sMid]
+    rw [hW64Skip64 _ _ _ _ (by decide) (by decide), hW64Skip64 _ _ _ _ (by decide) (by decide),
+        hW64Skip64 _ _ _ _ (by decide) (by decide), hW64Skip64 _ _ _ _ (by decide) (by decide)]
+    exact SvmState.readU64_writeU64_same ..
+  · rw [hRead64 OrdOff.expirySlot (by decide)]
+    dsimp only [sMid]
+    rw [hW64Skip64 _ _ _ _ (by decide) (by decide), hW64Skip64 _ _ _ _ (by decide) (by decide)]
+    exact SvmState.readU64_writeU64_same ..
+  · rw [hRead64 OrdOff.paramA (by decide)]
+    dsimp only [sMid]
+    rw [hW64Skip64 _ _ _ _ (by decide) (by decide)]
     exact SvmState.readU64_writeU64_same ..
 
 theorem fillOrders_svm

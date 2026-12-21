@@ -9,7 +9,7 @@ across `tryFillOrderSlot`, `scanAndFillSlotLoop`, `fillBatchOffersLoop`, and
 -/
 namespace Percolator.Matchers.Proofs
 
-open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.SymExec
+open LeanSVM LeanSVM.Input LeanSVM.Verify LeanSVM.Verify.SymExec LeanSVM.Verify.MathSpecs
 open LeanSVM.Verify.UInt64ArithAuto
 open LeanSVM.AccountView (dataPtr keyPtr ownerPtr)
 open Percolator Percolator.LimitMatcher Percolator.Matchers.Impl Percolator.Matchers.Audit
@@ -36,7 +36,61 @@ def SlotStepDrop (d : Ptr) (s0 s1 : SvmState) (mSlot fillQty : Nat) : Prop :=
     (s0.readU64 (p + OrdOff.remainingQty)).toNat - (s1.readU64 (p + OrdOff.remainingQty)).toNat =
       (if i = mSlot then fillQty else 0) + (if i = ocoSlot then ocoDec else 0)
 
-def TryBooksGoal (d oPtr qOff slotIdx : Ptr) (s0 post : SvmState) (matched : Bool) : Prop :=
+/-- SvmState-level trigger predicate matching `Audit.orderTriggerFired`. -/
+def OrderTriggerFiredSvm (s0 : SvmState) (op : Ptr) (markP : UInt64) : Prop :=
+  (s0.readU8 (op + OrdOff.orderType) = OrdType.stopLoss →
+    (s0.readU8 (op + OrdOff.makerIsBuy) ≠ 0 → s0.readU64 (op + OrdOff.triggerPrice) ≤ markP) ∧
+    (s0.readU8 (op + OrdOff.makerIsBuy) = 0 → markP ≤ s0.readU64 (op + OrdOff.triggerPrice))) ∧
+  (s0.readU8 (op + OrdOff.orderType) = OrdType.takeProfit →
+    (s0.readU8 (op + OrdOff.makerIsBuy) ≠ 0 → markP ≤ s0.readU64 (op + OrdOff.triggerPrice)) ∧
+    (s0.readU8 (op + OrdOff.makerIsBuy) = 0 → s0.readU64 (op + OrdOff.triggerPrice) ≤ markP)) ∧
+  (s0.readU8 (op + OrdOff.orderType) = OrdType.trailingStop →
+    let trigP := s0.readU64 (op + OrdOff.triggerPrice)
+    let paramA := s0.readU64 (op + OrdOff.paramA)
+    let trailDelta := (trigP.toNat * paramA.toNat + BPS_DEN.toNat - 1) / BPS_DEN.toNat
+    0 < trigP ∧ 0 < paramA ∧
+    (s0.readU8 (op + OrdOff.makerIsBuy) ≠ 0 → trigP + UInt64.ofNat trailDelta ≤ markP) ∧
+    (s0.readU8 (op + OrdOff.makerIsBuy) = 0 → UInt64.ofNat trailDelta < trigP ∧
+      markP ≤ trigP - UInt64.ofNat trailDelta))
+
+/-- Pre-commit fill-eligibility gates proven for a matched `tryFillOrderSlot`. -/
+def TryGateBounds (d oPtr slotIdx curSlot execP fillQty : Ptr) (s0 : SvmState) : Prop :=
+  let op := orderPtrAt d slotIdx
+  let mode := s0.readU8 oPtr
+  let rFlags := s0.readU8 (oPtr + 2)
+  let takerLim := s0.readU64 (oPtr + 24)
+  let markP := s0.readU64 (oPtr + 32)
+  let maxMove := s0.readU64 (oPtr + 40)
+  let allowWide := (mode == 1 || mode == 4) && takerLim != 0
+  (s0.readU64 (op + OrdOff.expirySlot) = 0 ∨ curSlot ≤ s0.readU64 (op + OrdOff.expirySlot)) ∧
+  ((s0.readU8 (op + OrdOff.flags) &&& OrdFlag.reduceOnly) ≠ 0 → mode = 1) ∧
+  ((s0.readU8 (op + OrdOff.flags) &&& OrdFlag.pauseOnRamp) ≠ 0 → (rFlags &&& 3) = 0) ∧
+  ((s0.readU8 (op + OrdOff.flags) &&& OrdFlag.postOnly) ≠ 0 →
+    s0.readU64 (op + OrdOff.limitPrice) ≠ 0 ∧
+    (s0.readU8 (op + OrdOff.makerIsBuy) ≠ 0 → s0.readU64 (op + OrdOff.limitPrice) ≤ markP) ∧
+    (s0.readU8 (op + OrdOff.makerIsBuy) = 0 → markP ≤ s0.readU64 (op + OrdOff.limitPrice))) ∧
+  s0.readU8 (op + OrdOff.orderType) ≤ OrdType.twap ∧
+  (s0.readU8 (op + OrdOff.orderType) = OrdType.limit → s0.readU64 (op + OrdOff.limitPrice) ≠ 0) ∧
+  (s0.readU8 (op + OrdOff.orderType) = OrdType.trailingStop →
+    0 < s0.readU64 (op + OrdOff.triggerPrice) ∧ 0 < s0.readU64 (op + OrdOff.paramA)) ∧
+  (s0.readU8 (op + OrdOff.orderType) = OrdType.twap →
+    0 < s0.readU64 (op + OrdOff.triggerPrice) ∧ fillQty ≤ s0.readU64 (op + OrdOff.triggerPrice)) ∧
+  ((s0.readU8 (op + OrdOff.orderType) = OrdType.stopLoss ∨
+    s0.readU8 (op + OrdOff.orderType) = OrdType.takeProfit ∨
+    s0.readU8 (op + OrdOff.orderType) = OrdType.trailingStop) →
+    (s0.readU8 (op + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0 ∨
+    OrderTriggerFiredSvm s0 op markP) ∧
+  (allowWide = false →
+    execP.toNat - markP.toNat ≤ markP.toNat * maxMove.toNat / BPS_DEN.toNat ∧
+    markP.toNat - execP.toNat ≤ markP.toNat * maxMove.toNat / BPS_DEN.toNat) ∧
+  ((s0.readU8 (op + OrdOff.flags) &&& OrdFlag.fillOrKill) ≠ 0 →
+    (s0.readU8 (op + OrdOff.orderType) ≠ OrdType.twap →
+      fillQty = s0.readU64 (op + OrdOff.remainingQty)) ∧
+    (s0.readU8 (op + OrdOff.orderType) = OrdType.twap →
+      fillQty = s0.readU64 (op + OrdOff.triggerPrice) ∨
+      fillQty = s0.readU64 (op + OrdOff.remainingQty)))
+
+def TryBooksGoal (d oPtr qOff slotIdx curSlot : Ptr) (s0 post : SvmState) (matched : Bool) : Prop :=
   (matched = false → MemGeEq s0 post) ∧
   (matched = true →
     let op := orderPtrAt d slotIdx
@@ -58,7 +112,12 @@ def TryBooksGoal (d oPtr qOff slotIdx : Ptr) (s0 post : SvmState) (matched : Boo
       s0.readU8 (op + OrdOff.orderType) = OrdType.trailingStop) →
       0 < post.readU64 (op + OrdOff.remainingQty) →
       (post.readU8 (op + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0) ∧
-    SlotStepDrop d s0 post slotIdx.toNat fillQ.toNat)
+    SlotStepDrop d s0 post slotIdx.toNat fillQ.toNat ∧
+    TryGateBounds d oPtr slotIdx curSlot execP fillQ s0 ∧
+    (0 < s0.readU64 (op + OrdOff.remainingQty)) ∧
+    (∀ i, i < 8 → i ≠ slotIdx.toNat →
+      post.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags) =
+      s0.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags)))
 
 private theorem u64_ofNat_toNat_eq (x : UInt64) : UInt64.ofNat x.toNat = x := by
   apply UInt64.toNat_inj.mp
@@ -70,7 +129,10 @@ private theorem quote_write_inv {d qOff v : Ptr} {s : SvmState}
     SlotInvariants d s (s.writeU64 (d + qOff) v) ∧
     (∀ i, i < 8 →
       (s.writeU64 (d + qOff) v).readU64 (orderPtrAt d (UInt64.ofNat i) + OrdOff.remainingQty) =
-      s.readU64 (orderPtrAt d (UInt64.ofNat i) + OrdOff.remainingQty)) := by
+      s.readU64 (orderPtrAt d (UInt64.ofNat i) + OrdOff.remainingQty)) ∧
+    (∀ i, i < 8 →
+      (s.writeU64 (d + qOff) v).readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags) =
+      s.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags)) := by
   have hQNW : (d + qOff).toNat + 8 ≤ 2 ^ 64 := by
     rw [u64_add_toNat_noWrap (by omega)]
     omega
@@ -79,19 +141,27 @@ private theorem quote_write_inv {d qOff v : Ptr} {s : SvmState}
     intro x hx1 hx2
     have hDQ : (d + qOff).toNat = d.toNat + qOff.toNat := u64_add_toNat_noWrap (by omega)
     exact writeU64_mem_outside hQNW (by omega)
-  refine ⟨SlotInvariants.of_orders_eq hd hOut, fun i hi => ?_⟩
-  have hPi := orderPtrAt_toNat hd (slotIdx := UInt64.ofNat i) (by
-    rw [u64_ofNat_small_toNat (by omega)]
-    omega)
-  rw [u64_ofNat_small_toNat (by omega)] at hPi
-  apply readU64_eq_of_mem_eq
-  intro k hk
-  have hO : OrdOff.remainingQty.toNat = 32 := rfl
-  have hB : (orderPtrAt d (UInt64.ofNat i) + OrdOff.remainingQty).toNat = d.toNat + 256 + i * 80 + 32 := by
-    rw [u64_add_toNat_noWrap (by omega), hPi, hO]
-  have hX := u64_add_ofNat_toNat_noWrap (a := orderPtrAt d (UInt64.ofNat i) + OrdOff.remainingQty)
-    (k := k) (by omega)
-  exact hOut _ (by omega) (by omega)
+  refine ⟨SlotInvariants.of_orders_eq hd hOut, fun i hi => ?_, fun i hi => ?_⟩
+  · have hPi := orderPtrAt_toNat hd (slotIdx := UInt64.ofNat i) (by
+      rw [u64_ofNat_small_toNat (by omega)]
+      omega)
+    rw [u64_ofNat_small_toNat (by omega)] at hPi
+    apply readU64_eq_of_mem_eq
+    intro k hk
+    have hO : OrdOff.remainingQty.toNat = 32 := rfl
+    have hB : (orderPtrAt d (UInt64.ofNat i) + OrdOff.remainingQty).toNat = d.toNat + 256 + i * 80 + 32 := by
+      rw [u64_add_toNat_noWrap (by omega), hPi, hO]
+    have hX := u64_add_ofNat_toNat_noWrap (a := orderPtrAt d (UInt64.ofNat i) + OrdOff.remainingQty)
+      (k := k) (by omega)
+    exact hOut _ (by omega) (by omega)
+  · have hPi := orderPtrAt_toNat hd (slotIdx := UInt64.ofNat i) (by
+      rw [u64_ofNat_small_toNat (by omega)]
+      omega)
+    rw [u64_ofNat_small_toNat (by omega)] at hPi
+    have hO : OrdOff.flags.toNat = 3 := rfl
+    have hB : (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags).toNat = d.toNat + 256 + i * 80 + 3 := by
+      rw [u64_add_toNat_noWrap (by omega), hPi, hO]
+    exact hOut _ (by omega) (by omega)
 
 private def PostDecInv (d slotIdx fillQty : Ptr) (s0 s : SvmState) : Prop :=
   let op := orderPtrAt d slotIdx
@@ -101,7 +171,10 @@ private def PostDecInv (d slotIdx fillQty : Ptr) (s0 s : SvmState) : Prop :=
     s0.readU8 (op + OrdOff.orderType) = OrdType.takeProfit ∨
     s0.readU8 (op + OrdOff.orderType) = OrdType.trailingStop) →
     0 < s.readU64 (op + OrdOff.remainingQty) →
-    (s.readU8 (op + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0)
+    (s.readU8 (op + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0) ∧
+  (∀ i, i < 8 → i ≠ slotIdx.toNat →
+    s.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags) =
+    s0.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags))
 
 private theorem PostDecInv.step_remEq {d slotIdx fillQty : Ptr} {s0 s1 s2 : SvmState}
     (hs8 : slotIdx.toNat < 8)
@@ -109,9 +182,12 @@ private theorem PostDecInv.step_remEq {d slotIdx fillQty : Ptr} {s0 s1 s2 : SvmS
     (hInv : SlotInvariants d s1 s2)
     (hRemEq : ∀ i, i < 8 →
       s2.readU64 (orderPtrAt d (UInt64.ofNat i) + OrdOff.remainingQty) =
-      s1.readU64 (orderPtrAt d (UInt64.ofNat i) + OrdOff.remainingQty)) :
+      s1.readU64 (orderPtrAt d (UInt64.ofNat i) + OrdOff.remainingQty))
+    (hFlEq : ∀ i, i < 8 →
+      s2.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags) =
+      s1.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags)) :
     PostDecInv d slotIdx fillQty s0 s2 := by
-  obtain ⟨hI1, ⟨hLe, hProv, hDrop⟩, hL1⟩ := h1
+  obtain ⟨hI1, ⟨hLe, hProv, hDrop⟩, hL1, hFl1⟩ := h1
   have hOpEq : orderPtrAt d (UInt64.ofNat slotIdx.toNat) = orderPtrAt d slotIdx := by
     rw [u64_ofNat_toNat_eq]
   have hDecEq :
@@ -133,7 +209,8 @@ private theorem PostDecInv.step_remEq {d slotIdx fillQty : Ptr} {s0 s1 s2 : SvmS
     · rename_i hC
       rw [hRemEq _ hC.1]
     · rfl
-  refine ⟨hI1.trans hInv, ⟨by rwa [hDecEq], fun hPos => hProv (by rwa [← hDecEq]), fun i hi => ?_⟩, ?_⟩
+  refine ⟨hI1.trans hInv, ⟨by rwa [hDecEq], fun hPos => hProv (by rwa [← hDecEq]), fun i hi => ?_⟩, ?_,
+    fun i hi hNe => (hFlEq i hi).trans (hFl1 i hi hNe)⟩
   · dsimp only
     rw [hRemEq i hi, hDecEq]
     exact hDrop i hi
@@ -142,10 +219,10 @@ private theorem PostDecInv.step_remEq {d slotIdx fillQty : Ptr} {s0 s1 s2 : SvmS
     rw [hOpEq] at hSlot
     have hPos1 : 0 < s1.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty) :=
       UInt64.lt_of_lt_of_le hPos2 hSlot.2.2.2.2.2.2.2.2.1
-    exact hSlot.2.2.2.2.2.2.2.2.2.2.2 (hL1 hOt hPos1)
+    exact hSlot.2.2.2.2.2.2.2.2.2.2.2.1 (hL1 hOt hPos1)
 
 private theorem phase5_quote_commit
-    {d oPtr qOff slotIdx execP fillQty : Ptr} {s0 s post : SvmState} {b : Bool}
+    {d oPtr qOff slotIdx curSlot execP fillQty : Ptr} {s0 s post : SvmState} {b : Bool}
     (hd : d.toNat + 896 < 2 ^ 64) (hs8 : slotIdx.toNat < 8)
     (hQlo : 16 ≤ qOff.toNat) (hQhi : qOff.toNat + 16 ≤ 144)
     (hAct : s0.readU8 (orderPtrAt d slotIdx + OrdOff.active) ≠ 0)
@@ -159,12 +236,14 @@ private theorem phase5_quote_commit
         execP ≤ s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice)) ∧
       (s0.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) = 0 →
         s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≤ execP))
+    (hGates : TryGateBounds d oPtr slotIdx curSlot execP fillQty s0)
+    (hRemPos : 0 < s0.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty))
     (hPD : PostDecInv d slotIdx fillQty s0 s)
     (hRun : (do
       storeU64 d qOff execP
       storeU64 d (qOff + 8) fillQty
       return true) s = .ok b post) :
-    TryBooksGoal d oPtr qOff slotIdx s0 post b := by
+    TryBooksGoal d oPtr qOff slotIdx curSlot s0 post b := by
   simp only [Bind.bind, SolanaM.bind, storeU64, rawStoreU64, Pure.pure, SolanaM.pure] at hRun
   cases hRun
   have h8 : (8 : UInt64).toNat = 8 := rfl
@@ -176,10 +255,12 @@ private theorem phase5_quote_commit
   have hDQ8 : (d + (qOff + 8)).toNat = d.toNat + qOff.toNat + 8 := by
     rw [u64_add_toNat_noWrap (by omega), hQ8]
     omega
-  have ⟨hI1, hR1⟩ := quote_write_inv (d := d) (qOff := qOff) (v := execP) (s := s) hd hQlo (by omega)
-  have ⟨hI2, hR2⟩ := quote_write_inv (d := d) (qOff := qOff + 8) (v := fillQty)
+  have ⟨hI1, hR1, hF1⟩ := quote_write_inv (d := d) (qOff := qOff) (v := execP) (s := s) hd hQlo (by omega)
+  have ⟨hI2, hR2, hF2⟩ := quote_write_inv (d := d) (qOff := qOff + 8) (v := fillQty)
     (s := s.writeU64 (d + qOff) execP) hd (by omega) (by omega)
-  have hPD' := hPD.step_remEq hs8 (hI1.trans hI2) fun i hi => (hR2 i hi).trans (hR1 i hi)
+  have hPD' := hPD.step_remEq hs8 (hI1.trans hI2)
+    (fun i hi => (hR2 i hi).trans (hR1 i hi))
+    (fun i hi => (hF2 i hi).trans (hF1 i hi))
   have hExecEq : ((s.writeU64 (d + qOff) execP).writeU64 (d + (qOff + 8)) fillQty).readU64 (d + qOff) = execP := by
     have h1 := readU64_writeU64_disj (s := s.writeU64 (d + qOff) execP)
       (p := d + qOff) (q := d + (qOff + 8)) (v := fillQty) (by omega) (by omega) (Or.inr (by omega))
@@ -189,7 +270,7 @@ private theorem phase5_quote_commit
   refine ⟨fun h => absurd h (by decide), fun _ => ?_⟩
   dsimp only
   rw [hExecEq, hFillEq]
-  exact ⟨hPD'.1, hAct, hMid, hSide, hFillLe, hMakerLim, hPD'.2.2, hPD'.2.1⟩
+  exact ⟨hPD'.1, hAct, hMid, hSide, hFillLe, hMakerLim, hPD'.2.2.1, hPD'.2.1, hGates, hRemPos, hPD'.2.2.2⟩
 
 private abbrev commitTailProg (d qOff slotIdx curSlot mid execP fillQty : UInt64)
     (rem : UInt64) (flags otype : UInt8) : SolanaM Bool := do
@@ -224,7 +305,7 @@ private abbrev commitTailProg (d qOff slotIdx curSlot mid execP fillQty : UInt64
   storeU64 d (qOff + 8) fillQty
   return true
 
-private theorem phase4_oco_step {d oPtr qOff slotIdx fillQty mid rem' : UInt64} {oco8 : UInt8}
+private theorem phase4_oco_step {d oPtr qOff slotIdx curSlot fillQty mid rem' : UInt64} {oco8 : UInt8}
     {s0 s post : SvmState} {b : Bool} {k : PUnit → SolanaM Bool}
     (hd : d.toNat + 896 < 2 ^ 64) (hs8 : slotIdx.toNat < 8)
     (hOco0 : oco8 = s0.readU8 (orderPtrAt d slotIdx + OrdOff.ocoLink))
@@ -235,7 +316,7 @@ private theorem phase4_oco_step {d oPtr qOff slotIdx fillQty mid rem' : UInt64} 
         if i = slotIdx.toNat then fillQty.toNat else 0)
     (hPD : PostDecInv d slotIdx fillQty s0 s)
     (hk : ∀ t, PostDecInv d slotIdx fillQty s0 t → k () t = .ok b post →
-      TryBooksGoal d oPtr qOff slotIdx s0 post b)
+      TryBooksGoal d oPtr qOff slotIdx curSlot s0 post b)
     (hRun :
       (if (decide (oco8.toUInt64 < MAX_ORDERS) && oco8.toUInt64 != slotIdx) = true then
          let ocoPtr := orderPtrAt d oco8.toUInt64
@@ -258,7 +339,7 @@ private theorem phase4_oco_step {d oPtr qOff slotIdx fillQty mid rem' : UInt64} 
            else k ()
          else k ()
        else k ()) s = .ok b post) :
-    TryBooksGoal d oPtr qOff slotIdx s0 post b := by
+    TryBooksGoal d oPtr qOff slotIdx curSlot s0 post b := by
   have hOpEq : orderPtrAt d (UInt64.ofNat slotIdx.toNat) = orderPtrAt d slotIdx := by
     rw [u64_ofNat_toNat_eq]
   by_cases hOco : (decide (oco8.toUInt64 < MAX_ORDERS) && oco8.toUInt64 != slotIdx) = true
@@ -333,8 +414,11 @@ private theorem phase4_oco_step {d oPtr qOff slotIdx fillQty mid rem' : UInt64} 
         dsimp only at h
         simp only [hOcoNe, ↓reduceIte, Nat.zero_add] at h
         exact h
+      have hFlDec := slot_dec_rem_flags (d := d) (s := s) (k := oco8.toUInt64.toNat)
+        (dec := ocoDec) hd hOcoLt
+      rw [hOcoEq] at hFlDec
       have hPDDec : PostDecInv d slotIdx fillQty s0 sDec := by
-        refine ⟨hPD.1.trans hI0, ?_, ?_⟩
+        refine ⟨hPD.1.trans hI0, ?_, ?_, fun i hi hNe => (hFlDec i hi).trans (hPD.2.2.2 i hi hNe)⟩
         · unfold SlotStepDrop
           dsimp only
           have hIte : (if oco8.toUInt64.toNat < 8 ∧ oco8.toUInt64.toNat ≠ slotIdx.toNat then
@@ -353,7 +437,7 @@ private theorem phase4_oco_step {d oPtr qOff slotIdx fillQty mid rem' : UInt64} 
           rw [hOpEq] at hSlot
           have hPos1 : 0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty) :=
             UInt64.lt_of_lt_of_le hPos hSlot.2.2.2.2.2.2.2.2.1
-          exact hSlot.2.2.2.2.2.2.2.2.2.2.2 (hPD.2.2 hOt hPos1)
+          exact hSlot.2.2.2.2.2.2.2.2.2.2.2.1 (hPD.2.2.1 hOt hPos1)
       by_cases hOZ : (ocoRem' == 0) = true
       · rw [ite_eq_left hOZ] at hRun
         have hOZ' : ocoRem' = 0 := beq_iff_eq.mp hOZ
@@ -377,7 +461,18 @@ private theorem phase4_oco_step {d oPtr qOff slotIdx fillQty mid rem' : UInt64} 
             (orderPtrAt d oco8.toUInt64 + OrdOff.active) 0).writeU8
             (orderPtrAt d oco8.toUInt64 + OrdOff.ocoLink) OCO_NONE) hd hs8
         rw [hOpEq] at hI2 hR2
-        exact hk _ (hPDDec'.step_remEq hs8 (hI1.trans hI2) fun i hi => (hR2 i hi).trans (hR1 i hi)) hRun
+        have hF1 := slot_writeU8_ocoNone_flags (d := d) (k := oco8.toUInt64.toNat)
+          (s := (s.writeU64 (orderPtrAt d oco8.toUInt64 + OrdOff.remainingQty) ocoRem').writeU8
+            (orderPtrAt d oco8.toUInt64 + OrdOff.active) 0) hd hOcoLt
+        rw [hOcoEq] at hF1
+        have hF2 := slot_writeU8_ocoNone_flags (d := d) (k := slotIdx.toNat)
+          (s := ((s.writeU64 (orderPtrAt d oco8.toUInt64 + OrdOff.remainingQty) ocoRem').writeU8
+            (orderPtrAt d oco8.toUInt64 + OrdOff.active) 0).writeU8
+            (orderPtrAt d oco8.toUInt64 + OrdOff.ocoLink) OCO_NONE) hd hs8
+        rw [hOpEq] at hF2
+        exact hk _ (hPDDec'.step_remEq hs8 (hI1.trans hI2)
+          (fun i hi => (hR2 i hi).trans (hR1 i hi))
+          (fun i hi => (hF2 i hi).trans (hF1 i hi))) hRun
       · rw [ite_eq_right hOZ] at hRun
         have hONZ' : ocoRem' ≠ 0 := fun e => hOZ (beq_iff_eq.mpr e)
         have hPDDec' : PostDecInv d slotIdx fillQty s0
@@ -392,7 +487,10 @@ private theorem phase4_oco_step {d oPtr qOff slotIdx fillQty mid rem' : UInt64} 
             (s := s.writeU64 (orderPtrAt d oco8.toUInt64 + OrdOff.remainingQty) ocoRem')
             hd hOcoLt
           rw [hOcoEq] at hI1 hR1
-          exact hk _ (hPDDec'.step_remEq hs8 hI1 hR1) hRun
+          have hF1 := slot_writeU8_ocoNone_flags (d := d) (k := oco8.toUInt64.toNat)
+            (s := s.writeU64 (orderPtrAt d oco8.toUInt64 + OrdOff.remainingQty) ocoRem') hd hOcoLt
+          rw [hOcoEq] at hF1
+          exact hk _ (hPDDec'.step_remEq hs8 hI1 hR1 hF1) hRun
         · rw [ite_eq_right hRZ] at hRun
           exact hk _ hPDDec' hRun
     · rw [ite_eq_right hM] at hRun
@@ -417,11 +515,13 @@ private theorem commit_full_tail
         execP ≤ s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice)) ∧
       (s0.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) = 0 →
         s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≤ execP))
+    (hGates : TryGateBounds d oPtr slotIdx curSlot execP fillQty s0)
+    (hRemPos : 0 < s0.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty))
     (hRun : commitTailProg d qOff slotIdx curSlot (s0.readU64 (oPtr + 8)) execP fillQty
       (s0.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty))
       (s0.readU8 (orderPtrAt d slotIdx + OrdOff.flags))
       (s0.readU8 (orderPtrAt d slotIdx + OrdOff.orderType)) s = .ok b post) :
-    TryBooksGoal d oPtr qOff slotIdx s0 post b := by
+    TryBooksGoal d oPtr qOff slotIdx curSlot s0 post b := by
   have hStack : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
   have hInv0 : SlotInvariants d s0 s := SlotInvariants.of_orders_eq hd fun x hx1 _ => hGe x (by omega)
   have hOpEq : orderPtrAt d (UInt64.ofNat slotIdx.toNat) = orderPtrAt d slotIdx := by
@@ -479,6 +579,9 @@ private theorem commit_full_tail
       sA.readU8 (op + OrdOff.ocoLink) = s0.readU8 (op + OrdOff.ocoLink) →
       ((otype = OrdType.stopLoss ∨ otype = OrdType.takeProfit ∨ otype = OrdType.trailingStop) →
         0 < rem' → (sA.readU8 (op + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0) →
+      (∀ i, i < 8 → i ≠ slotIdx.toNat →
+        sA.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags) =
+        s0.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags)) →
       (do
         let oco8 ← loadU8 op OrdOff.ocoLink
         storeU64 op OrdOff.remainingQty rem'
@@ -503,8 +606,8 @@ private theorem commit_full_tail
             else if rem' == 0 then
               storeU8 ocoPtr OrdOff.ocoLink OCO_NONE
         qTail ()) sA = .ok b post →
-      TryBooksGoal d oPtr qOff slotIdx s0 post b := by
-    intro sA hInvA hRemAllA hOcoA hLatA hA
+      TryBooksGoal d oPtr qOff slotIdx curSlot s0 post b := by
+    intro sA hInvA hRemAllA hOcoA hLatA hFlOtherA hA
     have hRemA : sA.readU64 (op + OrdOff.remainingQty) = rem := by
       have h := hRemAllA slotIdx.toNat hs8
       rwa [hOpEq] at h
@@ -537,24 +640,25 @@ private theorem commit_full_tail
               else if rem' == 0 then
                 storeU8 ocoPtr OrdOff.ocoLink OCO_NONE
           qTail ()) sB = .ok b post →
-        TryBooksGoal d oPtr qOff slotIdx s0 post b := by
+        TryBooksGoal d oPtr qOff slotIdx curSlot s0 post b := by
       intro sB hPDB hNoOcoB hB
       by_cases hTw : (otype == OrdType.twap) = true
       · rw [ite_eq_left hTw] at hB
         obtain ⟨_, sC, hC, hB⟩ := step_bind hB
         cases hC
         have ⟨hIC, hRC⟩ := slot_writeU64_lastFill_inv (d := d) (s := sB) (k := slotIdx.toNat) (v := curSlot) hd hs8
-        rw [hOpEq] at hIC hRC
+        have hFC := slot_writeU64_lastFill_flags (d := d) (s := sB) (k := slotIdx.toNat) (v := curSlot) hd hs8
+        rw [hOpEq] at hIC hRC hFC
         exact phase4_oco_step (k := qTail) hd hs8 hOcoA hMid
           (fun i hi => by
             dsimp only
             rw [hRC i hi]
             exact hNoOcoB i hi)
-          (hPDB.step_remEq hs8 hIC hRC)
-          (fun t hPDt hT => phase5_quote_commit hd hs8 hQlo hQhi hAct hMid hSide hFillLe hMakerLim hPDt hT) hB
+          (hPDB.step_remEq hs8 hIC hRC hFC)
+          (fun t hPDt hT => phase5_quote_commit hd hs8 hQlo hQhi hAct hMid hSide hFillLe hMakerLim hGates hRemPos hPDt hT) hB
       · rw [ite_eq_right hTw] at hB
         exact phase4_oco_step (k := qTail) hd hs8 hOcoA hMid hNoOcoB hPDB
-          (fun t hPDt hT => phase5_quote_commit hd hs8 hQlo hQhi hAct hMid hSide hFillLe hMakerLim hPDt hT) hB
+          (fun t hPDt hT => phase5_quote_commit hd hs8 hQlo hQhi hAct hMid hSide hFillLe hMakerLim hGates hRemPos hPDt hT) hB
     have ⟨hIB, hDB, hRB⟩ := slot_dec_rem_inv (d := d) (s := sA) (k := slotIdx.toNat)
       (dec := fillQty) hd hs8 (by rwa [hOpEq, hRemA])
     rw [hOpEq, hRemA] at hIB hDB hRB
@@ -609,7 +713,14 @@ private theorem commit_full_tail
         exact ⟨Nat.zero_le _, fun hc => absurd hc (by decide), fun i hi => by
           simp only [ite_self, Nat.add_zero]
           exact hNoOco i hi⟩
-      refine hContB _ ⟨hInvA.trans (hIB.trans hIo), hDropNoOco, ?_⟩ hNoOco hA
+      have hFlDec := slot_dec_rem_flags (d := d) (s := sA) (k := slotIdx.toNat) (dec := fillQty) hd hs8
+      dsimp only at hFlDec
+      rw [hOpEq, hRemA, ite_eq_left hRZ'] at hFlDec
+      have hFlOco := slot_writeU8_ocoNone_flags (d := d) (k := slotIdx.toNat)
+        (s := (sA.writeU64 (op + OrdOff.remainingQty) rem').writeU8 (op + OrdOff.active) 0) hd hs8
+      rw [hOpEq] at hFlOco
+      refine hContB _ ⟨hInvA.trans (hIB.trans hIo), hDropNoOco, ?_,
+        fun i hi hNe => (hFlOco i hi).trans ((hFlDec i hi).trans (hFlOtherA i hi hNe))⟩ hNoOco hA
       · intro _ hPos
         rw [hRemO] at hPos
         exact absurd hPos (by decide)
@@ -647,13 +758,17 @@ private theorem commit_full_tail
         exact ⟨Nat.zero_le _, fun hc => absurd hc (by decide), fun i hi => by
           simp only [ite_self, Nat.add_zero]
           exact hNoOco i hi⟩
-      refine hContB _ ⟨hInvA.trans hIB, hDropNoOco, ?_⟩ hNoOco hA
+      have hFlDec := slot_dec_rem_flags (d := d) (s := sA) (k := slotIdx.toNat) (dec := fillQty) hd hs8
+      dsimp only at hFlDec
+      rw [hOpEq, hRemA, ite_eq_right hRNZ'] at hFlDec
+      refine hContB _ ⟨hInvA.trans hIB, hDropNoOco, ?_,
+        fun i hi hNe => (hFlDec i hi).trans (hFlOtherA i hi hNe)⟩ hNoOco hA
       · intro hOt hPos
         rw [hRB] at hPos
         have hLat := hLatA hOt hPos
         have hSlot := hIB slotIdx.toNat hs8
         rw [hOpEq] at hSlot
-        exact hSlot.2.2.2.2.2.2.2.2.2.2.2 hLat
+        exact hSlot.2.2.2.2.2.2.2.2.2.2.2.1 hLat
   unfold commitTailProg at hRun
   by_cases hLat : (decide (rem' > 0) && !isTriggered &&
       (otype == OrdType.stopLoss || otype == OrdType.takeProfit || otype == OrdType.trailingStop)) = true
@@ -674,9 +789,36 @@ private theorem commit_full_tail
         rw [hEq] at hSep
         omega
       simpa [SvmState.readU8, SvmState.writeU8, hNe] using hOcoS
-    exact hContA _ (hInv0.trans hIA) (fun i hi => (hRA i hi).trans (hRemAllS i hi)) hOcoA (fun _ _ => hFA) hRun
+    have hFlAllS : ∀ i, i < 8 →
+        s.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags) =
+        s0.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags) := by
+      intro i hi
+      have hPi := orderPtrAt_toNat hd (slotIdx := UInt64.ofNat i) (by
+        rw [u64_ofNat_small_toNat (by omega)]
+        omega)
+      rw [u64_ofNat_small_toNat (by omega)] at hPi
+      have hO : OrdOff.flags.toNat = 3 := rfl
+      exact hGe.readU8 (by
+        rw [u64_add_toNat_noWrap (by omega), hPi, hO]
+        omega)
+    have hFlLat := slot_writeU8_latch_flags_other (d := d) (s := s) (k := slotIdx.toNat) hd hs8
+    rw [hOpEq, hFlagsS] at hFlLat
+    exact hContA _ (hInv0.trans hIA) (fun i hi => (hRA i hi).trans (hRemAllS i hi)) hOcoA (fun _ _ => hFA)
+      (fun i hi hNe => (hFlLat i hi hNe).trans (hFlAllS i hi)) hRun
   · rw [ite_eq_right hLat] at hRun
-    refine hContA s hInv0 hRemAllS hOcoS ?_ hRun
+    have hFlAllS : ∀ i, i < 8 →
+        s.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags) =
+        s0.readU8 (orderPtrAt d (UInt64.ofNat i) + OrdOff.flags) := by
+      intro i hi
+      have hPi := orderPtrAt_toNat hd (slotIdx := UInt64.ofNat i) (by
+        rw [u64_ofNat_small_toNat (by omega)]
+        omega)
+      rw [u64_ofNat_small_toNat (by omega)] at hPi
+      have hO : OrdOff.flags.toNat = 3 := rfl
+      exact hGe.readU8 (by
+        rw [u64_add_toNat_noWrap (by omega), hPi, hO]
+        omega)
+    refine hContA s hInv0 hRemAllS hOcoS ?_ (fun i hi _ => hFlAllS i hi) hRun
     intro hOt hPos
     by_cases hTr : (flags &&& OrdFlag.triggered) ≠ 0
     · rwa [hFlagsS]
@@ -716,9 +858,9 @@ private theorem act_mulDivCeil_memGe {a b c q : UInt64} {s t : SvmState}
     · exact absurd hLt (Nat.not_lt.mpr (Nat.le_trans hHi hx))
     · exact False.elim hF), Nat.le_trans hSt.2 hHi, hSt.1⟩
 
-private theorem pure_false_books {d oPtr qOff slotIdx : Ptr} {s0 s post : SvmState} {b : Bool}
+private theorem pure_false_books {d oPtr qOff slotIdx curSlot : Ptr} {s0 s post : SvmState} {b : Bool}
     (hGe : MemGeEq s0 s) (h : (pure false : SolanaM Bool) s = .ok b post) :
-    TryBooksGoal d oPtr qOff slotIdx s0 post b := by
+    TryBooksGoal d oPtr qOff slotIdx curSlot s0 post b := by
   obtain ⟨rfl, rfl⟩ := (pure_ok_iff ..).mp h
   exact ⟨fun _ => hGe, fun h => absurd h (by decide)⟩
 
@@ -731,57 +873,59 @@ private theorem bne_eq_not {a b : Bool} (h : (a == b) = false) : a = !b := by
     · rfl
     · simp at h
 
-private def BooksPost (d oPtr qOff slotIdx : Ptr) (s0 : SvmState) (sp : Nat) (m : SolanaM Bool) : Prop :=
+private def BooksPost (d oPtr qOff slotIdx curSlot : Ptr) (s0 : SvmState) (sp : Nat) (m : SolanaM Bool) : Prop :=
   ∀ s post b, MemGeEq s0 s → sp ≤ s.stackSp.toNat → s.stackSp.toNat ≤ STACK_MEM_HI.toNat →
-    m s = .ok b post → TryBooksGoal d oPtr qOff slotIdx s0 post b
+    m s = .ok b post → TryBooksGoal d oPtr qOff slotIdx curSlot s0 post b
 
-private theorem BooksPost.pure_false {d oPtr qOff slotIdx : Ptr} {s0 : SvmState} {sp : Nat} :
-    BooksPost d oPtr qOff slotIdx s0 sp (pure false) :=
+private theorem BooksPost.pure_false {d oPtr qOff slotIdx curSlot : Ptr} {s0 : SvmState} {sp : Nat} :
+    BooksPost d oPtr qOff slotIdx curSlot s0 sp (pure false) :=
   fun _ _ _ hGe _ _ h => pure_false_books hGe h
 
-private theorem BooksPost.ite {c : Prop} [Decidable c] {d oPtr qOff slotIdx : Ptr} {s0 : SvmState}
+private theorem BooksPost.ite {c : Prop} [Decidable c] {d oPtr qOff slotIdx curSlot : Ptr} {s0 : SvmState}
     {sp : Nat} {a b : SolanaM Bool}
-    (ha : c → BooksPost d oPtr qOff slotIdx s0 sp a)
-    (hb : ¬ c → BooksPost d oPtr qOff slotIdx s0 sp b) :
-    BooksPost d oPtr qOff slotIdx s0 sp (if c then a else b) := by
+    (ha : c → BooksPost d oPtr qOff slotIdx curSlot s0 sp a)
+    (hb : ¬ c → BooksPost d oPtr qOff slotIdx curSlot s0 sp b) :
+    BooksPost d oPtr qOff slotIdx curSlot s0 sp (if c then a else b) := by
   intro s post r hGe hLo hHi h
   split at h
   · exact ha (by assumption) s post r hGe hLo hHi h
   · exact hb (by assumption) s post r hGe hLo hHi h
 
-private theorem BooksPost.bind_loadU8 {d oPtr qOff slotIdx : Ptr} {s0 : SvmState} {sp : Nat}
+private theorem BooksPost.bind_loadU8 {d oPtr qOff slotIdx curSlot : Ptr} {s0 : SvmState} {sp : Nat}
     {p off : Ptr} {f : UInt8 → SolanaM Bool}
-    (hf : ∀ v, BooksPost d oPtr qOff slotIdx s0 sp (f v)) :
-    BooksPost d oPtr qOff slotIdx s0 sp (loadU8 p off >>= f) := by
+    (hf : ∀ v, BooksPost d oPtr qOff slotIdx curSlot s0 sp (f v)) :
+    BooksPost d oPtr qOff slotIdx curSlot s0 sp (loadU8 p off >>= f) := by
   intro s post r hGe hLo hHi h
   obtain ⟨v, mid, h1, h2⟩ := step_bind h
   cases h1
   exact hf _ s post r hGe hLo hHi h2
 
-private theorem BooksPost.bind_loadU64 {d oPtr qOff slotIdx : Ptr} {s0 : SvmState} {sp : Nat}
+private theorem BooksPost.bind_loadU64 {d oPtr qOff slotIdx curSlot : Ptr} {s0 : SvmState} {sp : Nat}
     {p off : Ptr} {f : UInt64 → SolanaM Bool}
-    (hf : ∀ v, BooksPost d oPtr qOff slotIdx s0 sp (f v)) :
-    BooksPost d oPtr qOff slotIdx s0 sp (loadU64 p off >>= f) := by
+    (hf : ∀ v, BooksPost d oPtr qOff slotIdx curSlot s0 sp (f v)) :
+    BooksPost d oPtr qOff slotIdx curSlot s0 sp (loadU64 p off >>= f) := by
   intro s post r hGe hLo hHi h
   obtain ⟨v, mid, h1, h2⟩ := step_bind h
   cases h1
   exact hf _ s post r hGe hLo hHi h2
 
-private theorem BooksPost.bind_mulDivCeil {d oPtr qOff slotIdx : Ptr} {s0 : SvmState} {sp : Nat}
+private theorem BooksPost.bind_mulDivCeil {d oPtr qOff slotIdx curSlot : Ptr} {s0 : SvmState} {sp : Nat}
     {a b c : UInt64} {f : UInt64 → SolanaM Bool}
-    (hf : ∀ q, BooksPost d oPtr qOff slotIdx s0 sp (f q)) :
-    BooksPost d oPtr qOff slotIdx s0 (sp + 8) (Math.mulDiv64Ceil a b c >>= f) := by
+    (hf : ∀ q, q.toNat = (a.toNat * b.toNat + c.toNat - 1) / c.toNat →
+      BooksPost d oPtr qOff slotIdx curSlot s0 sp (f q)) :
+    BooksPost d oPtr qOff slotIdx curSlot s0 (sp + 8) (Math.mulDiv64Ceil a b c >>= f) := by
   intro s post r hGe hLo hHi h
   obtain ⟨q, mid, h1, h2⟩ := step_bind h
   obtain ⟨hGe1, hHi1, hLo1⟩ := act_mulDivCeil_memGe (by omega) hHi h1
-  exact hf q mid post r (hGe.trans hGe1) (by omega) hHi1 h2
+  have hSpec := Math.mulDiv64Ceil_ok_spec a b c q s mid (by omega) h1
+  exact hf q hSpec.2.1 mid post r (hGe.trans hGe1) (by omega) hHi1 h2
 
-private theorem BooksPost.bind_trig {d oPtr qOff slotIdx : Ptr} {s0 : SvmState} {sp : Nat}
+private theorem BooksPost.bind_trig {d oPtr qOff slotIdx curSlot : Ptr} {s0 : SvmState} {sp : Nat}
     {mkBuy : Bool} {markP maxDelta limitP slip : UInt64} {f : UInt64 → SolanaM Bool}
     (hf : ∀ ep, (ep ≠ 0 → limitP ≠ 0 →
       (mkBuy = true → ep ≤ limitP) ∧ (mkBuy = false → limitP ≤ ep)) →
-      BooksPost d oPtr qOff slotIdx s0 sp (f ep)) :
-    BooksPost d oPtr qOff slotIdx s0 (sp + 8)
+      BooksPost d oPtr qOff slotIdx curSlot s0 sp (f ep)) :
+    BooksPost d oPtr qOff slotIdx curSlot s0 (sp + 8)
       (computeTriggerExecPrice mkBuy markP maxDelta limitP slip >>= f) := by
   intro s post r hGe hLo hHi h
   obtain ⟨ep, mid, h1, h2⟩ := step_bind h
@@ -790,9 +934,9 @@ private theorem BooksPost.bind_trig {d oPtr qOff slotIdx : Ptr} {s0 : SvmState} 
   have hSt1 := hSt.1
   exact hf ep hML mid post r (hGe.trans hGe1) (by omega) (Nat.le_trans hSt.2 hHi) h2
 
-private theorem BooksPost.mono {d oPtr qOff slotIdx : Ptr} {s0 : SvmState} {sp1 sp2 : Nat}
-    {m : SolanaM Bool} (hle : sp1 ≤ sp2) (h : BooksPost d oPtr qOff slotIdx s0 sp1 m) :
-    BooksPost d oPtr qOff slotIdx s0 sp2 m :=
+private theorem BooksPost.mono {d oPtr qOff slotIdx curSlot : Ptr} {s0 : SvmState} {sp1 sp2 : Nat}
+    {m : SolanaM Bool} (hle : sp1 ≤ sp2) (h : BooksPost d oPtr qOff slotIdx curSlot s0 sp1 m) :
+    BooksPost d oPtr qOff slotIdx curSlot s0 sp2 m :=
   fun s post r hGe hLo hHi hm => h s post r hGe (Nat.le_trans hle hLo) hHi hm
 
 private theorem tryFill_post_tail
@@ -800,18 +944,56 @@ private theorem tryFill_post_tail
     {mode side : UInt8} {s0 : SvmState} {sp : Nat}
     (hd : d.toNat + 896 < 2 ^ 64) (hAcc : ACC_MEM_LO.toNat ≤ d.toNat) (hs8 : slotIdx.toNat < 8)
     (hQlo : 16 ≤ qOff.toNat) (hQhi : qOff.toNat + 16 ≤ 144)
+    (hModeEq : mode = s0.readU8 oPtr)
+    (hTakerLimEq : takerLim = s0.readU64 (oPtr + 24))
+    (hMarkPEq : markP = s0.readU64 (oPtr + 32))
+    (hMaxDeltaEq : maxDelta.toNat =
+      (s0.readU64 (oPtr + 32)).toNat * (s0.readU64 (oPtr + 40)).toNat / BPS_DEN.toNat)
     (hAct : s0.readU8 (orderPtrAt d slotIdx + OrdOff.active) ≠ 0)
+    (hRemPos : 0 < s0.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty))
     (hMid : s0.readU64 (orderPtrAt d slotIdx + OrdOff.marketId) = s0.readU64 (oPtr + 8))
     (hSide : ((s0.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) != 0) =
       !((s0.readU8 oPtr != 1 && s0.readU8 (oPtr + 1) != 0) ||
         (s0.readU8 oPtr == 1 && s0.readU8 (oPtr + 1) == 0))))
-    (hCapLe : capQty ≤ s0.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty))
+    (hExp : s0.readU64 (orderPtrAt d slotIdx + OrdOff.expirySlot) = 0 ∨
+      curSlot ≤ s0.readU64 (orderPtrAt d slotIdx + OrdOff.expirySlot))
+    (hRo : (s0.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.reduceOnly) ≠ 0 →
+      s0.readU8 oPtr = 1)
+    (hPR : (s0.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.pauseOnRamp) ≠ 0 →
+      (s0.readU8 (oPtr + 2) &&& 3) = 0)
+    (hPO : (s0.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.postOnly) ≠ 0 →
+      s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≠ 0 ∧
+      (s0.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) ≠ 0 →
+        s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≤ s0.readU64 (oPtr + 32)) ∧
+      (s0.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) = 0 →
+        s0.readU64 (oPtr + 32) ≤ s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice)))
+    (hOtypeInfo :
+      capQty ≤ s0.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty) ∧
+      s0.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) ≤ OrdType.twap ∧
+      (s0.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.limit →
+        s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≠ 0) ∧
+      (s0.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.trailingStop →
+        0 < s0.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) ∧
+        0 < s0.readU64 (orderPtrAt d slotIdx + OrdOff.paramA)) ∧
+      (s0.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.twap →
+        0 < s0.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) ∧
+        capQty = (if s0.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) <
+            s0.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty)
+          then s0.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice)
+          else s0.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty))) ∧
+      (s0.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) ≠ OrdType.twap →
+        capQty = s0.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty)) ∧
+      ((s0.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.stopLoss ∨
+        s0.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.takeProfit ∨
+        s0.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.trailingStop) →
+        (s0.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0 ∨
+        OrderTriggerFiredSvm s0 (orderPtrAt d slotIdx) (s0.readU64 (oPtr + 32))))
     (hML : execP ≠ 0 → s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≠ 0 →
       (s0.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) ≠ 0 →
         execP ≤ s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice)) ∧
       (s0.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) = 0 →
         s0.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≤ execP)) :
-    BooksPost d oPtr qOff slotIdx s0 sp
+    BooksPost d oPtr qOff slotIdx curSlot s0 sp
       (if (execP == 0 || decide (execP > MAX_PRICE)) = true then pure false
        else
          let diff := if execP ≥ markP then execP - markP else markP - execP
@@ -842,8 +1024,36 @@ private theorem tryFill_post_tail
     apply BooksPost.ite
     · intro _
       exact BooksPost.pure_false
-    · intro _
-      have hLim : BooksPost d oPtr qOff slotIdx s0 sp
+    · intro hBandNotFail
+      have hBand :
+          (((s0.readU8 oPtr == 1 || s0.readU8 oPtr == 4) && s0.readU64 (oPtr + 24) != 0) = false →
+            execP.toNat - (s0.readU64 (oPtr + 32)).toNat ≤
+              (s0.readU64 (oPtr + 32)).toNat * (s0.readU64 (oPtr + 40)).toNat / BPS_DEN.toNat ∧
+            (s0.readU64 (oPtr + 32)).toNat - execP.toNat ≤
+              (s0.readU64 (oPtr + 32)).toNat * (s0.readU64 (oPtr + 40)).toNat / BPS_DEN.toNat) := by
+        intro hAllowF
+        rw [← hModeEq, ← hTakerLimEq] at hAllowF
+        have hNotGt : ¬ (if execP ≥ markP then execP - markP else markP - execP) > maxDelta := by
+          intro hGt
+          exact hBandNotFail (by simp [hAllowF, hGt])
+        have hLe : (if execP ≥ markP then execP - markP else markP - execP) ≤ maxDelta :=
+          UInt64.not_lt.mp hNotGt
+        have hLeN := UInt64.le_iff_toNat_le.mp hLe
+        rw [hMaxDeltaEq] at hLeN
+        rw [← hMarkPEq] at hLeN ⊢
+        by_cases hGe : execP ≥ markP
+        · rw [ite_eq_left hGe] at hLeN
+          have hGeN : markP.toNat ≤ execP.toNat := UInt64.le_iff_toNat_le.mp hGe
+          have hSub : (execP - markP).toNat = execP.toNat - markP.toNat := UInt64.toNat_sub_of_le execP markP hGe
+          rw [hSub] at hLeN
+          omega
+        · rw [ite_eq_right hGe] at hLeN
+          have hLt : execP ≤ markP := UInt64.le_of_lt (UInt64.not_le.mp hGe)
+          have hLtN : execP.toNat ≤ markP.toNat := UInt64.le_iff_toNat_le.mp hLt
+          have hSub : (markP - execP).toNat = markP.toNat - execP.toNat := UInt64.toNat_sub_of_le markP execP hLt
+          rw [hSub] at hLeN
+          omega
+      have hLim : BooksPost d oPtr qOff slotIdx curSlot s0 sp
           (if ((s0.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.fillOrKill) != 0 &&
                decide (maxQty < capQty)) = true then pure false
            else
@@ -856,7 +1066,7 @@ private theorem tryFill_post_tail
         apply BooksPost.ite
         · intro _
           exact BooksPost.pure_false
-        · intro _
+        · intro hFokNotFail
           apply BooksPost.ite
           · intro _
             exact BooksPost.pure_false
@@ -867,8 +1077,33 @@ private theorem tryFill_post_tail
               · rename_i h
                 exact UInt64.le_of_lt h
               · exact UInt64.le_refl _
+            obtain ⟨hCapLe, hOtLe, hLimPr, hTrPr, hTwPr, hNonTwEq, hTrig⟩ := hOtypeInfo
+            have hGates : TryGateBounds d oPtr slotIdx curSlot execP
+                (if maxQty < capQty then maxQty else capQty) s0 := by
+              refine ⟨hExp, hRo, hPR, hPO, hOtLe, hLimPr, hTrPr, ?_, hTrig, hBand, ?_⟩
+              · intro hTw
+                obtain ⟨hPos, hCapTw⟩ := hTwPr hTw
+                refine ⟨hPos, UInt64.le_trans hFillLeCap ?_⟩
+                rw [hCapTw]
+                split
+                · exact UInt64.le_refl _
+                · rename_i hNlt
+                  exact UInt64.not_lt.mp hNlt
+              · intro hFok
+                have hNotLt : ¬ maxQty < capQty := by
+                  intro hLt
+                  exact hFokNotFail (by simp [bne_iff_ne.mpr hFok, hLt])
+                have hFillEqCap : (if maxQty < capQty then maxQty else capQty) = capQty :=
+                  ite_eq_right hNotLt
+                rw [hFillEqCap]
+                refine ⟨fun hNeTw => hNonTwEq hNeTw, fun hTw => ?_⟩
+                have hCapTw := (hTwPr hTw).2
+                rw [hCapTw]
+                split
+                · exact Or.inl rfl
+                · exact Or.inr rfl
             exact commit_full_tail hd hAcc hs8 hQlo hQhi hGe hAct hMid hSide
-              (UInt64.le_trans hFillLeCap hCapLe) (hML hENe0) hRun
+              (UInt64.le_trans hFillLeCap hCapLe) (hML hENe0) hGates hRemPos hRun
       apply BooksPost.ite
       · intro _
         apply BooksPost.ite
@@ -886,8 +1121,8 @@ private theorem tryFill_post_tail
 open Lean Meta Elab Tactic in
 local elab "books_inline" : tactic => withMainContext do
   let g ← getMainGoal
-  let tgt ← instantiateMVars (← g.getType)
-  unless tgt.isAppOfArity ``BooksPost 7 do throwError "books_inline: not a `BooksPost` goal"
+  let tgt := (← instantiateMVars (← g.getType)).consumeMData
+  unless tgt.isAppOfArity ``BooksPost 8 do throwError "books_inline: not a `BooksPost` goal: {tgt}"
   let e := tgt.appArg!.consumeMData
   if let .letE _ _ v b _ := e then
     replaceMainGoal [← g.replaceTargetDefEq (mkApp tgt.appFn! (b.instantiate1 v))]
@@ -902,7 +1137,7 @@ open Lean Meta Elab Tactic in
 local elab "books_let" : tactic => withMainContext do
   let g ← getMainGoal
   let tgt ← instantiateMVars (← g.getType)
-  unless tgt.isAppOfArity ``BooksPost 7 do throwError "books_let: not a `BooksPost` goal"
+  unless tgt.isAppOfArity ``BooksPost 8 do throwError "books_let: not a `BooksPost` goal"
   let e := tgt.appArg!.consumeMData
   let withProg (x : Expr) : Expr := mkApp tgt.appFn! x
   let (n, ty, v, b) ←
@@ -927,19 +1162,42 @@ open Lean Elab Tactic in
 local elab "books_call" : tactic => withMainContext do
   let tgt ← instantiateMVars (← (← getMainGoal).getType)
   let jp := tgt.appArg!.getAppFn
-  unless tgt.isAppOfArity ``BooksPost 7 && jp.isFVar do throwError "books_call: not a join-point call"
+  unless tgt.isAppOfArity ``BooksPost 8 && jp.isFVar do throwError "books_call: not a join-point call"
   for d in ← getLCtx do
     let body := d.type.getForallBody
-    if body.isAppOfArity ``BooksPost 7 && body.appArg!.getAppFn == jp then
+    if body.isAppOfArity ``BooksPost 8 && body.appArg!.getAppFn == jp then
       evalTactic (← `(tactic| with_reducible exact $(mkIdent d.userName) ..))
       return
   throwError "books_call: no BooksPost hypothesis for this join point"
 
 open Lean Meta Elab Tactic in
+local elab "books_let_guard " pStx:term : tactic => withMainContext do
+  let g ← getMainGoal
+  let tgt ← instantiateMVars (← g.getType)
+  unless tgt.isAppOfArity ``BooksPost 8 do throwError "books_let_guard: not a `BooksPost` goal"
+  let e := tgt.appArg!.consumeMData
+  let (n, ty, v, b) ←
+    if let .letE n ty v b _ := e then pure (n, ty, v, b)
+    else if e.isAppOfArity ``letFun 4 then
+      let .lam n ty b _ := e.getArg! 3 | throwError "books_let_guard: letFun body not lam"
+      pure (n, ty, e.getArg! 2, b)
+    else throwError "books_let_guard: no leading binding in {e}"
+  let withProg (x : Expr) : Expr := mkApp tgt.appFn! x
+  let pExpr ← elabTerm pStx (some (mkSort Level.zero))
+  let spec (jp : Expr) : MetaM Expr := forallTelescope ty fun xs _ => do
+    mkForallFVars xs (← mkArrow pExpr (withProg (mkAppN jp xs).headBeta))
+  let hv ← mkFreshExprSyntheticOpaqueMVar (← spec v)
+  let hbTy ← withLocalDeclD n ty fun jp => do
+    withLocalDeclD `hjp (← spec jp) fun h => mkForallFVars #[jp, h] (withProg (b.instantiate1 jp))
+  let hb ← mkFreshExprSyntheticOpaqueMVar hbTy
+  g.assign (mkApp2 (← mkAppM ``id #[hb]) v hv)
+  replaceMainGoal [hv.mvarId!, hb.mvarId!]
+
+open Lean Meta Elab Tactic in
 local elab "books_let_otype " capStx:term ", " mlStx:term : tactic => withMainContext do
   let g ← getMainGoal
   let tgt ← instantiateMVars (← g.getType)
-  unless tgt.isAppOfArity ``BooksPost 7 do throwError "books_let_otype: not a `BooksPost` goal"
+  unless tgt.isAppOfArity ``BooksPost 8 do throwError "books_let_otype: not a `BooksPost` goal"
   let e := tgt.appArg!.consumeMData
   let (n, ty, v, b) ←
     if let .letE n ty v b _ := e then pure (n, ty, v, b)
@@ -965,31 +1223,33 @@ local elab "books_let_otype " capStx:term ", " mlStx:term : tactic => withMainCo
   g.assign (mkApp2 (← mkAppM ``id #[hb]) v hv)
   replaceMainGoal [hv.mvarId!, hb.mvarId!]
 
-private theorem BooksPost.bind_mulDiv {d oPtr qOff slotIdx : Ptr} {s0 : SvmState} {sp : Nat}
+private theorem BooksPost.bind_mulDiv {d oPtr qOff slotIdx curSlot : Ptr} {s0 : SvmState} {sp : Nat}
     {a b c : UInt64} {f : UInt64 → SolanaM Bool}
-    (hf : ∀ q, BooksPost d oPtr qOff slotIdx s0 sp (f q)) :
-    BooksPost d oPtr qOff slotIdx s0 (sp + 8) (Math.mulDiv64 a b c >>= f) := by
+    (hf : ∀ q, q.toNat = a.toNat * b.toNat / c.toNat →
+      BooksPost d oPtr qOff slotIdx curSlot s0 sp (f q)) :
+    BooksPost d oPtr qOff slotIdx curSlot s0 (sp + 8) (Math.mulDiv64 a b c >>= f) := by
   intro s post r hGe hLo hHi h
   obtain ⟨q, mid, h1, h2⟩ := step_bind h
   obtain ⟨hGe1, hHi1, hLo1⟩ := act_mulDiv_memGe (by omega) hHi h1
-  exact hf q mid post r (hGe.trans hGe1) (by omega) hHi1 h2
+  have hSpec := (Math.mulDiv64_ok_iff ..).mp h1
+  exact hf q hSpec.2.1 mid post r (hGe.trans hGe1) (by omega) hHi1 h2
 
-private theorem BooksPost.bind_loadU8_s0 {d oPtr qOff slotIdx : Ptr} {s0 : SvmState} {sp : Nat}
+private theorem BooksPost.bind_loadU8_s0 {d oPtr qOff slotIdx curSlot : Ptr} {s0 : SvmState} {sp : Nat}
     {p off : Ptr} {f : UInt8 → SolanaM Bool}
     (hp : STACK_MEM_HI.toNat ≤ (p + off).toNat)
-    (hf : BooksPost d oPtr qOff slotIdx s0 sp (f (s0.readU8 (p + off)))) :
-    BooksPost d oPtr qOff slotIdx s0 sp (loadU8 p off >>= f) := by
+    (hf : BooksPost d oPtr qOff slotIdx curSlot s0 sp (f (s0.readU8 (p + off)))) :
+    BooksPost d oPtr qOff slotIdx curSlot s0 sp (loadU8 p off >>= f) := by
   intro s post r hGe hLo hHi h
   obtain ⟨v, mid, h1, h2⟩ := step_bind h
   cases h1
   rw [hGe.readU8 hp] at h2
   exact hf s post r hGe hLo hHi h2
 
-private theorem BooksPost.bind_loadU64_s0 {d oPtr qOff slotIdx : Ptr} {s0 : SvmState} {sp : Nat}
+private theorem BooksPost.bind_loadU64_s0 {d oPtr qOff slotIdx curSlot : Ptr} {s0 : SvmState} {sp : Nat}
     {p off : Ptr} {f : UInt64 → SolanaM Bool}
     (hp : STACK_MEM_HI.toNat ≤ (p + off).toNat) (hNW : (p + off).toNat + 8 ≤ 2 ^ 64)
-    (hf : BooksPost d oPtr qOff slotIdx s0 sp (f (s0.readU64 (p + off)))) :
-    BooksPost d oPtr qOff slotIdx s0 sp (loadU64 p off >>= f) := by
+    (hf : BooksPost d oPtr qOff slotIdx curSlot s0 sp (f (s0.readU64 (p + off)))) :
+    BooksPost d oPtr qOff slotIdx curSlot s0 sp (loadU64 p off >>= f) := by
   intro s post r hGe hLo hHi h
   obtain ⟨v, mid, h1, h2⟩ := step_bind h
   cases h1
@@ -1004,7 +1264,7 @@ theorem tryFillOrderSlot_books {d oPtr : Ptr} {qOff slotIdx curSlot : UInt64}
     (hQlo : 16 ≤ qOff.toNat) (hQhi : qOff.toNat + 16 ≤ 144)
     (hLo : 24 ≤ s.stackSp.toNat) (hHi : s.stackSp.toNat ≤ STACK_MEM_HI.toNat)
     (hRun : tryFillOrderSlot d oPtr qOff slotIdx curSlot s = .ok matched post) :
-    TryBooksGoal d oPtr qOff slotIdx s post matched := by
+    TryBooksGoal d oPtr qOff slotIdx curSlot s post matched := by
   have hStack : STACK_MEM_HI.toNat < ACC_MEM_LO.toNat := by decide
   have hP := orderPtrAt_toNat hd hs8
   have hOpOff : ∀ (o : UInt64) (w : Nat), o.toNat + w ≤ 80 →
@@ -1015,7 +1275,7 @@ theorem tryFillOrderSlot_books {d oPtr : Ptr} {qOff slotIdx curSlot : UInt64}
     omega
   unfold tryFillOrderSlot at hRun
   have hFalse (h : (pure false : SolanaM Bool) s = .ok matched post) :=
-    pure_false_books (d := d) (oPtr := oPtr) (qOff := qOff) (slotIdx := slotIdx) (MemGeEq.refl s) h
+    pure_false_books (d := d) (oPtr := oPtr) (qOff := qOff) (slotIdx := slotIdx) (curSlot := curSlot) (MemGeEq.refl s) h
   obtain ⟨_, _, hL, hRun⟩ := step_bind hRun
   cases hL
   by_cases hAct0 : (s.readU8 (orderPtrAt d slotIdx + OrdOff.active) == 0) = true
@@ -1039,6 +1299,10 @@ theorem tryFillOrderSlot_books {d oPtr : Ptr} {qOff slotIdx curSlot : UInt64}
   · rw [ite_eq_left hRem0] at hRun
     exact hFalse hRun
   rw [ite_eq_right hRem0] at hRun
+  have hRemPos : 0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty) := by
+    have hNe : s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty) ≠ 0 :=
+      fun e => hRem0 (beq_iff_eq.mpr e)
+    exact UInt64.lt_iff_toNat_lt.mpr (Nat.pos_of_ne_zero (fun e => hNe (UInt64.toNat_inj.mp e)))
   obtain ⟨_, _, hL, hRun⟩ := step_bind hRun
   cases hL
   by_cases hExp : (s.readU64 (orderPtrAt d slotIdx + OrdOff.expirySlot) != 0 &&
@@ -1046,6 +1310,12 @@ theorem tryFillOrderSlot_books {d oPtr : Ptr} {qOff slotIdx curSlot : UInt64}
   · rw [ite_eq_left hExp] at hRun
     exact hFalse hRun
   rw [ite_eq_right hExp] at hRun
+  have hExpOk : s.readU64 (orderPtrAt d slotIdx + OrdOff.expirySlot) = 0 ∨
+      curSlot ≤ s.readU64 (orderPtrAt d slotIdx + OrdOff.expirySlot) := by
+    by_cases h0 : s.readU64 (orderPtrAt d slotIdx + OrdOff.expirySlot) = 0
+    · exact Or.inl h0
+    · right
+      exact UInt64.not_lt.mp fun hGt => hExp (by simp [bne_iff_ne.mpr h0, hGt])
   obtain ⟨_, _, hL, hRun⟩ := step_bind hRun
   cases hL
   obtain ⟨_, _, hL, hRun⟩ := step_bind hRun
@@ -1080,6 +1350,12 @@ theorem tryFillOrderSlot_books {d oPtr : Ptr} {qOff slotIdx curSlot : UInt64}
   · rw [ite_eq_left hRo] at hRun
     exact hFalse hRun
   rw [ite_eq_right hRo] at hRun
+  have hRoOk : (s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.reduceOnly) ≠ 0 →
+      s.readU8 oPtr = 1 := by
+    intro hNe
+    have hZ : oPtr + 0 = oPtr := UInt64.add_zero oPtr
+    rw [hZ] at hRo
+    exact Classical.byContradiction fun hM => hRo (by simp [bne_iff_ne.mpr hNe, bne_iff_ne.mpr hM])
   obtain ⟨_, _, hL, hRun⟩ := step_bind hRun
   cases hL
   by_cases hPR : ((s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.pauseOnRamp) != 0 &&
@@ -1087,7 +1363,11 @@ theorem tryFillOrderSlot_books {d oPtr : Ptr} {qOff slotIdx curSlot : UInt64}
   · rw [ite_eq_left hPR] at hRun
     exact hFalse hRun
   rw [ite_eq_right hPR] at hRun
-  suffices hBP : BooksPost d oPtr qOff slotIdx s 24 _ from
+  have hPROk : (s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.pauseOnRamp) ≠ 0 →
+      (s.readU8 (oPtr + 2) &&& 3) = 0 := by
+    intro hNe
+    exact Classical.byContradiction fun hR => hPR (by simp [bne_iff_ne.mpr hNe, bne_iff_ne.mpr hR])
+  suffices hBP : BooksPost d oPtr qOff slotIdx curSlot s 24 _ from
     hBP s post matched (MemGeEq.refl s) hLo hHi hRun
   apply BooksPost.bind_loadU8_s0 (hOpOff OrdOff.orderType 1 (by decide)).1
   apply BooksPost.bind_loadU64_s0 (hOpOff OrdOff.limitPrice 8 (by decide)).1
@@ -1097,112 +1377,247 @@ theorem tryFillOrderSlot_books {d oPtr : Ptr} {qOff slotIdx curSlot : UInt64}
   apply BooksPost.bind_loadU64_s0 (hOpOff OrdOff.paramA 8 (by decide)).1
     (hOpOff OrdOff.paramA 8 (by decide)).2
   apply BooksPost.bind_mulDiv (sp := 16)
-  intro maxDelta
+  intro maxDelta hMaxDeltaEq
   -- Join point 1: `isPostOnly`
-  books_let
-  · intro _
+  books_let_guard
+    ((s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.postOnly) ≠ 0 →
+      s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≠ 0 ∧
+      (s.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) ≠ 0 →
+        s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≤ s.readU64 (oPtr + 32)) ∧
+      (s.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) = 0 →
+        s.readU64 (oPtr + 32) ≤ s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice)))
+  · intro _ hPOOk
     books_inline
     books_inline
     -- Join point 2: post-5-otype commit tail
     books_let_otype
-      (fun capQty : UInt64 => capQty ≤ s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty)),
+      (fun capQty : UInt64 =>
+        capQty ≤ s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty) ∧
+        s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) ≤ OrdType.twap ∧
+        (s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.limit →
+          s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≠ 0) ∧
+        (s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.trailingStop →
+          0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) ∧
+          0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.paramA)) ∧
+        (s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.twap →
+          0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) ∧
+          capQty = (if s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) <
+              s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty)
+            then s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice)
+            else s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty))) ∧
+        (s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) ≠ OrdType.twap →
+          capQty = s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty)) ∧
+        ((s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.stopLoss ∨
+          s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.takeProfit ∨
+          s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.trailingStop) →
+          (s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0 ∨
+          OrderTriggerFiredSvm s (orderPtrAt d slotIdx) (s.readU64 (oPtr + 32)))),
       (fun execP : UInt64 =>
         execP ≠ 0 → s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≠ 0 →
           (s.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) ≠ 0 →
             execP ≤ s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice)) ∧
           (s.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) = 0 →
             s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≤ execP))
-    · intro _ execP capQty hCapLe hML
-      exact tryFill_post_tail hd hAcc hs8 hQlo hQhi hAct hMid hSide hCapLe hML
+    · intro _ execP capQty hOtypeInfo hML
+      exact tryFill_post_tail hd hAcc hs8 hQlo hQhi (by simp [UInt64.add_zero]) rfl rfl
+        hMaxDeltaEq hAct hRemPos hMid hSide hExpOk hRoOk hPROk hPOOk hOtypeInfo hML
     · intro jp hjp
       have hTrigCall : ∀ {slip cap : UInt64},
-          cap ≤ s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty) →
-          BooksPost d oPtr qOff slotIdx s 16
+          (cap ≤ s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty) ∧
+           s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) ≤ OrdType.twap ∧
+           (s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.limit →
+             s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≠ 0) ∧
+           (s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.trailingStop →
+             0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) ∧
+             0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.paramA)) ∧
+           (s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.twap →
+             0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) ∧
+             cap = (if s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) <
+                 s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty)
+               then s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice)
+               else s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty))) ∧
+           (s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) ≠ OrdType.twap →
+             cap = s.readU64 (orderPtrAt d slotIdx + OrdOff.remainingQty)) ∧
+           ((s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.stopLoss ∨
+             s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.takeProfit ∨
+             s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.trailingStop) →
+             (s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0 ∨
+             OrderTriggerFiredSvm s (orderPtrAt d slotIdx) (s.readU64 (oPtr + 32)))) →
+          BooksPost d oPtr qOff slotIdx curSlot s 16
             (computeTriggerExecPrice (s.readU8 (orderPtrAt d slotIdx + OrdOff.makerIsBuy) != 0)
               (s.readU64 (oPtr + 32)) maxDelta (s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice)) slip >>=
               fun ep =>
                 have execP : UInt64 := ep
                 jp () execP cap) := by
-        intro slip cap hCap
+        intro slip cap hInfo
         apply BooksPost.mono (by decide : 8 ≤ 16)
         apply BooksPost.bind_trig (sp := 0)
         intro ep hML
-        refine hjp () ep cap hCap fun hPos hLim => ?_
+        refine hjp () ep cap hInfo fun hPos hLim => ?_
         have ⟨h1, h2⟩ := hML hPos hLim
         exact ⟨fun hNe => h1 (bne_iff_ne.mpr hNe), fun hEq => h2 (by simp [hEq])⟩
       apply BooksPost.ite
-      · intro _
+      · intro hOtLim
+        have hOtEq : s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.limit := beq_iff_eq.mp hOtLim
         apply BooksPost.ite
         · intro _
           exact BooksPost.pure_false
-        · intro _
+        · intro hLim0
+          have hLimNe : s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≠ 0 :=
+            fun e => hLim0 (beq_iff_eq.mpr e)
           books_inline
-          refine BooksPost.mono (by decide : 0 ≤ 16) (hjp () _ _ (UInt64.le_refl _) (fun _ _ => ?_))
-          split
+          refine BooksPost.mono (by decide : 0 ≤ 16) (hjp () _ _ ?_ (fun _ _ => ?_))
+          · refine ⟨UInt64.le_refl _, by rw [hOtEq]; decide, fun _ => hLimNe,
+              fun h => absurd (hOtEq.symm.trans h) (by decide),
+              fun h => absurd (hOtEq.symm.trans h) (by decide),
+              fun _ => rfl, fun h => ?_⟩
+            rcases h with h | h | h <;> exact absurd (hOtEq.symm.trans h) (by decide)
           · split
-            · rename_i hBuy
-              constructor
-              · intro _
-                split
-                · rename_i hLt
-                  exact UInt64.le_of_lt hLt
-                · exact UInt64.le_refl _
-              · intro h0
-                simp [h0] at hBuy
-            · rename_i hSell
-              constructor
-              · intro hNe
-                exact absurd (bne_iff_ne.mpr hNe) hSell
-              · intro _
-                split
-                · rename_i hGt
-                  exact UInt64.le_of_lt hGt
-                · exact UInt64.le_refl _
-          · exact ⟨fun _ => UInt64.le_refl _, fun _ => UInt64.le_refl _⟩
+            · split
+              · rename_i hBuy
+                constructor
+                · intro _
+                  split
+                  · rename_i hLt
+                    exact UInt64.le_of_lt hLt
+                  · exact UInt64.le_refl _
+                · intro h0
+                  simp [h0] at hBuy
+              · rename_i hSell
+                constructor
+                · intro hNe
+                  exact absurd (bne_iff_ne.mpr hNe) hSell
+                · intro _
+                  split
+                  · rename_i hGt
+                    exact UInt64.le_of_lt hGt
+                  · exact UInt64.le_refl _
+            · exact ⟨fun _ => UInt64.le_refl _, fun _ => UInt64.le_refl _⟩
       · intro _
         apply BooksPost.ite
-        · intro _
+        · intro hOtSL
+          have hOtEq : s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.stopLoss := beq_iff_eq.mp hOtSL
           books_inline
           apply BooksPost.ite
           · intro _
             exact BooksPost.pure_false
-          · intro _
-            exact hTrigCall (UInt64.le_refl _)
+          · intro hNotFire
+            apply hTrigCall
+            refine ⟨UInt64.le_refl _, by rw [hOtEq]; decide,
+              fun h => absurd (hOtEq.symm.trans h) (by decide),
+              fun h => absurd (hOtEq.symm.trans h) (by decide),
+              fun h => absurd (hOtEq.symm.trans h) (by decide),
+              fun _ => rfl, fun _ => ?_⟩
+            by_cases hTr : (s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0
+            · exact Or.inl hTr
+            · right
+              have hTr0 : (s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.triggered) = 0 :=
+                Classical.not_not.mp hTr
+              refine ⟨fun _ => ⟨fun hBuy => ?_, fun hSell => ?_⟩,
+                fun h => absurd (hOtEq.symm.trans h) (by decide),
+                fun h => absurd (hOtEq.symm.trans h) (by decide)⟩
+              · exact Classical.byContradiction fun hN =>
+                  hNotFire (by simp [hTr0, bne_iff_ne.mpr hBuy, hN])
+              · exact Classical.byContradiction fun hN =>
+                  hNotFire (by simp [hTr0, hSell, hN])
         · intro _
           apply BooksPost.ite
-          · intro _
+          · intro hOtTP
+            have hOtEq : s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.takeProfit := beq_iff_eq.mp hOtTP
             books_inline
             apply BooksPost.ite
             · intro _
               exact BooksPost.pure_false
-            · intro _
-              exact hTrigCall (UInt64.le_refl _)
+            · intro hNotFire
+              apply hTrigCall
+              refine ⟨UInt64.le_refl _, by rw [hOtEq]; decide,
+                fun h => absurd (hOtEq.symm.trans h) (by decide),
+                fun h => absurd (hOtEq.symm.trans h) (by decide),
+                fun h => absurd (hOtEq.symm.trans h) (by decide),
+                fun _ => rfl, fun _ => ?_⟩
+              by_cases hTr : (s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0
+              · exact Or.inl hTr
+              · right
+                have hTr0 : (s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.triggered) = 0 :=
+                  Classical.not_not.mp hTr
+                refine ⟨fun h => absurd (hOtEq.symm.trans h) (by decide),
+                  fun _ => ⟨fun hBuy => ?_, fun hSell => ?_⟩,
+                  fun h => absurd (hOtEq.symm.trans h) (by decide)⟩
+                · exact Classical.byContradiction fun hN =>
+                    hNotFire (by simp [hTr0, bne_iff_ne.mpr hBuy, hN])
+                · exact Classical.byContradiction fun hN =>
+                    hNotFire (by simp [hTr0, hSell, hN])
           · intro _
             apply BooksPost.ite
-            · intro _
+            · intro hOtTrail
+              have hOtEq : s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.trailingStop := beq_iff_eq.mp hOtTrail
               apply BooksPost.ite
               · intro _
                 exact BooksPost.pure_false
-              · intro _
+              · intro hTpPa
+                have hTpPos : 0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) := by
+                  have hNe : s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) ≠ 0 := fun e =>
+                    hTpPa (by simp [e])
+                  exact UInt64.lt_iff_toNat_lt.mpr (Nat.pos_of_ne_zero (fun e => hNe (UInt64.toNat_inj.mp e)))
+                have hPaPos : 0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.paramA) := by
+                  have hNe : s.readU64 (orderPtrAt d slotIdx + OrdOff.paramA) ≠ 0 := fun e =>
+                    hTpPa (by simp [e])
+                  exact UInt64.lt_iff_toNat_lt.mpr (Nat.pos_of_ne_zero (fun e => hNe (UInt64.toNat_inj.mp e)))
                 apply BooksPost.bind_mulDivCeil (sp := 8)
-                intro trailDelta
+                intro trailDelta hTrailEq
+                have hTdU64 : UInt64.ofNat (((s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice)).toNat *
+                    (s.readU64 (orderPtrAt d slotIdx + OrdOff.paramA)).toNat + BPS_DEN.toNat - 1) /
+                    BPS_DEN.toNat) = trailDelta := by
+                  rw [← hTrailEq]
+                  exact u64_ofNat_toNat_eq trailDelta
                 books_inline
                 apply BooksPost.ite
                 · intro _
                   exact BooksPost.pure_false
-                · intro _
+                · intro hNotFire
                   apply BooksPost.bind_trig (sp := 0)
                   intro ep hML
-                  refine hjp () ep _ (UInt64.le_refl _) fun hPos hLim => ?_
-                  have ⟨h1, h2⟩ := hML hPos hLim
-                  exact ⟨fun hNe => h1 (bne_iff_ne.mpr hNe), fun hEq => h2 (by simp [hEq])⟩
+                  refine hjp () ep _ ?_ fun hPos hLim => ?_
+                  · refine ⟨UInt64.le_refl _, by rw [hOtEq]; decide,
+                      fun h => absurd (hOtEq.symm.trans h) (by decide),
+                      fun _ => ⟨hTpPos, hPaPos⟩,
+                      fun h => absurd (hOtEq.symm.trans h) (by decide),
+                      fun _ => rfl, fun _ => ?_⟩
+                    by_cases hTr : (s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.triggered) ≠ 0
+                    · exact Or.inl hTr
+                    · right
+                      have hTr0 : (s.readU8 (orderPtrAt d slotIdx + OrdOff.flags) &&& OrdFlag.triggered) = 0 :=
+                        Classical.not_not.mp hTr
+                      refine ⟨fun h => absurd (hOtEq.symm.trans h) (by decide),
+                        fun h => absurd (hOtEq.symm.trans h) (by decide),
+                        fun _ => ⟨hTpPos, hPaPos, fun hBuy => ?_, fun hSell => ?_⟩⟩
+                      · rw [hTdU64]
+                        exact Classical.byContradiction fun hN =>
+                          hNotFire (by simp [hTr0, bne_iff_ne.mpr hBuy, hN])
+                      · rw [hTdU64]
+                        have hBoth : (decide (s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) > trailDelta) &&
+                            decide (s.readU64 (oPtr + 32) ≤ s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) - trailDelta)) = true :=
+                          Classical.byContradiction fun hF => by
+                            have hF' : (decide (s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) > trailDelta) &&
+                                decide (s.readU64 (oPtr + 32) ≤ s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) - trailDelta)) = false :=
+                              Bool.eq_false_iff.mpr hF
+                            exact hNotFire (by simp [hTr0, hSell, hF'])
+                        simp only [Bool.and_eq_true, decide_eq_true_eq] at hBoth
+                        exact hBoth
+                  · have ⟨h1, h2⟩ := hML hPos hLim
+                    exact ⟨fun hNe => h1 (bne_iff_ne.mpr hNe), fun hEq => h2 (by simp [hEq])⟩
             · intro _
               apply BooksPost.ite
-              · intro _
+              · intro hOtTwap
+                have hOtEq : s.readU8 (orderPtrAt d slotIdx + OrdOff.orderType) = OrdType.twap := beq_iff_eq.mp hOtTwap
                 apply BooksPost.ite
                 · intro _
                   exact BooksPost.pure_false
-                · intro _
+                · intro hTp0
+                  have hTpPos : 0 < s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) := by
+                    have hNe : s.readU64 (orderPtrAt d slotIdx + OrdOff.triggerPrice) ≠ 0 :=
+                      fun e => hTp0 (beq_iff_eq.mpr e)
+                    exact UInt64.lt_iff_toNat_lt.mpr (Nat.pos_of_ne_zero (fun e => hNe (UInt64.toNat_inj.mp e)))
                   apply BooksPost.bind_loadU64
                   intro lastSl
                   apply BooksPost.ite
@@ -1210,30 +1625,42 @@ theorem tryFillOrderSlot_books {d oPtr : Ptr} {qOff slotIdx curSlot : UInt64}
                     exact BooksPost.pure_false
                   · intro _
                     books_inline
-                    exact hTrigCall (by
+                    apply hTrigCall
+                    refine ⟨by
                       split
                       · rename_i h
                         exact UInt64.le_of_lt h
-                      · exact UInt64.le_refl _)
+                      · exact UInt64.le_refl _,
+                      by rw [hOtEq]; decide,
+                      fun h => absurd (hOtEq.symm.trans h) (by decide),
+                      fun h => absurd (hOtEq.symm.trans h) (by decide),
+                      fun _ => ⟨hTpPos, rfl⟩,
+                      fun h => absurd hOtEq h,
+                      fun h => ?_⟩
+                    rcases h with h | h | h <;> exact absurd (hOtEq.symm.trans h) (by decide)
               · intro _
                 exact BooksPost.pure_false
   · intro jp hjp
     apply BooksPost.ite
-    · intro _
+    · intro hIsPO
       apply BooksPost.ite
       · intro _
         exact BooksPost.pure_false
-      · intro _
+      · intro hLim0
+        have hLimNe : s.readU64 (orderPtrAt d slotIdx + OrdOff.limitPrice) ≠ 0 :=
+          fun e => hLim0 (beq_iff_eq.mpr e)
         apply BooksPost.ite
         · intro _
           exact BooksPost.pure_false
-        · intro _
+        · intro hBuyGt
           apply BooksPost.ite
           · intro _
             exact BooksPost.pure_false
-          · intro _
-            exact hjp ()
-    · intro _
-      exact hjp ()
+          · intro hSellLt
+            exact hjp () fun _ => ⟨hLimNe,
+              fun hBuy => UInt64.not_lt.mp fun hGt => hBuyGt (by simp [bne_iff_ne.mpr hBuy, hGt]),
+              fun hSell => UInt64.not_lt.mp fun hLt => hSellLt (by simp [hSell, hLt])⟩
+    · intro hNotPO
+      exact hjp () fun hPO => absurd (bne_iff_ne.mpr hPO) hNotPO
 
 end Percolator.Matchers.Proofs

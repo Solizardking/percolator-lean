@@ -374,10 +374,10 @@ theorem limitPlaceOrderAuthValidationAndFrame_proved : LimitPlaceOrderAuthValida
         rw [hA0]
         omega
       obtain ⟨hSig1, hWr0, hOwnP, hLen0, hMag0, hOwnM, hIx54, hSlot8, hOtype, hMidPos, hRemPos, hLimLe,
-        ⟨hPAct, hPOtype, hPFlags, hPMid, hPLim, hPRem⟩, hOut⟩ :=
+        ⟨hPAct, hPOtype, hPFlags, hPMid, hPLim, hPRem, hPMakerBuy, hPFlagsEq, hPTrig, hPExp, hPParamA⟩, hOut⟩ :=
         placeOrder_svm hParse hDisp hCtxFit
       simp only [hA0, hA1, hIxEq, hProgEq] at hSig1 hWr0 hOwnP hLen0 hMag0 hOwnM hIx54 hSlot8 hOtype
-      simp only [hA0, hIxEq] at hMidPos hRemPos hLimLe hPAct hPOtype hPFlags hPMid hPLim hPRem hOut
+      simp only [hA0, hIxEq] at hMidPos hRemPos hLimLe hPAct hPOtype hPFlags hPMid hPLim hPRem hPMakerBuy hPFlagsEq hPTrig hPExp hPParamA hOut
       rw [ixLen_toNat_of_bounds hB] at hIx54
       have hSz0 : (c.acctOrEmpty ctx.key).data.size = BookOff.size.toNat := by
         have hEq := congrArg UInt64.toNat (hInfo0.2.2.2.2.2.2.1.symm.trans hLen0)
@@ -409,11 +409,26 @@ theorem limitPlaceOrderAuthValidationAndFrame_proved : LimitPlaceOrderAuthValida
         show 30 + 8 ≤ _
         omega)
       change _ = byteArrayReadU64 ixData 30 at hU30
-      rw [hB1] at hSlot8 hPAct hPOtype hPFlags hPMid hPLim hPRem
+      have hB3 := ixByte_u64 hB (pid := pid) (off := 3) (by show 3 < _; omega)
+      change _ = byteArrayRead ixData 3 at hB3
+      have hB4 := ixByte_u64 hB (pid := pid) (off := 4) (by show 4 < _; omega)
+      change _ = byteArrayRead ixData 4 at hB4
+      have hU22 := ixU64_u64 hB (pid := pid) (off := 22) (by show 22 + 8 ≤ _; omega)
+      change _ = byteArrayReadU64 ixData 22 at hU22
+      have hU38 := ixU64_u64 hB (pid := pid) (off := 38) (by show 38 + 8 ≤ _; omega)
+      change _ = byteArrayReadU64 ixData 38 at hU38
+      have hU46 := ixU64_u64 hB (pid := pid) (off := 46) (by show 46 + 8 ≤ _; omega)
+      change _ = byteArrayReadU64 ixData 46 at hU46
+      rw [hB1] at hSlot8 hPAct hPOtype hPFlags hPMid hPLim hPRem hPMakerBuy hPFlagsEq hPTrig hPExp hPParamA
       rw [hB2] at hOtype hPOtype
+      rw [hB3] at hPMakerBuy
+      rw [hB4] at hPFlagsEq
       rw [hU6] at hMidPos hPMid
       rw [hU14] at hLimLe hPLim
+      rw [hU22] at hPTrig
       rw [hU30] at hRemPos hPRem
+      rw [hU38] at hPExp
+      rw [hU46] at hPParamA
       have h88 : (88 : UInt64).toNat = 88 := rfl
       have hD88 : (b.dataPtr 0).toNat = (b.slotPtr 0).toNat + 88 := by
         change (b.slotPtr 0 + 88).toNat = _
@@ -472,7 +487,7 @@ theorem limitPlaceOrderAuthValidationAndFrame_proved : LimitPlaceOrderAuthValida
           decide)).symm.trans hMag0,
         hIx54, hSlotNat, hOtype, hMidPos, hRemPos, hLimLe, hLook,
         ?_, hHdr.1, hHdr.2.1, hHdr.2.2.1, hHdr.2.2.2,
-        ?_, ?_, ?_, ?_, ?_, ?_,
+        ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
         fun k hNe => by
           rw [runLimitMatcher, hChain]
           exact commitTx_eq_of_slot0_data b (by decide) hLive hNd0 hFrame hNe⟩
@@ -526,6 +541,36 @@ theorem limitPlaceOrderAuthValidationAndFrame_proved : LimitPlaceOrderAuthValida
           rw [hSz00]
           omega)]
         exact (congrArg post.readU64 (hPtrOp OrdOff.remainingQty (by decide))).trans hPRem
+      · unfold readOrderSlot
+        dsimp only [BookOff.ordersBase, BookOff.orderStride, OrdOff.makerIsBuy, UInt64.reduceToNat]
+        rw [slotReadback_readU8 rb (by
+          rw [hSz00]
+          omega)]
+        exact (congrArg post.readU8 (hPtrOp OrdOff.makerIsBuy (by decide))).trans hPMakerBuy
+      · unfold readOrderSlot
+        dsimp only [BookOff.ordersBase, BookOff.orderStride, OrdOff.flags, UInt64.reduceToNat]
+        rw [slotReadback_readU8 rb (by
+          rw [hSz00]
+          omega)]
+        exact (congrArg post.readU8 (hPtrOp OrdOff.flags (by decide))).trans hPFlagsEq
+      · unfold readOrderSlot
+        dsimp only [BookOff.ordersBase, BookOff.orderStride, OrdOff.triggerPrice, UInt64.reduceToNat]
+        rw [slotReadback_readU64 rb (by
+          rw [hSz00]
+          omega)]
+        exact (congrArg post.readU64 (hPtrOp OrdOff.triggerPrice (by decide))).trans hPTrig
+      · unfold readOrderSlot
+        dsimp only [BookOff.ordersBase, BookOff.orderStride, OrdOff.expirySlot, UInt64.reduceToNat]
+        rw [slotReadback_readU64 rb (by
+          rw [hSz00]
+          omega)]
+        exact (congrArg post.readU64 (hPtrOp OrdOff.expirySlot (by decide))).trans hPExp
+      · unfold readOrderSlot
+        dsimp only [BookOff.ordersBase, BookOff.orderStride, OrdOff.paramA, UInt64.reduceToNat]
+        rw [slotReadback_readU64 rb (by
+          rw [hSz00]
+          omega)]
+        exact (congrArg post.readU64 (hPtrOp OrdOff.paramA (by decide))).trans hPParamA
 
 private theorem slot_dataPtr_noWrap {c : Chain} {ms : List TxAccMeta} {sg : List Pubkey}
     {ix : ByteArray} {pid : Pubkey} {n : Nat}
@@ -907,17 +952,122 @@ theorem limitFillCallerAuthReturnAndFrame_proved : LimitFillCallerAuthReturnAndF
             ixU64_of_bounds hB (pid := pid) (off := 32 + j * 48 + 8) (by omega)] at hMaker
         rw [hExecEq, hFillEq]
         obtain ⟨l1, l2, l3, l4, l5, l6, l7, l8⟩ := hLeg
-        obtain ⟨hm8, hMAct, hMMid, hMSide, hMFLe, hMML, hMLat⟩ := hMaker
+        obtain ⟨hm8, hMAct, hMMid, hMSide, hMFLe, hMML, hMLat, hMGate⟩ := hMaker
         have hJNat : (UInt64.ofNat j).toNat = j := u64_ofNat_small_toNat (by omega)
-        rw [hJNat] at hm8 hMAct hMMid hMSide hMFLe hMML hMLat
-        obtain ⟨sA, sO, sM, sId, sLp, sRm0, sRm', sFl'⟩ := hSlotRB (slotOf j) hm8
+        rw [hJNat] at hm8 hMAct hMMid hMSide hMFLe hMML hMLat hMGate
+        obtain ⟨sA, sO, sM, sId, sLp, sRm0, sRm', sFl', sFl0, sTp0, sEx0, sPa0, sA'⟩ := hSlotRB (slotOf j) hm8
         have hA0Eq : b.acct ⟨0, by decide⟩ = c.acctOrEmpty ctx.key := rfl
         have hCtxEq : (commitTx c (ctx :: sysvarIx :: lpPfl :: rest) sg post).acctOrEmpty
             (b.key ⟨0, by decide⟩) = ctx' := rfl
-        rw [hA0Eq] at sA sO sM sId sLp sRm0
-        rw [hCtxEq] at sRm' sFl'
+        rw [hA0Eq] at sA sO sM sId sLp sRm0 sFl0 sTp0 sEx0 sPa0
+        rw [hCtxEq] at sRm' sFl' sA'
+        have hCurSlotEq : (serializeTx c (ctx :: sysvarIx :: lpPfl :: rest) sg ixData pid).readU64
+            (afterAccsPtr ACC_MEM_LO (txAccSpecs c (ctx :: sysvarIx :: lpPfl :: rest) sg) + 8 + 16) =
+            byteArrayReadU64 ixData 16 := by
+          have h16 := ixU64_u64 hB (pid := pid) (off := 16) (by show 16 + 8 ≤ _; omega)
+          exact h16
+        unfold LegGateSvm at hMGate
+        dsimp only at hMGate
+        rw [hCurSlotEq, hIxOff, hIxStep 2 (by decide), hIxStep 24 (by decide),
+            hIxStep 32 (by decide), hIxStep 40 (by decide)] at hMGate
+        dsimp only [UInt64.reduceToNat] at hMGate
+        simp only [ixByte_of_bounds hB (pid := pid) (off := 32 + j * 48) (by omega),
+            ixByte_of_bounds hB (pid := pid) (off := 32 + j * 48 + 2) (by omega),
+            ixU64_of_bounds hB (pid := pid) (off := 32 + j * 48 + 24) (by omega),
+            ixU64_of_bounds hB (pid := pid) (off := 32 + j * 48 + 32) (by omega),
+            ixU64_of_bounds hB (pid := pid) (off := 32 + j * 48 + 40) (by omega)] at hMGate
+        obtain ⟨gExp, gRo, gPR, gPO, gOt, gLim, gTr, gTw, gTrig, gBand, gFok⟩ := hMGate
         refine ⟨l1, l2, l3, l4, l5, l6, l7, l8, hm8, ?_⟩
-        rw [sA, sO, sM, sId, sLp, sRm0, sRm', sFl']
-        exact ⟨hMAct, hMMid, hMSide, hMFLe, hMML, hMLat⟩
+        rw [sA, sO, sM, sId, sLp, sRm0, sRm', sFl', sFl0, sTp0, sEx0, sPa0, sA']
+        refine ⟨hMAct, hMMid, hMSide, hMFLe, hMML, hMLat,
+          gExp, gRo, gPR, gPO, gOt, gLim, gTr, gTw, ?_, gBand, gFok⟩
+        intro hOt
+        rcases gTrig hOt with hTr | hAnySvm
+        · exact Or.inl hTr
+        · right
+          have hFireConv : ∀ j', j' < (byteArrayRead ixData 1).toNat →
+              OrderTriggerFiredSvm (serializeTx c (ctx :: sysvarIx :: lpPfl :: rest) sg ixData pid)
+                (orderPtrAt (dataPtr (b.slotPtr 0)) (UInt64.ofNat (slotOf j)))
+                ((serializeTx c (ctx :: sysvarIx :: lpPfl :: rest) sg ixData pid).readU64
+                  (afterAccsPtr ACC_MEM_LO (txAccSpecs c (ctx :: sysvarIx :: lpPfl :: rest) sg) + 8 + 32 +
+                    UInt64.ofNat j' * 48 + 32)) →
+              orderTriggerFired (readOrderSlot (c.acctOrEmpty ctx.key).data (slotOf j))
+                (byteArrayReadU64 ixData (32 + j' * 48 + 32)) := by
+            intro j' hj'LtK hFireSvm
+            have hIxOff' : afterAccsPtr ACC_MEM_LO
+                (txAccSpecs c (ctx :: sysvarIx :: lpPfl :: rest) sg) + 8 + 32 + UInt64.ofNat j' * 48 + 32 =
+                afterAccsPtr ACC_MEM_LO
+                (txAccSpecs c (ctx :: sysvarIx :: lpPfl :: rest) sg) + 8 + UInt64.ofNat (32 + j' * 48 + 32) := by
+              apply UInt64.toNat_inj.mp
+              have h32 : (32 : UInt64).toNat = 32 := rfl
+              have h48 : (48 : UInt64).toNat = 48 := rfl
+              have hMul' : (UInt64.ofNat j' * 48).toNat = j' * 48 := by
+                rw [MathAuto.toNat_mul_eq (by
+                  rw [u64_ofNat_small_toNat (by omega), h48]
+                  omega), u64_ofNat_small_toNat (by omega), h48]
+              have hA1 : (afterAccsPtr ACC_MEM_LO
+                  (txAccSpecs c (ctx :: sysvarIx :: lpPfl :: rest) sg) + 8 + 32).toNat =
+                  (afterAccsPtr ACC_MEM_LO
+                    (txAccSpecs c (ctx :: sysvarIx :: lpPfl :: rest) sg) + 8).toNat + 32 := by
+                rw [u64_add_toNat_noWrap (by rw [h32]; omega), h32]
+              have hA2 : (afterAccsPtr ACC_MEM_LO
+                  (txAccSpecs c (ctx :: sysvarIx :: lpPfl :: rest) sg) + 8 + 32 + UInt64.ofNat j' * 48).toNat =
+                  (afterAccsPtr ACC_MEM_LO
+                    (txAccSpecs c (ctx :: sysvarIx :: lpPfl :: rest) sg) + 8).toNat + 32 + j' * 48 := by
+                rw [u64_add_toNat_noWrap (by rw [hA1, hMul']; omega), hA1, hMul']
+              have hLe' : (j' + 1) * 48 ≤ (byteArrayRead ixData 1).toNat * 48 :=
+                Nat.mul_le_mul_right 48 (Nat.succ_le_of_lt hj'LtK)
+              rw [u64_add_toNat_noWrap (by rw [hA2, h32]; omega), hA2, h32,
+                  u64_add_ofNat_toNat_noWrap (by omega)]
+              omega
+            have hMarkJ' : (serializeTx c (ctx :: sysvarIx :: lpPfl :: rest) sg ixData pid).readU64
+                (afterAccsPtr ACC_MEM_LO (txAccSpecs c (ctx :: sysvarIx :: lpPfl :: rest) sg) + 8 + 32 +
+                  UInt64.ofNat j' * 48 + 32) =
+                byteArrayReadU64 ixData (32 + j' * 48 + 32) := by
+              have hLe' : (j' + 1) * 48 ≤ (byteArrayRead ixData 1).toNat * 48 :=
+                Nat.mul_le_mul_right 48 (Nat.succ_le_of_lt hj'LtK)
+              rw [hIxOff']
+              exact ixU64_of_bounds hB (pid := pid) (off := 32 + j' * 48 + 32) (by omega)
+            unfold orderTriggerFired
+            unfold OrderTriggerFiredSvm at hFireSvm
+            dsimp only at hFireSvm ⊢
+            rw [hMarkJ'] at hFireSvm
+            rw [sO, sM, sTp0, sPa0]
+            exact hFireSvm
+          have hAnyMono : ∀ a b, a ≤ b →
+              anyTriggerFiredUpTo (readOrderSlot (c.acctOrEmpty ctx.key).data (slotOf j)) ixData a →
+              anyTriggerFiredUpTo (readOrderSlot (c.acctOrEmpty ctx.key).data (slotOf j)) ixData b := by
+            intro a b hLe hA
+            induction hLe with
+            | refl => exact hA
+            | step _ ih => exact Or.inr ih
+          have hAnyHere : ∀ m,
+              orderTriggerFired (readOrderSlot (c.acctOrEmpty ctx.key).data (slotOf j))
+                (byteArrayReadU64 ixData (32 + m * 48 + 32)) →
+              anyTriggerFiredUpTo (readOrderSlot (c.acctOrEmpty ctx.key).data (slotOf j)) ixData m := by
+            intro m hm
+            cases m with
+            | zero => simpa [anyTriggerFiredUpTo] using hm
+            | succ k => exact Or.inl hm
+          have hLift : ∀ lo n, lo + n < (byteArrayRead ixData 1).toNat →
+              AnyTriggerFiredRangeSvm (serializeTx c (ctx :: sysvarIx :: lpPfl :: rest) sg ixData pid)
+                (orderPtrAt (dataPtr (b.slotPtr 0)) (UInt64.ofNat (slotOf j)))
+                (afterAccsPtr ACC_MEM_LO (txAccSpecs c (ctx :: sysvarIx :: lpPfl :: rest) sg) + 8) lo n →
+              anyTriggerFiredUpTo (readOrderSlot (c.acctOrEmpty ctx.key).data (slotOf j)) ixData (lo + n) := by
+            intro lo n
+            induction n generalizing lo with
+            | zero =>
+              intro hn h0
+              exact hAnyHere lo (hFireConv lo (by omega) h0)
+            | succ k ih =>
+              intro hn hk
+              rcases hk with hHere | hTail
+              · exact hAnyMono lo (lo + (k + 1)) (by omega) (hAnyHere lo (hFireConv lo (by omega) hHere))
+              · have hT := ih (lo + 1) (by omega) hTail
+                have hEqN : lo + 1 + k = lo + (k + 1) := by omega
+                rwa [hEqN] at hT
+          have hJ0 : 0 + (j - 0) = j := by omega
+          have hL := hLift 0 (j - 0) (by omega) hAnySvm
+          rwa [hJ0] at hL
 
 end Percolator.Matchers.Proofs
